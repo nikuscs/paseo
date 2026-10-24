@@ -215,7 +215,7 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
   const hosts = useHosts();
   // `allProjects`, never `projects`: the model's `projects` is already filtered, so a picker fed
   // from it would lose the row that undoes the filter as soon as the filter narrowed to one.
-  const { allProjects, resolvedProjectFilters } = useSidebarModel();
+  const { allProjects, resolvedProjectFilters, workspaceSortSupported } = useSidebarModel();
   const { labels } = useWorkspaceLabelProjection();
   const [managerOpen, setManagerOpen] = useState(false);
   const openManager = useCallback(() => setManagerOpen(true), []);
@@ -235,6 +235,12 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
   // so each row would otherwise configure something the sidebar is not showing.
   const showSorting = preferences.grouping === "project";
   const showRecentlyDone = preferences.grouping === "status";
+  let sortingLabel = t(SORTING_LABEL_KEYS[preferences.sorting]);
+  if (preferences.sorting === "manual" && preferences.workspaceSort !== "manual") {
+    sortingLabel = workspaceSortSupported
+      ? t(`sidebar.display.sort.${preferences.workspaceSort}`)
+      : t("sidebar.display.sort.updateHost");
+  }
   // One project is the whole sidebar, so filtering to it is a no-op with a menu row attached.
   const showProjectFilter = allProjects.length > 1;
   // Nothing to filter by means no row at all. The active-filter half is not redundant: the merged
@@ -312,14 +318,7 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
         id: "sorting",
         title: t("sidebar.display.sorting.label"),
         content: (
-          <OptionList
-            values={SORTING_MODES}
-            icons={SORTING_ICONS}
-            labelKeys={SORTING_LABEL_KEYS}
-            selectedValue={preferences.sorting}
-            onSelect={preferences.setSorting}
-            testIDPrefix="sidebar-sort"
-          />
+          <SortPage preferences={preferences} automaticSortSupported={workspaceSortSupported} />
         ),
       });
     }
@@ -363,6 +362,7 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
   }, [
     t,
     preferences,
+    workspaceSortSupported,
     hosts,
     showHostFilter,
     showProjectFilter,
@@ -401,11 +401,7 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
             {t("sidebar.display.grouping.label")}
           </MenuSubTrigger>
           {showSorting ? (
-            <MenuSubTrigger
-              id="sorting"
-              value={t(SORTING_LABEL_KEYS[preferences.sorting])}
-              testID="sidebar-display-sorting"
-            >
+            <MenuSubTrigger id="sorting" value={sortingLabel} testID="sidebar-display-sorting">
               {t("sidebar.display.sorting.label")}
             </MenuSubTrigger>
           ) : null}
@@ -489,6 +485,58 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
         </MenuSurface>
       </MenuRoot>
       <WorkspaceLabelManagerModal visible={managerOpen} onClose={closeManager} />
+    </>
+  );
+}
+
+function SortPage({
+  preferences,
+  automaticSortSupported,
+}: {
+  preferences: Preferences;
+  automaticSortSupported: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { setWorkspaceSort } = preferences;
+  const selectCreated = useCallback(() => setWorkspaceSort("created"), [setWorkspaceSort]);
+  const selectLastPrompt = useCallback(() => setWorkspaceSort("lastPrompt"), [setWorkspaceSort]);
+  return (
+    <>
+      {SORTING_MODES.map((mode) => (
+        <OptionItem
+          key={mode}
+          value={mode}
+          icon={SORTING_ICONS[mode]}
+          label={t(SORTING_LABEL_KEYS[mode])}
+          selected={
+            preferences.sorting === mode &&
+            (mode !== "manual" || preferences.workspaceSort === "manual")
+          }
+          onSelect={preferences.setSorting}
+          testID={`sidebar-sort-${mode}`}
+        />
+      ))}
+      <MenuSeparator />
+      {automaticSortSupported ? (
+        <>
+          <MenuItem
+            selected={preferences.sorting === "manual" && preferences.workspaceSort === "created"}
+            onSelect={selectCreated}
+          >
+            {t("sidebar.display.sort.created")}
+          </MenuItem>
+          <MenuItem
+            selected={
+              preferences.sorting === "manual" && preferences.workspaceSort === "lastPrompt"
+            }
+            onSelect={selectLastPrompt}
+          >
+            {t("sidebar.display.sort.lastPrompt")}
+          </MenuItem>
+        </>
+      ) : (
+        <MenuItem disabled>{t("sidebar.display.sort.updateHost")}</MenuItem>
+      )}
     </>
   );
 }
