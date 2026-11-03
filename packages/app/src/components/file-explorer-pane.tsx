@@ -50,7 +50,11 @@ import {
   type OverlayFlatListScrollbar,
 } from "@/components/ui/overlay-scrollbar/use-overlay-flat-list-scrollbar";
 import type { Theme } from "@/styles/theme";
-import type { AgentFileExplorerState, ExplorerEntry } from "@/stores/session-store";
+import type {
+  AgentFileExplorerState,
+  ExplorerDirectory,
+  ExplorerEntry,
+} from "@/stores/session-store";
 import { useSessionStore } from "@/stores/session-store";
 import { FileActionsContextMenuContent } from "@/components/file-actions-menu";
 import { ContextMenu, ContextMenuTrigger, useContextMenu } from "@/components/ui/context-menu";
@@ -535,10 +539,17 @@ export function FileExplorerPane({
         entry,
         workspaceStateKey,
         expandedPaths,
+        directories,
         requestDirectoryListing,
         setExpandedPathsForWorkspace,
       }),
-    [workspaceStateKey, expandedPaths, requestDirectoryListing, setExpandedPathsForWorkspace],
+    [
+      workspaceStateKey,
+      expandedPaths,
+      directories,
+      requestDirectoryListing,
+      setExpandedPathsForWorkspace,
+    ],
   );
 
   // Selection is intentionally separate from opening/expansion so future keyboard actions
@@ -1416,6 +1427,7 @@ function toggleDirectory({
   entry: ExplorerEntry;
   workspaceStateKey: string | null;
   expandedPaths: Set<string>;
+  directories: Map<string, ExplorerDirectory>;
   requestDirectoryListing: (
     path: string,
     opts?: { recordHistory?: boolean; setCurrentPath?: boolean },
@@ -1433,6 +1445,7 @@ function toggleDirectory({
       expanded: !isExpanded,
     }),
   );
+  // Always re-list on expand; a cached listing can be stale.
   if (!isExpanded) {
     void requestDirectoryListing(entry.path, {
       recordHistory: false,
