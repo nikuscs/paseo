@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import React, { type ReactNode } from "react";
+import React, { type ComponentProps, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "@testing-library/react";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
@@ -78,12 +78,15 @@ function setHostProfiles(hosts: HostProfile[]): void {
  * The provider reads app settings for the "Recently done" window, so it needs a query client
  * even though nothing here asserts on settings.
  */
-function SidebarHarness({ children }: { children: ReactNode }) {
+function SidebarHarness({
+  children,
+  ...providerProps
+}: Omit<ComponentProps<typeof SidebarModelProvider>, "children"> & { children: ReactNode }) {
   return (
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <SidebarModelProvider>{children}</SidebarModelProvider>
+      <SidebarModelProvider {...providerProps}>{children}</SidebarModelProvider>
     </QueryClientProvider>
   );
 }
@@ -141,6 +144,20 @@ describe("WorkspaceShortcutTargetsSubscriber", () => {
       useSessionStore.getState().clearSession("host-a");
       useSessionStore.getState().clearSession("host-b");
     });
+  });
+
+  it("keeps keyboard navigation populated when the sidebar starts hidden", async () => {
+    await act(async () => {
+      root?.render(
+        <SidebarHarness active={false} keyboardNavigationActive>
+          <WorkspaceShortcutTargetsSubscriber enabled />
+        </SidebarHarness>,
+      );
+    });
+    expect(useKeyboardShortcutsStore.getState().sidebarShortcutWorkspaceTargets).toEqual([
+      { serverId: "srv", workspaceId: "ws-1" },
+      { serverId: "srv", workspaceId: "ws-2" },
+    ]);
   });
 
   it("publishes workspace shortcut targets without rendering the sidebar", async () => {
