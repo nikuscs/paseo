@@ -12,7 +12,10 @@ export interface WorkspaceAgentActivity {
 function isActiveWorkspaceRootAgent(agent: Agent, agents: ReadonlyMap<string, Agent>): boolean {
   const parentAgent = agent.parentAgentId ? agents.get(agent.parentAgentId) : undefined;
   return Boolean(
-    !agent.archivedAt && agent.workspaceId && isWorkspaceRootAgent(agent, parentAgent),
+    !agent.archivedAt &&
+    !agent.background &&
+    agent.workspaceId &&
+    isWorkspaceRootAgent(agent, parentAgent),
   );
 }
 
@@ -68,6 +71,7 @@ export function buildWorkspaceAgentActivityIndex(
 
     const status = deriveSidebarStateBucket({
       status: workspaceAgentStatus(agent),
+      backgroundWork: agent.backgroundWork,
       pendingPermissionCount: agent.pendingPermissions.length,
       requiresAttention: agent.requiresAttention,
       attentionReason: agent.attentionReason,
