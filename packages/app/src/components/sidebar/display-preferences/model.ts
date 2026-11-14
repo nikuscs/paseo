@@ -1,4 +1,3 @@
-import type { WorkspaceSort } from "@/projects/workspace-structure";
 import { useCallback, useMemo } from "react";
 import {
   useAppSettings,
@@ -9,8 +8,14 @@ import {
   useSidebarViewStore,
   type SidebarGroupMode,
   type SidebarLabelFilter,
-  type SidebarSortMode,
+  type SidebarWorkspaceSort,
 } from "@/stores/sidebar-view-store";
+import { useInstalledPlugins } from "@/plugins/registry";
+import {
+  groupPluginWorkspaceRowBadgeItems,
+  isWorkspaceRowBadgeItemVisible,
+  type PluginWorkspaceRowBadgeItemGroup,
+} from "@/plugins/workspace-row-badge-items";
 import { DEFAULT_SIDEBAR_CHECKS_DISPLAY, type SidebarChecksDisplay } from "./checks-display";
 import {
   recentlyDoneWindowMs,
@@ -27,15 +32,17 @@ export interface SidebarDisplayPreferences {
   showBackground: boolean;
   toggleBackground: () => void;
   grouping: SidebarGroupMode;
-  workspaceSort: WorkspaceSort;
-  setWorkspaceSort: (sort: WorkspaceSort) => void;
+  workspaceSort: SidebarWorkspaceSort;
+  setWorkspaceSort: (sort: SidebarWorkspaceSort) => void;
   setGrouping: (mode: SidebarGroupMode) => void;
-  sorting: SidebarSortMode;
-  setSorting: (mode: SidebarSortMode) => void;
   titleSource: WorkspaceTitleSource;
   setTitleSource: (source: WorkspaceTitleSource) => void;
   rowItems: SidebarRowItems;
   toggleRowItem: (item: SidebarRowItem) => void;
+  /** Workspace row badge items contributed by installed plugins, one per plugin item across hosts. */
+  pluginRowBadgeItems: readonly PluginWorkspaceRowBadgeItemGroup[];
+  isPluginRowBadgeItemVisible: (key: string) => boolean;
+  togglePluginRowBadgeItem: (key: string) => void;
   checksDisplay: SidebarChecksDisplay;
   setChecksDisplay: (display: SidebarChecksDisplay) => void;
   rowDensity: SidebarRowDensity;
@@ -72,8 +79,6 @@ export function useSidebarDisplayPreferences(): SidebarDisplayPreferences {
   const setWorkspaceSort = useSidebarViewStore((state) => state.setWorkspaceSort);
   const grouping = useSidebarViewStore((state) => state.groupMode);
   const setGrouping = useSidebarViewStore((state) => state.setGroupMode);
-  const sorting = useSidebarViewStore((state) => state.sortMode);
-  const setSorting = useSidebarViewStore((state) => state.setSortMode);
   const hostFilters = useSidebarViewStore((state) => state.hostFilters);
   const toggleHostFilter = useSidebarViewStore((state) => state.toggleHostFilter);
   const clearHostFilters = useSidebarViewStore((state) => state.clearHostFilters);
@@ -92,9 +97,30 @@ export function useSidebarDisplayPreferences(): SidebarDisplayPreferences {
       sidebarChecksDisplay,
       sidebarRowDensity,
       sidebarRecentlyDoneWindowMinutes,
+      sidebarPluginRowBadgeItems,
     },
     updateSettings,
   } = useAppSettings();
+  const installedPlugins = useInstalledPlugins();
+  const pluginRowBadgeItems = useMemo(
+    () => groupPluginWorkspaceRowBadgeItems(installedPlugins),
+    [installedPlugins],
+  );
+  const isPluginRowBadgeItemVisible = useCallback(
+    (key: string) => isWorkspaceRowBadgeItemVisible(sidebarPluginRowBadgeItems, key),
+    [sidebarPluginRowBadgeItems],
+  );
+  const togglePluginRowBadgeItem = useCallback(
+    (key: string) => {
+      void updateSettings({
+        sidebarPluginRowBadgeItems: {
+          ...sidebarPluginRowBadgeItems,
+          [key]: !isWorkspaceRowBadgeItemVisible(sidebarPluginRowBadgeItems, key),
+        },
+      });
+    },
+    [updateSettings, sidebarPluginRowBadgeItems],
+  );
 
   const setTitleSource = useCallback(
     (source: WorkspaceTitleSource) => {
@@ -150,12 +176,13 @@ export function useSidebarDisplayPreferences(): SidebarDisplayPreferences {
       workspaceSort,
       setWorkspaceSort,
       setGrouping,
-      sorting,
-      setSorting,
       titleSource: workspaceTitleSource,
       setTitleSource,
       rowItems: sidebarRowItems,
       toggleRowItem,
+      pluginRowBadgeItems,
+      isPluginRowBadgeItemVisible,
+      togglePluginRowBadgeItem,
       checksDisplay: sidebarChecksDisplay,
       setChecksDisplay,
       rowDensity: sidebarRowDensity,
@@ -181,12 +208,13 @@ export function useSidebarDisplayPreferences(): SidebarDisplayPreferences {
       workspaceSort,
       setWorkspaceSort,
       setGrouping,
-      sorting,
-      setSorting,
       workspaceTitleSource,
       setTitleSource,
       sidebarRowItems,
       toggleRowItem,
+      pluginRowBadgeItems,
+      isPluginRowBadgeItemVisible,
+      togglePluginRowBadgeItem,
       sidebarChecksDisplay,
       setChecksDisplay,
       sidebarRowDensity,

@@ -47,7 +47,7 @@ async function dragRowOnto(source: Locator, target: Locator): Promise<void> {
 
 async function selectSortMode(page: Page, mode: "manual" | "name" | "activity"): Promise<void> {
   const trigger = page.getByTestId("sidebar-display-preferences-menu");
-  const sorting = page.getByTestId("sidebar-display-sorting");
+  const sorting = page.getByTestId("sidebar-display-sort");
   const item = page.getByTestId(`sidebar-sort-${mode}`);
   await expect(trigger).toBeVisible({ timeout: REHYDRATE_TIMEOUT });
   await trigger.focus();

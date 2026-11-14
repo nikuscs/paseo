@@ -11,6 +11,7 @@ import { View, type PressableStateCallbackType } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import {
   ArrowDownAZ,
+  CalendarPlus,
   Captions,
   Circle,
   CircleCheck,
@@ -24,6 +25,7 @@ import {
   Globe,
   GripVertical,
   Hourglass,
+  MessageSquare,
   Rows2,
   Rows3,
   Rows4,
@@ -55,7 +57,7 @@ import {
   hasActiveSidebarLabelFilter,
   SIDEBAR_UNLABELLED_LABEL_KEY,
   type SidebarGroupMode,
-  type SidebarSortMode,
+  type SidebarWorkspaceSort,
 } from "@/stores/sidebar-view-store";
 import { workspaceLabelKey, type WorkspaceLabelColor } from "@getpaseo/protocol/workspace-labels";
 import type { WorkspaceTitleSource } from "@/hooks/use-settings";
@@ -70,6 +72,8 @@ import { SIDEBAR_ROW_ITEMS, type SidebarRowItem } from "./row-items";
 import { useWorkspaceLabelProjection } from "@/workspace-labels";
 import { WorkspaceLabelDot } from "@/workspace-labels/swatch";
 import { WorkspaceLabelManagerModal } from "@/workspace-labels/manager-modal";
+import { PluginIconView } from "@/plugins/icons";
+import type { PluginWorkspaceRowBadgeItemGroup } from "@/plugins/workspace-row-badge-items";
 
 const mutedIconMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 
@@ -77,6 +81,7 @@ const ThemedSettings2 = withUnistyles(Settings2);
 /** CI's mark: the subject of the checks row, and the shape the icon-only option leaves behind. */
 const ThemedCircleCheck = withUnistyles(CircleCheck);
 const ThemedCircle = withUnistyles(Circle);
+const ThemedPluginIconView = withUnistyles(PluginIconView);
 
 /** Fits the item's 16pt leading slot with a hair of room, matching the trailing check. */
 const OPTION_ICON_SIZE = 14;
@@ -103,10 +108,12 @@ const GROUPING_ICONS: Record<SidebarGroupMode, OptionIcon> = {
   status: withUnistyles(CircleDashed),
 };
 
-const SORTING_ICONS: Record<SidebarSortMode, OptionIcon> = {
+const SORT_ICONS: Record<SidebarWorkspaceSort, OptionIcon> = {
   manual: withUnistyles(GripVertical),
   name: withUnistyles(ArrowDownAZ),
   activity: withUnistyles(Clock),
+  created: withUnistyles(CalendarPlus),
+  lastPrompt: withUnistyles(MessageSquare),
 };
 
 const TITLE_SOURCE_ICONS: Record<WorkspaceTitleSource, OptionIcon> = {
@@ -152,7 +159,10 @@ const ROW_DENSITY_LABEL_KEYS: Record<SidebarRowDensity, string> = {
 };
 
 const GROUPING_MODES: readonly SidebarGroupMode[] = ["project", "status"];
-const SORTING_MODES: readonly SidebarSortMode[] = ["manual", "name", "activity"];
+// The client sorts work on any host. The host sorts need its sort times, so they sit under a
+// separator and turn into an update notice when a host is too old.
+const CLIENT_SORTS: readonly SidebarWorkspaceSort[] = ["manual", "name", "activity"];
+const HOST_SORTS: readonly SidebarWorkspaceSort[] = ["created", "lastPrompt"];
 const TITLE_SOURCES: readonly WorkspaceTitleSource[] = ["title", "branch"];
 const TRAILING_CHOICES: readonly SidebarTrailingChoice[] = ["diff", "timestamp"];
 
@@ -161,10 +171,12 @@ const GROUPING_LABEL_KEYS: Record<SidebarGroupMode, string> = {
   status: "sidebar.display.grouping.status",
 };
 
-const SORTING_LABEL_KEYS: Record<SidebarSortMode, string> = {
-  manual: "sidebar.display.sorting.manual",
-  name: "sidebar.display.sorting.name",
-  activity: "sidebar.display.sorting.activity",
+const SORT_LABEL_KEYS: Record<SidebarWorkspaceSort, string> = {
+  manual: "sidebar.display.sort.manual",
+  name: "sidebar.display.sort.name",
+  activity: "sidebar.display.sort.activity",
+  created: "sidebar.display.sort.created",
+  lastPrompt: "sidebar.display.sort.lastPrompt",
 };
 
 const TITLE_SOURCE_LABEL_KEYS: Record<WorkspaceTitleSource, string> = {
@@ -235,12 +247,10 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
   // so each row would otherwise configure something the sidebar is not showing.
   const showSorting = preferences.grouping === "project";
   const showRecentlyDone = preferences.grouping === "status";
-  let sortingLabel = t(SORTING_LABEL_KEYS[preferences.sorting]);
-  if (preferences.sorting === "manual" && preferences.workspaceSort !== "manual") {
-    sortingLabel = workspaceSortSupported
-      ? t(`sidebar.display.sort.${preferences.workspaceSort}`)
+  const sortLabel =
+    workspaceSortSupported || !HOST_SORTS.includes(preferences.workspaceSort)
+      ? t(SORT_LABEL_KEYS[preferences.workspaceSort])
       : t("sidebar.display.sort.updateHost");
-  }
   // One project is the whole sidebar, so filtering to it is a no-op with a menu row attached.
   const showProjectFilter = allProjects.length > 1;
   // Nothing to filter by means no row at all. The active-filter half is not redundant: the merged
@@ -315,8 +325,8 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
 
     if (showSorting) {
       definitions.push({
-        id: "sorting",
-        title: t("sidebar.display.sorting.label"),
+        id: "sort",
+        title: t("sidebar.display.sort.label"),
         content: (
           <SortPage preferences={preferences} automaticSortSupported={workspaceSortSupported} />
         ),
@@ -401,8 +411,8 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
             {t("sidebar.display.grouping.label")}
           </MenuSubTrigger>
           {showSorting ? (
-            <MenuSubTrigger id="sorting" value={sortingLabel} testID="sidebar-display-sorting">
-              {t("sidebar.display.sorting.label")}
+            <MenuSubTrigger id="sort" value={sortLabel} testID="sidebar-display-sort">
+              {t("sidebar.display.sort.label")}
             </MenuSubTrigger>
           ) : null}
           {showRecentlyDone ? (
@@ -497,43 +507,23 @@ function SortPage({
   automaticSortSupported: boolean;
 }): ReactElement {
   const { t } = useTranslation();
-  const { setWorkspaceSort } = preferences;
-  const selectCreated = useCallback(() => setWorkspaceSort("created"), [setWorkspaceSort]);
-  const selectLastPrompt = useCallback(() => setWorkspaceSort("lastPrompt"), [setWorkspaceSort]);
+  const renderOption = (sort: SidebarWorkspaceSort) => (
+    <OptionItem
+      key={sort}
+      value={sort}
+      icon={SORT_ICONS[sort]}
+      label={t(SORT_LABEL_KEYS[sort])}
+      selected={preferences.workspaceSort === sort}
+      onSelect={preferences.setWorkspaceSort}
+      testID={`sidebar-sort-${sort}`}
+    />
+  );
   return (
     <>
-      {SORTING_MODES.map((mode) => (
-        <OptionItem
-          key={mode}
-          value={mode}
-          icon={SORTING_ICONS[mode]}
-          label={t(SORTING_LABEL_KEYS[mode])}
-          selected={
-            preferences.sorting === mode &&
-            (mode !== "manual" || preferences.workspaceSort === "manual")
-          }
-          onSelect={preferences.setSorting}
-          testID={`sidebar-sort-${mode}`}
-        />
-      ))}
+      {CLIENT_SORTS.map(renderOption)}
       <MenuSeparator />
       {automaticSortSupported ? (
-        <>
-          <MenuItem
-            selected={preferences.sorting === "manual" && preferences.workspaceSort === "created"}
-            onSelect={selectCreated}
-          >
-            {t("sidebar.display.sort.created")}
-          </MenuItem>
-          <MenuItem
-            selected={
-              preferences.sorting === "manual" && preferences.workspaceSort === "lastPrompt"
-            }
-            onSelect={selectLastPrompt}
-          >
-            {t("sidebar.display.sort.lastPrompt")}
-          </MenuItem>
-        </>
+        HOST_SORTS.map(renderOption)
       ) : (
         <MenuItem disabled>{t("sidebar.display.sort.updateHost")}</MenuItem>
       )}
@@ -715,9 +705,9 @@ function OptionList<Value extends string>({
 }
 
 /**
- * Two groups, split by the separator. Above it, what a row may say about a workspace — each one
- * independent. Below it, the one thing the slot to the right of the title holds, so picking the
- * one already showing empties the slot and gives the width back to the title.
+ * Three groups: Paseo's own row items, plugin badge items, then the one thing the slot to the
+ * right of the title holds. Picking the trailing choice already showing empties the slot and
+ * gives the width back to the title.
  *
  * CI is the one item above the separator with three answers rather than two, so it opens a page
  * instead of ticking, and it goes last: a row that navigates does not belong in the middle of a
@@ -740,6 +730,12 @@ function ShowPage({ preferences }: { preferences: Preferences }): ReactElement {
         />
       ))}
       <ChecksSubTrigger />
+      {preferences.pluginRowBadgeItems.length > 0 ? (
+        <MenuSeparator testID="sidebar-plugin-row-badge-items-separator" />
+      ) : null}
+      {preferences.pluginRowBadgeItems.map((item) => (
+        <PluginRowBadgeItemOption key={item.key} item={item} preferences={preferences} />
+      ))}
       <MenuSeparator />
       {TRAILING_CHOICES.map((choice) => (
         <OptionItem
@@ -754,6 +750,37 @@ function ShowPage({ preferences }: { preferences: Preferences }): ReactElement {
         />
       ))}
     </>
+  );
+}
+
+/** A plugin's workspace row badge item, toggled like the row's own. */
+function PluginRowBadgeItemOption({
+  item,
+  preferences,
+}: {
+  item: PluginWorkspaceRowBadgeItemGroup;
+  preferences: Preferences;
+}): ReactElement {
+  const handleSelect = useCallback(
+    () => preferences.togglePluginRowBadgeItem(item.key),
+    [item.key, preferences],
+  );
+  const leading = useMemo(
+    () => (
+      <ThemedPluginIconView icon={item.icon} size={OPTION_ICON_SIZE} uniProps={mutedIconMapping} />
+    ),
+    [item.icon],
+  );
+  return (
+    <MenuItem
+      selected={preferences.isPluginRowBadgeItemVisible(item.key)}
+      leading={leading}
+      closeOnSelect={false}
+      onSelect={handleSelect}
+      testID={`sidebar-row-badge-item-plugin-${item.pluginId}-${item.itemId}`}
+    >
+      {item.title}
+    </MenuItem>
   );
 }
 

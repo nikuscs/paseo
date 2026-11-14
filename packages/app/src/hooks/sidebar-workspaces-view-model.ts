@@ -5,7 +5,7 @@ import { selectPrHintFromStatus } from "@/git/pr-hint";
 import { type HostProjectListItem } from "@/projects/host-project-model";
 import type { PendingCreateAttempt } from "@/stores/create-flow-store";
 import type { WorkspaceDescriptor } from "@/stores/session-store";
-import type { SidebarSortMode } from "@/stores/sidebar-view-store";
+import { isSidebarModelSort, type SidebarWorkspaceSort } from "@/stores/sidebar-view-store";
 import type {
   WorkspaceStructureHostPlacement,
   WorkspaceStructureProject,
@@ -622,15 +622,15 @@ function compareByName(a: string, b: string): number {
 // - "manual": returned unchanged (already in the persisted order).
 export function sortSidebarProjects(input: {
   projects: SidebarProjectEntry[];
-  sortMode: SidebarSortMode;
+  workspaceSort: SidebarWorkspaceSort;
   labelByKey: ReadonlyMap<string, string>;
   activityByKey: ReadonlyMap<string, number>;
 }): SidebarProjectEntry[] {
-  if (input.sortMode === "manual" || input.projects.length === 0) {
+  if (!isSidebarModelSort(input.workspaceSort) || input.projects.length === 0) {
     return input.projects;
   }
 
-  if (input.sortMode === "name") {
+  if (input.workspaceSort === "name") {
     const labelOf = (placement: SidebarWorkspacePlacement): string =>
       input.labelByKey.get(placement.workspaceKey) ?? placement.name;
     return input.projects

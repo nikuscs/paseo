@@ -261,7 +261,7 @@ export const zhCN: TranslationResources = {
     states: {
       notFound: "未找到 Agent",
       failedToLoad: "加载 Agent 失败",
-      reconnecting: "正在重新连接主机",
+      reconnecting: "正在重新连接",
       updating: "正在更新消息",
       timelineSyncFailed: "无法刷新代理历史记录。",
       timelineSyncRetrying: "正在重试…",
@@ -1169,6 +1169,8 @@ export const zhCN: TranslationResources = {
     title: "新功能",
     installed: "已安装",
     showMore: "显示更多",
+    showAllChanges: "显示全部变更",
+    hideAllChanges: "收起全部变更",
     openWebsite: "完整更新日志",
     error: {
       title: "无法加载更新日志",
@@ -1200,6 +1202,8 @@ export const zhCN: TranslationResources = {
         label: "排序",
         created: "创建时间",
         manual: "手动",
+        name: "名称",
+        activity: "最近活动",
         lastPrompt: "最近提示词",
         updateHost: "请更新主机以排序工作区",
       },
@@ -1208,12 +1212,6 @@ export const zhCN: TranslationResources = {
         project: "项目",
         status: "状态",
         labels: "标签",
-      },
-      sorting: {
-        label: "排序",
-        manual: "手动",
-        name: "名称",
-        activity: "最近活动",
       },
       titleSource: {
         label: "标题",

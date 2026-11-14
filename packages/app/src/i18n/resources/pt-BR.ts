@@ -262,7 +262,7 @@ export const ptBR: TranslationResources = {
     states: {
       notFound: "Agente não encontrado",
       failedToLoad: "Falha ao carregar agente",
-      reconnecting: "Reconectando ao host",
+      reconnecting: "Reconectando",
       updating: "Atualizando mensagens",
       timelineSyncFailed: "Não foi possível atualizar o histórico do agente.",
       timelineSyncRetrying: "Tentando novamente…",
@@ -1203,6 +1203,8 @@ export const ptBR: TranslationResources = {
     title: "Novidades",
     installed: "Instalada",
     showMore: "Mostrar mais",
+    showAllChanges: "Mostrar todas as mudanças",
+    hideAllChanges: "Ocultar todas as mudanças",
     openWebsite: "Changelog completo",
     error: {
       title: "Não foi possível carregar o changelog",
@@ -1234,6 +1236,8 @@ export const ptBR: TranslationResources = {
         label: "Ordenação",
         created: "Criação",
         manual: "Manual",
+        name: "Nome",
+        activity: "Atividade recente",
         lastPrompt: "Último prompt",
         updateHost: "Atualize os hosts para ordenar os espaços de trabalho",
       },
@@ -1242,12 +1246,6 @@ export const ptBR: TranslationResources = {
         project: "Projeto",
         status: "Status",
         labels: "Etiquetas",
-      },
-      sorting: {
-        label: "Ordenação",
-        manual: "Manual",
-        name: "Nome",
-        activity: "Atividade recente",
       },
       titleSource: {
         label: "Título",

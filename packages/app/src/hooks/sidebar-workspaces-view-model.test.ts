@@ -1051,7 +1051,7 @@ describe("sortSidebarProjects", () => {
     expect(
       sortSidebarProjects({
         projects,
-        sortMode: "manual",
+        workspaceSort: "manual",
         labelByKey: NO_LABELS,
         activityByKey: NO_ACTIVITY,
       }),
@@ -1062,7 +1062,7 @@ describe("sortSidebarProjects", () => {
     const projects = [projectEntry("bravo", ["ws-a", "ws-b"]), projectEntry("alpha", ["one"])];
     const sorted = sortSidebarProjects({
       projects,
-      sortMode: "name",
+      workspaceSort: "name",
       labelByKey: new Map([
         ["srv:ws-a", "zeta"],
         ["srv:ws-b", "alpha"],
@@ -1080,7 +1080,7 @@ describe("sortSidebarProjects", () => {
     const projects = [projectEntry("old", ["old-ws"]), projectEntry("recent", ["stale", "fresh"])];
     const sorted = sortSidebarProjects({
       projects,
-      sortMode: "activity",
+      workspaceSort: "activity",
       labelByKey: NO_LABELS,
       activityByKey: new Map([
         ["srv:old-ws", 100],
@@ -1095,7 +1095,7 @@ describe("sortSidebarProjects", () => {
   it("keeps stable order for equal or missing activity", () => {
     const tie = sortSidebarProjects({
       projects: [projectEntry("first", ["a"]), projectEntry("second", ["b"])],
-      sortMode: "activity",
+      workspaceSort: "activity",
       labelByKey: NO_LABELS,
       activityByKey: new Map([
         ["srv:a", 42],
@@ -1106,7 +1106,7 @@ describe("sortSidebarProjects", () => {
 
     const sorted = sortSidebarProjects({
       projects: [projectEntry("p", ["active", "unknown"])],
-      sortMode: "activity",
+      workspaceSort: "activity",
       labelByKey: NO_LABELS,
       activityByKey: new Map([["srv:active", 500]]),
     });

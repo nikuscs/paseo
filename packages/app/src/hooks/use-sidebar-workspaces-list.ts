@@ -3,15 +3,12 @@ import { useCallback, useEffect, useMemo } from "react";
 import { useStoreWithEqualityFn } from "zustand/traditional";
 import { useCreateFlowStore } from "@/stores/create-flow-store";
 import { useSessionStore } from "@/stores/session-store";
-import {
-  useHydratedWorkspaceServerIds,
-  useWorkspaceDirectoryServerIds,
-} from "@/stores/session-store-hooks";
+import { useWorkspaceDirectoryServerIds } from "@/stores/session-store-hooks";
 import { workspaceEqualityFns } from "@/stores/session-store-hooks/selectors";
 import { useWorkspaceStructure } from "@/stores/session-store-hooks";
 import { getHostRuntimeStore, useHostRegistryLoaded, useHosts } from "@/runtime/host-runtime";
 import { useSidebarOrderStore } from "@/stores/sidebar-order-store";
-import { useSidebarViewStore } from "@/stores/sidebar-view-store";
+import { isSidebarModelSort, useSidebarViewStore } from "@/stores/sidebar-view-store";
 import {
   createSidebarWorkspacePlacementSelector,
   computeSidebarOrderUpdates,
@@ -47,6 +44,17 @@ export {
   type SidebarWorkspaceEntry,
 } from "./sidebar-workspaces-view-model";
 
+/**
+ * Aggregate status for a project's workspaces, for the collapsed project row.
+ *
+ * `SidebarProjectEntry` is structural — it carries workspace identity but no status — and
+ * `ProjectBlock` is memoized on that stable reference, so the row can't learn about a
+ * child's status without its own subscription. Returns a primitive, so status churn in a
+ * project only re-renders the row when the aggregate actually moves.
+ *
+ * Pass `enabled: false` while the project is expanded: the child rows show their own dots
+ * and the selector is pure cost.
+ */
 export function useSidebarProjectStatusBucket(input: {
   workspaces: readonly SidebarWorkspacePlacement[];
   enabled: boolean;
@@ -131,16 +139,17 @@ export function useSidebarWorkspacesList(options?: {
 
   const persistedProjectOrder = useSidebarOrderStore((state) => state.projectOrder ?? EMPTY_ORDER);
 
-  const hydratedServerIds = useHydratedWorkspaceServerIds(serverIds);
   const directoryServerIds = useWorkspaceDirectoryServerIds(serverIds);
 
   const workspaceSort = useSidebarViewStore((state) => state.workspaceSort);
   const groupMode = useSidebarViewStore((state) => state.groupMode);
   const sortSupport = useHostFeatureMap(directoryServerIds, "workspaceSortTimes");
   const workspaceSortSupported = [...sortSupport.values()].every(Boolean);
+  // Name and activity sort in the sidebar model, on top of the manual structure.
+  const structureSort = isSidebarModelSort(workspaceSort) ? "manual" : workspaceSort;
   const sort =
-    groupMode === "project" && (workspaceSort === "manual" || workspaceSortSupported)
-      ? workspaceSort
+    groupMode === "project" && (structureSort === "manual" || workspaceSortSupported)
+      ? structureSort
       : undefined;
   const { projects: hostProjects } = useWorkspaceStructure(directoryServerIds, sort);
 
@@ -192,7 +201,7 @@ export function useSidebarWorkspacesList(options?: {
   const loadingState = deriveSidebarLoadingState({
     isActive,
     serverIds,
-    hydratedServerIds,
+    hydratedServerIds: directoryServerIds,
     hasProjects: projects.length > 0,
   });
 

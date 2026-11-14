@@ -13,6 +13,7 @@ import type { WorkspaceTitleSource } from "@/hooks/use-settings/storage";
 import { useSidebarCollapsedSectionsStore } from "@/stores/sidebar-collapsed-sections-store";
 import {
   hasActiveSidebarLabelFilter,
+  isSidebarModelSort,
   useSidebarViewStore,
   type SidebarGroupMode,
 } from "@/stores/sidebar-view-store";
@@ -69,7 +70,7 @@ export function SidebarModelProvider({
   const list = useSidebarWorkspacesList({ enabled: modelActive });
   const showBackground = useSidebarViewStore((state) => state.showBackground);
   const groupMode = useSidebarViewStore((state) => state.groupMode);
-  const sortMode = useSidebarViewStore((state) => state.sortMode);
+  const workspaceSort = useSidebarViewStore((state) => state.workspaceSort);
   const labelFilter = useSidebarViewStore((state) => state.labelFilter);
   const projectFilters = useSidebarViewStore((state) => state.projectFilters);
   const reconcileLabelFilter = useSidebarViewStore((state) => state.reconcileLabelFilter);
@@ -111,7 +112,7 @@ export function SidebarModelProvider({
   // for a filter that does not need it costs a retained-but-inactive sidebar real work.
   // Hardware keyboard navigation needs the same filtered targets while the sidebar is hidden.
   const needsWorkspaceEntries =
-    groupMode !== "project" || hasActiveLabelFilter || sortMode !== "manual";
+    groupMode !== "project" || hasActiveLabelFilter || isSidebarModelSort(workspaceSort);
   const workspaceEntriesByKey = useSidebarWorkspaceEntries(
     list.workspacePlacements,
     modelActive || needsWorkspaceEntries,
@@ -176,11 +177,11 @@ export function SidebarModelProvider({
     () =>
       sortSidebarProjects({
         projects: filteredProjects,
-        sortMode,
+        workspaceSort,
         labelByKey: sortKeys.labelByKey,
         activityByKey: sortKeys.activityByKey,
       }),
-    [filteredProjects, sortMode, sortKeys],
+    [filteredProjects, workspaceSort, sortKeys],
   );
   const pinnedKeys = usePinnedSidebarKeys(sortedProjects);
   // Only status mode draws the group, so project mode schedules no timer and re-groups nothing.

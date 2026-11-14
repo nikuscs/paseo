@@ -111,7 +111,7 @@ describe("WorkspaceShortcutTargetsSubscriber", () => {
     });
     useSidebarViewStore.setState({
       groupMode: "project",
-      sortMode: "manual",
+      workspaceSort: "manual",
       hostFilters: [],
     });
 
@@ -178,7 +178,7 @@ describe("WorkspaceShortcutTargetsSubscriber", () => {
   it("reorders activity-sorted targets when activity changes without a status transition", async () => {
     const unchangedStatusEnteredAt = new Date("2026-01-01T00:00:00.000Z");
     act(() => {
-      useSidebarViewStore.getState().setSortMode("activity");
+      useSidebarViewStore.getState().setWorkspaceSort("activity");
       seedRuntimeWorkspaces(
         "srv",
         new Map([
