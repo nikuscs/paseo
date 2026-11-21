@@ -44,7 +44,6 @@ export function SidebarGroupToggleRow({
       styles.rowDensity(rowDensity),
       indented && sidebarWorkspaceRowStyles.rowIndented,
       hovered && !pressed && styles.rowHovered,
-      pressed && styles.rowPressed,
     ],
     [rowDensity, indented],
   );
@@ -55,6 +54,7 @@ export function SidebarGroupToggleRow({
       accessibilityLabel={label}
       onPress={onPress}
       style={rowStyle}
+      highlightStyle={styles.rowPressed}
       testID={testID}
     >
       {({ hovered, pressed }) => (
