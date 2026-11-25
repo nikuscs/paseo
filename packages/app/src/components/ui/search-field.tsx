@@ -26,6 +26,8 @@ export interface SearchFieldProps {
   accessibilityLabel?: string;
   clearAccessibilityLabel: string;
   autoFocus?: boolean;
+  /** Fill the container, for a search that heads one list. Defaults to the filter rail's width. */
+  fullWidth?: boolean;
   testID?: string;
   clearTestID?: string;
 }
@@ -44,6 +46,7 @@ export function SearchField({
   accessibilityLabel,
   clearAccessibilityLabel,
   autoFocus = false,
+  fullWidth = false,
   testID,
   clearTestID,
 }: SearchFieldProps): ReactElement {
@@ -57,7 +60,9 @@ export function SearchField({
   }, [onChangeText]);
 
   return (
-    <View style={[styles.field, isFocused && styles.fieldFocused]}>
+    <View
+      style={[styles.field, fullWidth && styles.fieldFullWidth, isFocused && styles.fieldFocused]}
+    >
       <ThemedSearch size={14} uniProps={mutedColorMapping} />
       <ThemedTextInput
         testID={testID}
@@ -105,6 +110,9 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.surface1,
     borderWidth: theme.borderWidth[1],
     borderColor: theme.colors.border,
+  },
+  fieldFullWidth: {
+    maxWidth: "100%",
   },
   fieldFocused: {
     borderColor: theme.colors.borderAccent,
