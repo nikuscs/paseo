@@ -19,6 +19,8 @@ function mountEditor(options?: {
   initialValue?: string;
   onChangeText?: (text: string) => void;
   onKeyDown?: (event: ComposerEditorKeyDownEvent) => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
 }): MountedEditor {
   const container = document.createElement("div");
   document.body.appendChild(container);
@@ -32,6 +34,8 @@ function mountEditor(options?: {
         initialValue={options?.initialValue ?? ""}
         onChangeText={options?.onChangeText}
         onKeyDown={options?.onKeyDown}
+        onFocus={options?.onFocus}
+        onBlur={options?.onBlur}
         placeholder="Ask anything"
         minHeight={46}
         maxHeight={160}
@@ -62,6 +66,27 @@ describe("ComposerEditor web (Tiptap)", () => {
     const placeholder = getComputedStyle(paragraph!, "::before");
     expect(placeholder.content).toBe('"Ask anything"');
     expect(Number.parseFloat(placeholder.height)).toBeGreaterThan(0);
+  });
+
+  // MessageInput's frame focus border reads isInputFocused, which only these callbacks set.
+  it("reports focus and blur of the ProseMirror root to the frame", async () => {
+    const events: string[] = [];
+    const mounted = mountEditor({
+      onFocus: () => events.push("focus"),
+      onBlur: () => events.push("blur"),
+    });
+    const handle = mounted.editorRef.current!;
+    const dom = handle.getNativeRef() as HTMLElement;
+
+    await act(async () => {
+      dom.focus();
+    });
+    await expect.poll(() => events).toEqual(["focus"]);
+
+    await act(async () => {
+      dom.blur();
+    });
+    await expect.poll(() => events).toEqual(["focus", "blur"]);
   });
 
   it("focuses the ProseMirror root, inserts inline badges, and serializes plain text", async () => {
