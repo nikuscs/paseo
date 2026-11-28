@@ -2055,7 +2055,6 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         Platform.OS !== "ios" && isCompact && !isFullscreen && styles.inputWrapperCompact,
         readOnly && styles.inputWrapperReadOnly,
         framePhase === "hover" && styles.inputWrapperHovered,
-        framePhase === "active" && styles.inputWrapperFocused,
         inputWrapperStyle,
         { opacity: surfacePresentation.input.opacity },
       ],
@@ -2471,13 +2470,10 @@ const styles = StyleSheet.create((theme: Theme) => ({
     borderStyle: "dotted",
   },
   // The rest border is already the `borderAccent` that `controlHover` gives other inputs, so
-  // hover steps up one surface; focus takes the accent, like their focus ring. Colour only:
-  // the border width stays put, so the frame never shifts under the pointer.
+  // hover steps up one surface. Focus keeps the rest border: the accent ring read as an alert
+  // around the whole composer. Colour only, so the frame never shifts under the pointer.
   inputWrapperHovered: {
     borderColor: theme.colors.surface4,
-  },
-  inputWrapperFocused: {
-    borderColor: theme.colors.accent,
   },
   // The band the fullscreen glyph sits in is the input's own padding, so a tap
   // anywhere in it (under the glyph, or where the glyph would be) is a tap on the

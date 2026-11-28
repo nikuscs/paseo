@@ -619,7 +619,7 @@ describe("fullscreen glyph rail", () => {
 describe("composer frame phase", () => {
   const rest = { hovered: false, focused: false, readOnly: false, disabled: false };
 
-  it("shows the focus border while the editor has focus, hovered or not", () => {
+  it("treats a focused frame as active, hovered or not", () => {
     expect(resolveComposerFramePhase({ ...rest, focused: true })).toBe("active");
     expect(resolveComposerFramePhase({ ...rest, focused: true, hovered: true })).toBe("active");
   });

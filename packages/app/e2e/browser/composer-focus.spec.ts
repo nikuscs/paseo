@@ -248,7 +248,7 @@ async function readSettledFrameBorder(page: Page): Promise<string> {
   });
 }
 
-test("the composer frame shows hover and focus", async ({ page }) => {
+test("the composer frame shows hover and keeps its rest border on focus", async ({ page }) => {
   const agent = await seedMockAgentWorkspace({
     repoPrefix: "composer-frame-focus-",
     title: "Composer frame focus",
@@ -270,8 +270,7 @@ test("the composer frame shows hover and focus", async ({ page }) => {
     await page.mouse.move(0, 0);
     await expectComposerFocused(page);
     const focus = await readSettledFrameBorder(page);
-    expect(focus).not.toBe(rest);
-    expect(focus).not.toBe(hover);
+    expect(focus).toBe(rest);
 
     await composer.hover();
     expect(await readSettledFrameBorder(page)).toBe(focus);
