@@ -95,16 +95,23 @@ function ensureComposerEditorStyles(): void {
   padding: 0;
 }
 
+.paseo-composer-editor-host .ProseMirror p.is-editor-empty:first-child {
+  position: relative;
+}
+
+/* Absolute, not the usual float + height 0: overflow: hidden (for the
+   ellipsis) would clip a zero-height box to nothing. */
 .paseo-composer-editor-host .ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
-  float: left;
-  height: 0;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
   pointer-events: none;
   color: var(--paseo-composer-placeholder);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 100%;
 }
 
 /*

@@ -53,6 +53,17 @@ afterEach(() => {
 });
 
 describe("ComposerEditor web (Tiptap)", () => {
+  it("shows the placeholder on an empty editor", () => {
+    const mounted = mountEditor();
+    const dom = mounted.editorRef.current!.getNativeRef() as HTMLElement;
+    const paragraph = dom.querySelector("p");
+    expect(paragraph?.getAttribute("data-placeholder")).toBe("Ask anything");
+
+    const placeholder = getComputedStyle(paragraph!, "::before");
+    expect(placeholder.content).toBe('"Ask anything"');
+    expect(Number.parseFloat(placeholder.height)).toBeGreaterThan(0);
+  });
+
   it("focuses the ProseMirror root, inserts inline badges, and serializes plain text", async () => {
     const changes: string[] = [];
     const mounted = mountEditor({
