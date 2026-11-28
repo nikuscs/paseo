@@ -13,6 +13,7 @@ import {
   AttachmentThumbnail,
 } from "@/components/attachment-pill";
 import { MarkdownRenderer } from "@/components/markdown/renderer";
+import { MentionText } from "@/composer/mention-ui";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import {
   isRewindableMessage,
@@ -612,9 +613,12 @@ export const UserMessage = memo(function UserMessage({
               </View>
             ) : null}
             {hasText ? (
-              <Text selectable style={userMessageStylesheet.text} dataSet={MESSAGE_TEXT_DATASET}>
-                {message}
-              </Text>
+              <MentionText
+                text={message}
+                serverId={serverId}
+                style={userMessageStylesheet.text}
+                dataSet={MESSAGE_TEXT_DATASET}
+              />
             ) : null}
           </MessagePreview>
         </View>

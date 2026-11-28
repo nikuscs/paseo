@@ -8,6 +8,8 @@ import {
 } from "@/assistant-file-links";
 import { useStableEvent } from "@/hooks/use-stable-event";
 import { matchCommandLink, useAgentCommandHints, type CommandHints } from "@/agent-commands";
+import { openMentionTag } from "@/composer/mention-ui";
+import { parseMentionTagLink, type MentionTagKind } from "@/composer/mentions";
 import { useForgeShorthand } from "@/git/forge-shorthand";
 import { pluginOverviewUrl } from "@getpaseo/protocol/plugin-overview";
 import { isHttpUrl } from "@/utils/http-url";
@@ -94,6 +96,7 @@ type ReadMarkdownLink =
   | { kind: "web"; url: string }
   | { kind: "command"; command: string }
   | { kind: "source"; source: AssistantFileLinkSource }
+  | { kind: "tag"; tag: { kind: MentionTagKind; ref: string } }
   | { kind: "inert" };
 
 /** The text view, with the long press its menu needs on native. */
@@ -147,6 +150,8 @@ const MarkdownPart = memo(function MarkdownPart({
       const safe = pluginOverviewUrl(url);
       return safe ? { kind: "web", url: safe } : { kind: "inert" };
     }
+    const tag = parseMentionTagLink(url);
+    if (tag) return { kind: "tag", tag };
     const command = commandHints && matchCommandLink(url, sourceType, commandHints.names);
     if (command) return { kind: "command", command };
     const forgeUrl = sourceType === "text" ? forgeShorthand?.resolve(url) : null;
@@ -159,6 +164,8 @@ const MarkdownPart = memo(function MarkdownPart({
       void openExternalUrl(link.url);
     } else if (link.kind === "command") {
       commandHints?.insert(link.command);
+    } else if (link.kind === "tag") {
+      if (environment.serverId) openMentionTag(environment.serverId, link.tag);
     } else if (link.kind === "source") {
       if (onLinkPress && !actions.canResolveFile(link.source)) onLinkPress(event.url);
       else actions.open(link.source, "preferred");

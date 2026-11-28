@@ -23,6 +23,15 @@ describe("resolveCreateAgentTitles", () => {
     expect(resolved.provisionalTitle).toBe("Keep This Title");
   });
 
+  test("reads composer tags by their names", () => {
+    const resolved = resolveCreateAgentTitles({
+      initialPrompt:
+        "ask [[agent:b4b039d2|Ally]] to check [[workspace:/w/visual-polish|feat/visual-polish]]",
+    });
+
+    expect(resolved.provisionalTitle).toBe("ask Ally to check feat/visual-polish");
+  });
+
   test("returns null values when prompt and title are empty", () => {
     const resolved = resolveCreateAgentTitles({
       configTitle: "   ",

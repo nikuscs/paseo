@@ -1,0 +1,417 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyModelMentionReplacement,
+  buildAgentMentionEntries,
+  filterAndRankAgentMentionEntries,
+  filterAndRankModelAutocompleteEntries,
+  findActiveAgentMention,
+  findActiveModelMention,
+  formatAgentMentionText,
+  formatBadgeTooltip,
+  formatModelMentionText,
+  formatProfileMentionText,
+  formatProjectMentionText,
+  formatWorkspaceMentionText,
+  opensProjectWorkspaces,
+  parseMentionSegments,
+  projectMentionSlug,
+  type MentionableAgent,
+  type MentionableProject,
+  type MentionableWorkspace,
+  type ModelAutocompleteEntry,
+} from "./mentions";
+
+describe("formatBadgeTooltip", () => {
+  it("shows what a tag points at", () => {
+    expect(formatBadgeTooltip("[[model:claude/opus|Opus]]")).toBe("claude/opus");
+    expect(formatBadgeTooltip("[[agent:abc-123|Fix login]]")).toBe("abc-123");
+  });
+
+  it("unquotes file paths and keeps commands as sent", () => {
+    expect(formatBadgeTooltip('"src/app.tsx"')).toBe("src/app.tsx");
+    expect(formatBadgeTooltip("/2password")).toBe("/2password");
+  });
+});
+
+describe("model-mention-autocomplete", () => {
+  it("detects #model only when preceded by start/whitespace and followed by a letter", () => {
+    expect(findActiveModelMention({ text: "#cod", cursorIndex: 4 })).toEqual({
+      start: 0,
+      end: 4,
+      query: "cod",
+    });
+    expect(findActiveModelMention({ text: "use #gpt-5.4 please", cursorIndex: 12 })).toEqual({
+      start: 4,
+      end: 12,
+      query: "gpt-5.4",
+    });
+    expect(findActiveModelMention({ text: "ask #claude/opus", cursorIndex: 16 })).toEqual({
+      start: 4,
+      end: 16,
+      query: "claude/opus",
+    });
+  });
+
+  it("ignores bare #, numeric issue refs, headings, and mid-word hashes", () => {
+    expect(findActiveModelMention({ text: "#", cursorIndex: 1 })).toBeNull();
+    expect(findActiveModelMention({ text: "fix #123", cursorIndex: 8 })).toBeNull();
+    expect(findActiveModelMention({ text: "# Heading", cursorIndex: 9 })).toBeNull();
+    expect(findActiveModelMention({ text: "foo#bar", cursorIndex: 7 })).toBeNull();
+    expect(findActiveModelMention({ text: "use #cod next", cursorIndex: 13 })).toBeNull();
+  });
+
+  it("wraps models and profiles as [[kind:ref|name]] tags", () => {
+    expect(formatModelMentionText("codex", "gpt-5.4", "GPT-5.4")).toBe(
+      "[[model:codex/gpt-5.4|GPT-5.4]]",
+    );
+    expect(formatProfileMentionText("p1", "Fast [Reviewer] | 2")).toBe(
+      "[[profile:p1|Fast (Reviewer) / 2]]",
+    );
+  });
+
+  it("replaces active #mention range cleanly", () => {
+    const mention = findActiveModelMention({ text: "ask #cod", cursorIndex: 8 })!;
+    expect(
+      applyModelMentionReplacement({
+        text: "ask #cod",
+        mention,
+        emitText: "[[model:codex/gpt-5.4|GPT-5.4]]",
+      }),
+    ).toBe("ask [[model:codex/gpt-5.4|GPT-5.4]] ");
+  });
+
+  it("ranks profiles and matching models across providers", () => {
+    const entries: ModelAutocompleteEntry[] = [
+      {
+        kind: "model",
+        id: "model:claude:opus",
+        label: "Claude Opus 4.6",
+        provider: "claude",
+        providerLabel: "Claude",
+        modelId: "opus",
+        emitText: "[[model:claude/opus|Claude Opus 4.6]]",
+        isCurrentProvider: false,
+      },
+      {
+        kind: "model",
+        id: "model:codex:gpt-5.4",
+        label: "GPT-5.4",
+        provider: "codex",
+        providerLabel: "Codex",
+        modelId: "gpt-5.4",
+        emitText: "[[model:codex/gpt-5.4|GPT-5.4]]",
+        isCurrentProvider: true,
+      },
+      {
+        kind: "profile",
+        id: "profile:p1",
+        label: "Codex Reviewer",
+        provider: "codex",
+        providerLabel: "Codex",
+        modelId: "gpt-5.4",
+        emitText: "[[profile:p1|Codex Reviewer]]",
+      },
+    ];
+
+    expect(filterAndRankModelAutocompleteEntries(entries, "codex").map((e) => e.id)).toEqual([
+      "profile:p1",
+      "model:codex:gpt-5.4",
+    ]);
+    expect(filterAndRankModelAutocompleteEntries(entries, "opus").map((e) => e.id)).toEqual([
+      "model:claude:opus",
+    ]);
+    expect(filterAndRankModelAutocompleteEntries(entries, "zzzzzz")).toEqual([]);
+  });
+
+  it("matches spaced model names from a query typed without spaces", () => {
+    const entries: ModelAutocompleteEntry[] = [
+      {
+        kind: "profile",
+        id: "profile:opus-medium",
+        label: "Opus 5.5 Medium (1M)",
+        provider: "claude",
+        providerLabel: "Claude",
+        modelId: "claude-opus-5-5",
+        emitText: "[[profile:opus-medium|Opus 5.5 Medium (1M)]]",
+      },
+      {
+        kind: "model",
+        id: "model:claude:sonnet",
+        label: "Sonnet 5.5",
+        provider: "claude",
+        providerLabel: "Claude",
+        modelId: "claude-sonnet-5-5",
+        emitText: "[[model:claude/claude-sonnet-5-5|Sonnet 5.5]]",
+      },
+    ];
+
+    expect(filterAndRankModelAutocompleteEntries(entries, "opus5.5med").map((e) => e.id)).toEqual([
+      "profile:opus-medium",
+    ]);
+  });
+});
+
+const projects = new Map<string, MentionableProject>([
+  [
+    "p-paseo",
+    {
+      projectId: "p-paseo",
+      projectDisplayName: "getpaseo/paseo",
+      projectCustomName: "Paseo",
+      projectRootPath: "/repo/paseo",
+    },
+  ],
+  [
+    "p-blog",
+    {
+      projectId: "p-blog",
+      projectDisplayName: "blog",
+      projectCustomName: null,
+      projectRootPath: "/repo/blog",
+    },
+  ],
+]);
+
+const workspaces = new Map<string, MentionableWorkspace>([
+  [
+    "w-main",
+    { id: "w-main", name: "main", projectId: "p-paseo", workspaceDirectory: "/repo/paseo" },
+  ],
+  [
+    "w-feat",
+    {
+      id: "w-feat",
+      name: "feat/composer",
+      projectId: "p-paseo",
+      workspaceDirectory: "/worktrees/composer",
+      lastUserMessageAt: new Date(5),
+    },
+  ],
+  ["w-blog", { id: "w-blog", name: "main", projectId: "p-blog", workspaceDirectory: "/repo/blog" }],
+  [
+    "w-hidden",
+    {
+      id: "w-hidden",
+      name: "closing",
+      projectId: "p-blog",
+      workspaceDirectory: "/worktrees/closing",
+      archivingAt: "2026-11-28T00:00:00Z",
+    },
+  ],
+]);
+
+function agent(overrides: Partial<MentionableAgent> & { id: string }): MentionableAgent {
+  return {
+    title: null,
+    provider: "claude",
+    status: "idle",
+    lastActivityAt: new Date(0),
+    ...overrides,
+  };
+}
+
+describe("agent-mention-autocomplete", () => {
+  it("opens on a bare $ or $ followed by a letter at a word start", () => {
+    expect(findActiveAgentMention({ text: "ask $rev", cursorIndex: 8 })).toEqual({
+      start: 4,
+      end: 8,
+      query: "rev",
+    });
+    expect(findActiveAgentMention({ text: "ask $", cursorIndex: 5 })).toEqual({
+      start: 4,
+      end: 5,
+      query: "",
+    });
+    expect(findActiveAgentMention({ text: "costs $5", cursorIndex: 8 })).toBeNull();
+    expect(findActiveAgentMention({ text: "a$b", cursorIndex: 3 })).toBeNull();
+    expect(findActiveAgentMention({ text: "$rev done", cursorIndex: 9 })).toBeNull();
+  });
+
+  it("formats references with a readable name and the id or folder", () => {
+    expect(formatAgentMentionText("Fix login", "abc-123")).toBe("[[agent:abc-123|Fix login]]");
+    expect(formatProjectMentionText("paseo", "/repo/paseo")).toBe("[[project:/repo/paseo|paseo]]");
+    expect(formatWorkspaceMentionText("feat/login", "/worktrees/login")).toBe(
+      "[[workspace:/worktrees/login|feat/login]]",
+    );
+  });
+
+  it("lists other open agents, workspaces and projects, skipping archived and background ones", () => {
+    const entries = buildAgentMentionEntries({
+      agents: [
+        agent({ id: "me", title: "Current", workspaceId: "w-main" }),
+        agent({ id: "a1", title: "Review PR", workspaceId: "w-feat", provider: "codex" }),
+        agent({ id: "a2", title: "Old", archivedAt: new Date(1) }),
+        agent({ id: "a3", title: "Hidden", background: true }),
+        agent({ id: "a4", workspaceId: "w-blog" }),
+      ],
+      workspaces,
+      projects,
+      currentAgentId: "me",
+      currentWorkspaceId: "w-main",
+      untitledAgentLabel: "Untitled agent",
+    });
+
+    expect(entries.map((entry) => entry.id)).toEqual([
+      "agent:a1",
+      "agent:a4",
+      "workspace:w-main",
+      "workspace:w-feat",
+      "workspace:w-blog",
+      "project:p-paseo",
+      "project:p-blog",
+    ]);
+    expect(entries[0]).toMatchObject({
+      label: "Review PR",
+      description: "feat/composer · Paseo",
+      provider: "codex",
+      emitText: "[[agent:a1|Review PR]]",
+    });
+    expect(entries[1]).toMatchObject({ label: "Untitled agent", description: "main · blog" });
+    expect(entries[3]).toMatchObject({
+      label: "feat/composer",
+      description: "Paseo · /worktrees/composer",
+      emitText: "[[workspace:/worktrees/composer|feat/composer]]",
+      projectRootPath: "/repo/paseo",
+    });
+    expect(entries[5]).toMatchObject({
+      label: "Paseo",
+      projectSlug: "paseo",
+      workspaceCount: 2,
+      emitText: "[[project:/repo/paseo|Paseo]]",
+      projectRootPath: "/repo/paseo",
+    });
+  });
+
+  it("lists agents here, running, recent, then projects; workspaces only when typed", () => {
+    const entries = buildAgentMentionEntries({
+      agents: [
+        agent({ id: "old", title: "Old idle", workspaceId: "w-blog" }),
+        agent({ id: "run", title: "Busy", workspaceId: "w-blog", status: "running" }),
+        agent({ id: "here", title: "Sibling", workspaceId: "w-main" }),
+      ],
+      workspaces,
+      projects,
+      currentAgentId: "me",
+      currentWorkspaceId: "w-main",
+      untitledAgentLabel: "Untitled agent",
+    });
+
+    expect(filterAndRankAgentMentionEntries(entries, "").map((entry) => entry.id)).toEqual([
+      "agent:here",
+      "agent:run",
+      "agent:old",
+      "project:p-blog",
+      "project:p-paseo",
+    ]);
+    expect(filterAndRankAgentMentionEntries(entries, "composer").map((entry) => entry.id)).toEqual([
+      "workspace:w-feat",
+    ]);
+    expect(filterAndRankAgentMentionEntries(entries, "blog").map((entry) => entry.id)).toContain(
+      "project:p-blog",
+    );
+    expect(filterAndRankAgentMentionEntries(entries, "zzzz")).toEqual([]);
+  });
+
+  it("does not match a query spread letter by letter across a long title", () => {
+    const entries = buildAgentMentionEntries({
+      agents: [agent({ id: "long", title: 'agent said we cant "slop" with the base line?' })],
+      workspaces: new Map(),
+      projects: new Map(),
+      currentAgentId: "me",
+      currentWorkspaceId: undefined,
+      untitledAgentLabel: "Untitled agent",
+    });
+
+    expect(filterAndRankAgentMentionEntries(entries, "tiptap")).toEqual([]);
+    expect(filterAndRankAgentMentionEntries(entries, "baseline").map((e) => e.id)).toEqual([
+      "agent:long",
+    ]);
+  });
+
+  it("opens a project's workspaces with project/ and keeps the whole project last", () => {
+    const entries = buildAgentMentionEntries({
+      agents: [],
+      workspaces,
+      projects,
+      currentAgentId: "me",
+      currentWorkspaceId: undefined,
+      untitledAgentLabel: "Untitled agent",
+    });
+    const paseo = entries.find((entry) => entry.id === "project:p-paseo")!;
+    const blog = entries.find((entry) => entry.id === "project:p-blog")!;
+
+    expect(projectMentionSlug("/Users/me/My Repo/")).toBe("my-repo");
+    expect(opensProjectWorkspaces(paseo, "pas")).toBe(true);
+    expect(opensProjectWorkspaces(paseo, "paseo/")).toBe(false);
+    expect(opensProjectWorkspaces(blog, "blo")).toBe(false);
+
+    expect(filterAndRankAgentMentionEntries(entries, "paseo/").map((e) => e.id)).toEqual([
+      "workspace:w-feat",
+      "workspace:w-main",
+      "project:p-paseo",
+    ]);
+    expect(filterAndRankAgentMentionEntries(entries, "paseo/feat").map((e) => e.id)).toEqual([
+      "workspace:w-feat",
+      "project:p-paseo",
+    ]);
+    // An unknown project before the slash falls back to a normal search.
+    expect(filterAndRankAgentMentionEntries(entries, "nope/x")).toEqual([]);
+  });
+
+  it("keeps every project reachable on an empty query when many agents are open", () => {
+    const entries = buildAgentMentionEntries({
+      agents: Array.from({ length: 12 }, (_, index) =>
+        agent({ id: `a${index}`, title: `Agent ${index}`, lastActivityAt: new Date(index) }),
+      ),
+      workspaces,
+      projects,
+      currentAgentId: "me",
+      currentWorkspaceId: undefined,
+      untitledAgentLabel: "Untitled agent",
+    });
+
+    const ids = filterAndRankAgentMentionEntries(entries, "").map((entry) => entry.id);
+    expect(ids.filter((id) => id.startsWith("agent:"))).toHaveLength(8);
+    expect(ids[0]).toBe("agent:a11");
+    expect(ids.slice(-2)).toEqual(["project:p-blog", "project:p-paseo"]);
+  });
+
+  it("ranks name matches above matches on the second line", () => {
+    const entries = buildAgentMentionEntries({
+      agents: [agent({ id: "ally", title: "Ally", workspaceId: "w-bot" })],
+      workspaces: new Map([
+        ["w-bot", { id: "w-bot", name: "Bot", projectId: "p-paseo", workspaceDirectory: "/bots" }],
+      ]),
+      projects,
+      currentAgentId: "me",
+      currentWorkspaceId: undefined,
+      untitledAgentLabel: "Untitled agent",
+    });
+
+    expect(filterAndRankAgentMentionEntries(entries, "b").map((entry) => entry.id)).toEqual([
+      "workspace:w-bot",
+      "project:p-blog",
+      "agent:ally",
+    ]);
+  });
+});
+
+describe("parseMentionSegments", () => {
+  it("finds tags anywhere and a skill only at the start", () => {
+    expect(
+      parseMentionSegments("/review ask [[agent:a1|Ally]] about /tmp in [[project:/repo/x|x]]"),
+    ).toEqual([
+      { type: "skill", name: "review", raw: "/review" },
+      { type: "text", text: " ask " },
+      { type: "tag", kind: "agent", ref: "a1", name: "Ally", raw: "[[agent:a1|Ally]]" },
+      { type: "text", text: " about /tmp in " },
+      { type: "tag", kind: "project", ref: "/repo/x", name: "x", raw: "[[project:/repo/x|x]]" },
+    ]);
+  });
+
+  it("leaves unknown kinds and broken tags as text", () => {
+    expect(parseMentionSegments("[[note:x|y]] and [[agent:a1|open")).toEqual([
+      { type: "text", text: "[[note:x|y]] and [[agent:a1|open" },
+    ]);
+  });
+});

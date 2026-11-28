@@ -3,8 +3,16 @@ import type { FirstAgentContext } from "@getpaseo/protocol/messages";
 
 const MAX_INITIAL_AGENT_TITLE_CHARS = Math.min(60, MAX_EXPLICIT_AGENT_TITLE_CHARS);
 
+/**
+ * The composer sends tags as `[[kind:ref|name]]` (packages/app/src/composer/mentions.ts).
+ * A title reads the name, not the id or folder behind it.
+ */
+const MENTION_TAG_PATTERN =
+  /\[\[(?:agent|workspace|project|model|profile):[^|\]\n]+\|([^\]\n]*)\]\]/g;
+
 function deriveInitialAgentTitle(prompt: string): string | null {
   const firstContentLine = prompt
+    .replace(MENTION_TAG_PATTERN, "$1")
     .split(/\r?\n/)
     .map((line) => line.trim())
     .find((line) => line.length > 0);
