@@ -1,5 +1,6 @@
 import React, {
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -25,6 +26,9 @@ import { AgentProfileGlyph } from "@/agent-profiles";
 import { ForegroundProviderIcon, MentionProjectIcon } from "@/composer/mention-ui";
 import { extractLinkedClipboardMarkdown } from "@/composer/pasted-text.web";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
+import type { LayoutValue } from "@/components/ui/control-sizing";
+import { isCompactBreakpoint } from "@/constants/layout";
+import { COMPOSER_PADDING_HORIZONTAL, COMPOSER_PADDING_TOP } from "./toolbar-rails";
 import {
   createBadgeMemory,
   buildBadgeNodeJson,
@@ -64,16 +68,35 @@ function ensureComposerEditorStyles(): void {
   const style = document.createElement("style");
   style.id = STYLE_ID;
   style.textContent = `
+/*
+ * The host bleeds into the composer's top and side padding and the gap above the toolbar:
+ * negative margins cancel the matching padding, so layout is unchanged while lines scroll
+ * under the padding instead of being cut at its edge, and the whole band takes clicks.
+ */
 .paseo-composer-editor-host {
-  width: 100%;
+  width: auto;
   flex-shrink: 1;
   box-sizing: border-box;
   overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  margin: calc(-1 * var(--paseo-composer-bleed-top)) calc(-1 * var(--paseo-composer-bleed-x))
+    calc(-1 * var(--paseo-composer-bleed-bottom));
+  padding: var(--paseo-composer-bleed-top) var(--paseo-composer-bleed-x)
+    var(--paseo-composer-bleed-bottom);
+  cursor: text;
+}
+
+/* The editor fills the host, so a click below a short draft lands in it. */
+.paseo-composer-editor-host > div {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
 }
 
 .paseo-composer-editor-host .ProseMirror {
   width: 100%;
-  min-height: inherit;
+  flex: 1 0 auto;
   box-sizing: border-box;
   outline: none;
   border: 0;
@@ -194,6 +217,10 @@ interface ComposerEditorThemeTokens {
   badgePaddingX: number;
   badgeBorderWidth: number;
   badgeIconSize: number;
+  /** The composer padding the host bleeds into; see the host rule. */
+  bleedTop: number;
+  bleedX: number;
+  bleedBottom: number;
 }
 
 const ThemedBadgeSparkles = withUnistyles(Sparkles, (theme: Theme) => ({
@@ -692,6 +719,30 @@ const TiptapEditorInner = forwardRef<ComposerEditorHandle, TiptapEditorInnerProp
       [],
     );
 
+    const bleedY = themeTokens.bleedTop + themeTokens.bleedBottom;
+
+    // A press in the bled padding, or below a short draft, is outside the ProseMirror root:
+    // place the caret at the nearest text position instead of losing the click.
+    const handleHostMouseDown = useCallback((event: React.MouseEvent<HTMLDivElement>) => {
+      const current = editorRef.current;
+      if (!current || current.isDestroyed || !current.isEditable || event.button !== 0) return;
+      const dom = current.view.dom;
+      if (event.target instanceof Node && dom.contains(event.target)) return;
+      event.preventDefault();
+      const rect = dom.getBoundingClientRect();
+      const coords = {
+        left: Math.min(Math.max(event.clientX, rect.left + 1), rect.right - 1),
+        top: Math.min(Math.max(event.clientY, rect.top + 1), rect.bottom - 1),
+      };
+      const position = current.view.posAtCoords(coords)?.pos;
+      const chain = current.chain();
+      if (position === undefined) {
+        chain.focus("end").run();
+      } else {
+        chain.setTextSelection(position).focus(undefined, { scrollIntoView: false }).run();
+      }
+    }, []);
+
     const cssVars = useMemo(
       () =>
         ({
@@ -713,25 +764,38 @@ const TiptapEditorInner = forwardRef<ComposerEditorHandle, TiptapEditorInnerProp
           "--paseo-composer-badge-gap": `${themeTokens.badgeGap}px`,
           "--paseo-composer-badge-px": `${themeTokens.badgePaddingX}px`,
           "--paseo-composer-badge-border-width": `${themeTokens.badgeBorderWidth}px`,
-          minHeight: fullscreen ? undefined : minHeight,
-          maxHeight: fullscreen ? undefined : maxHeight,
-          height: fullscreen ? "100%" : undefined,
+          "--paseo-composer-bleed-top": `${themeTokens.bleedTop}px`,
+          "--paseo-composer-bleed-x": `${themeTokens.bleedX}px`,
+          "--paseo-composer-bleed-bottom": `${themeTokens.bleedBottom}px`,
+          // Border-box sizing: the bled padding is added so the text area keeps its height.
+          minHeight: fullscreen || minHeight === undefined ? undefined : minHeight + bleedY,
+          maxHeight: fullscreen || maxHeight === undefined ? undefined : maxHeight + bleedY,
+          height: fullscreen ? `calc(100% + ${bleedY}px)` : undefined,
           flex: fullscreen ? 1 : undefined,
-          paddingRight: paddingRight !== undefined ? `${paddingRight}px` : undefined,
+          paddingRight: `${themeTokens.bleedX + (paddingRight ?? 0)}px`,
           overflowY: scrollEnabled || fullscreen ? "auto" : "hidden",
         }) as React.CSSProperties,
-      [fullscreen, isMonospace, maxHeight, minHeight, paddingRight, scrollEnabled, themeTokens],
+      [
+        bleedY,
+        fullscreen,
+        isMonospace,
+        maxHeight,
+        minHeight,
+        paddingRight,
+        scrollEnabled,
+        themeTokens,
+      ],
     );
 
     return (
-      <div className="paseo-composer-editor-host" style={cssVars}>
+      <div className="paseo-composer-editor-host" style={cssVars} onMouseDown={handleHostMouseDown}>
         <EditorContent editor={editor} />
       </div>
     );
   },
 );
 
-const ThemedTiptapEditor = withUnistyles(TiptapEditorInner, (theme: Theme) => ({
+const ThemedTiptapEditor = withUnistyles(TiptapEditorInner, (theme: Theme, rt) => ({
   themeTokens: {
     color: theme.colors.foreground,
     placeholderColor: theme.colors.foregroundExtraMuted,
@@ -751,8 +815,16 @@ const ThemedTiptapEditor = withUnistyles(TiptapEditorInner, (theme: Theme) => ({
     badgePaddingX: theme.spacing[1.5],
     badgeBorderWidth: theme.borderWidth[1],
     badgeIconSize: theme.iconSize.xs,
+    bleedTop: layoutValueAt(COMPOSER_PADDING_TOP, rt.breakpoint),
+    bleedX: layoutValueAt(COMPOSER_PADDING_HORIZONTAL, rt.breakpoint),
+    // The gap between the text surface and the toolbar row in MessageInput's frame.
+    bleedBottom: theme.spacing[3],
   },
 }));
+
+function layoutValueAt(value: LayoutValue, breakpoint: string | undefined): number {
+  return isCompactBreakpoint(breakpoint) ? value.xs : value.md;
+}
 
 export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorProps>(
   function ComposerEditorWeb(props, ref) {
