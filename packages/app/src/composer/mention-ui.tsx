@@ -4,6 +4,7 @@ import { Text, View, type StyleProp, type TextStyle } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { Bot, Layers, Sparkles } from "lucide-react-native";
 import { AgentProfileGlyph } from "@/agent-profiles";
+import { AppearanceText } from "@/appearance/text";
 import type { AutocompleteOption, AutocompleteStatus } from "@/components/ui/autocomplete";
 import { orderAutocompleteOptions } from "@/components/ui/autocomplete-utils";
 import { findHighlightRanges } from "@/components/ui/highlighted-text-segments";
@@ -330,9 +331,9 @@ export const MentionText = memo(function MentionText({
     );
   });
   return (
-    <Text selectable style={style} dataSet={dataSet}>
+    <AppearanceText selectable style={style} dataSet={dataSet}>
       {children}
-    </Text>
+    </AppearanceText>
   );
 });
 
