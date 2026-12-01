@@ -77,6 +77,7 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { useComposerKeyboardScope } from "@/composer/keyboard-scope";
 import { RenderProfile } from "@/utils/render-profiler";
 import { useComposerHeight } from "./height";
+import type { ComposerHeightResult } from "./height.types";
 import { ComposerInputPresentation } from "./presentation";
 import { resolveComposerInputMode, type ComposerInputMode } from "@/composer/input-mode";
 import { pasteLinkedClipboardText } from "@/composer/pasted-text";
@@ -1313,12 +1314,12 @@ function shouldShowFullscreenControl(
   return compact && !readOnly && !overlayVisible && renderedLines > 2;
 }
 
-function resolveShowFocusBorder(
-  focused: boolean,
-  readOnly: boolean | undefined,
-  disabled: boolean | undefined,
-): boolean {
-  return focused && !readOnly && !disabled;
+/** Web sizes the Tiptap editor in CSS, so only native drives height from measured text. */
+function resolveMeasuredComposerHeight(
+  composerHeight: ComposerHeightResult,
+): Extract<ComposerHeightResult, { mode: "measured" }> | undefined {
+  if (isWeb || composerHeight.mode !== "measured") return undefined;
+  return composerHeight;
 }
 
 function resolveNativeHeightArgs(input: {
@@ -1494,8 +1495,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       presentationKey: isFullscreen,
     });
     const { style: composerHeightStyle, scrollEnabled: isComposerScrollEnabled } = composerHeight;
-    const measuredComposerHeight =
-      !isWeb && composerHeight.mode === "measured" ? composerHeight : undefined;
+    const measuredComposerHeight = resolveMeasuredComposerHeight(composerHeight);
     const updateComposerHeightForText = measuredComposerHeight?.onTextChange;
     const resetComposerHeight = measuredComposerHeight?.reset;
 
@@ -2081,7 +2081,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       void handleStopRealtimeVoice();
     }, [handleStopRealtimeVoice]);
 
-    const showFocusBorder = resolveShowFocusBorder(isInputFocused, readOnly, disabled);
+    const showFocusBorder = isInputFocused && !readOnly && !disabled;
     const inputWrapperCombinedStyle = useMemo(
       () => [
         styles.inputWrapper,
