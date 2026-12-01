@@ -85,6 +85,17 @@ function ensureComposerEditorStyles(): void {
   padding: var(--paseo-composer-bleed-top) var(--paseo-composer-bleed-x)
     var(--paseo-composer-bleed-bottom);
   cursor: text;
+  /* Lines scrolling through the bled padding fade out instead of meeting the toolbar or the
+     frame edge. The mask is fixed to the box, so it only ever covers the padding bands. */
+  --paseo-composer-fade: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--paseo-composer-bleed-top),
+    #000 calc(100% - var(--paseo-composer-bleed-bottom)),
+    transparent 100%
+  );
+  -webkit-mask-image: var(--paseo-composer-fade);
+  mask-image: var(--paseo-composer-fade);
 }
 
 /* The editor fills the host, so a click below a short draft lands in it. */
