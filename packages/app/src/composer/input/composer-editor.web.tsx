@@ -781,7 +781,9 @@ const TiptapEditorInner = forwardRef<ComposerEditorHandle, TiptapEditorInnerProp
           // Border-box sizing: the bled padding is added so the text area keeps its height.
           minHeight: fullscreen || minHeight === undefined ? undefined : minHeight + bleedY,
           maxHeight: fullscreen || maxHeight === undefined ? undefined : maxHeight + bleedY,
-          height: fullscreen ? `calc(100% + ${bleedY}px)` : undefined,
+          // Inline, so it beats the fixed height MessageInput's style prop maps onto this host:
+          // that height comes from the textarea measurer, which never measures this editor.
+          height: fullscreen ? `calc(100% + ${bleedY}px)` : "auto",
           flex: fullscreen ? 1 : undefined,
           paddingRight: `${themeTokens.bleedX + (paddingRight ?? 0)}px`,
           overflowY: scrollEnabled || fullscreen ? "auto" : "hidden",
