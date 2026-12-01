@@ -23,11 +23,15 @@ function reconcileWorkspaceAgentActivity(
   activity: WorkspaceAgentActivity,
   latestActivityAt: Date,
   previous: WorkspaceAgentActivity | undefined,
+  hasAttention: boolean,
 ): WorkspaceAgentActivity {
-  const enteredAt =
-    previous?.agentId === activity.agentId && previous.status === activity.status
-      ? previous.enteredAt
-      : activity.enteredAt;
+  // A working agent bumps `updatedAt` on every usage update, so with two of them in one
+  // workspace the latest one alternates. Only an attention event is a new entry time; an
+  // `updatedAt` bump keeps the time the workspace entered this status.
+  const keepsEntry =
+    previous?.status === activity.status &&
+    (previous.agentId === activity.agentId || !hasAttention);
+  const enteredAt = keepsEntry && previous ? previous.enteredAt : activity.enteredAt;
   if (
     previous?.agentId === activity.agentId &&
     previous.status === activity.status &&
@@ -91,6 +95,7 @@ export function buildWorkspaceAgentActivityIndex(
         activity,
         latestActivityAtByWorkspaceId.get(workspaceId) ?? activity.activityAt,
         previous?.get(workspaceId),
+        Boolean(agents.get(activity.agentId)?.attentionTimestamp),
       ),
     );
   }

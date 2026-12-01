@@ -248,40 +248,47 @@ async function readSettledFrameBorder(page: Page): Promise<string> {
   });
 }
 
-test("the composer frame shows hover and keeps its rest border on focus", async ({ page }) => {
-  const agent = await seedMockAgentWorkspace({
-    repoPrefix: "composer-frame-focus-",
-    title: "Composer frame focus",
+// `borderAccent` in both themes: the frame keeps its rest border on focus and hover.
+const FRAME_REST_BORDERS = {
+  dark: "rgb(47, 53, 52)",
+  light: "rgb(236, 236, 241)",
+} as const;
+
+for (const colorScheme of ["dark", "light"] as const) {
+  test(`the composer frame keeps its rest border on focus in the ${colorScheme} theme`, async ({
+    page,
+  }) => {
+    const agent = await seedMockAgentWorkspace({
+      repoPrefix: "composer-frame-focus-",
+      title: "Composer frame focus",
+    });
+    const rest = FRAME_REST_BORDERS[colorScheme];
+
+    try {
+      await page.emulateMedia({ colorScheme });
+      await openAgentRoute(page, agent);
+      const composer = composerLocator(page);
+      await expectComposerVisible(page);
+      await page.mouse.move(0, 0);
+      await blurComposerInput(page);
+      expect(await readSettledFrameBorder(page)).toBe(rest);
+
+      await composer.click();
+      await page.mouse.move(0, 0);
+      await expectComposerFocused(page);
+      expect(await readSettledFrameBorder(page)).toBe(rest);
+
+      await composer.hover();
+      expect(await readSettledFrameBorder(page)).toBe(rest);
+
+      await page.mouse.move(0, 0);
+      await blurComposerInput(page);
+      expect(await readSettledFrameBorder(page)).toBe(rest);
+    } finally {
+      await agent.cleanup();
+    }
   });
-
-  try {
-    await openAgentRoute(page, agent);
-    const composer = composerLocator(page);
-    await expectComposerVisible(page);
-    await page.mouse.move(0, 0);
-    await blurComposerInput(page);
-    const rest = await readSettledFrameBorder(page);
-
-    await composer.hover();
-    const hover = await readSettledFrameBorder(page);
-    expect(hover).not.toBe(rest);
-
-    await composer.click();
-    await page.mouse.move(0, 0);
-    await expectComposerFocused(page);
-    const focus = await readSettledFrameBorder(page);
-    expect(focus).toBe(rest);
-
-    await composer.hover();
-    expect(await readSettledFrameBorder(page)).toBe(focus);
-
-    await page.mouse.move(0, 0);
-    await blurComposerInput(page);
-    expect(await readSettledFrameBorder(page)).toBe(rest);
-  } finally {
-    await agent.cleanup();
-  }
-});
+}
 
 async function waitForAnimationFrames(page: Page, count: number): Promise<void> {
   await page.evaluate(async (frames) => {
