@@ -178,6 +178,10 @@ export function createWebPopStateGuard(win: PopStateWindowLike): WebPopStateGuar
       return;
     }
 
+    if (targetIdx >= 0 && targetIdx === currentIdx) {
+      return;
+    }
+
     const guard = activeGuard;
     if (!guard?.isDirty()) {
       if (targetIdx >= 0) {
