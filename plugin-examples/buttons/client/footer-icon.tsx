@@ -39,9 +39,11 @@ function HostDetails({ host, layout, theme, close }: PluginSidebarFooterContentP
 
 /**
  * An icon in the sidebar footer's bottom row. Users can hide it or move it in Settings > Sidebar;
- * on a narrow sidebar it moves behind the footer's overflow caret.
+ * on a narrow sidebar it moves behind the footer's overflow caret. Apps from before footer icons
+ * have no `addSidebarFooterIcon`, so the example skips the icon there and keeps its other buttons.
  */
 export function addFooterIconExample(client: PluginClientContext) {
+  if (typeof client.addSidebarFooterIcon !== "function") return null;
   let presses = 0;
 
   function button(): PluginSidebarFooterButton {

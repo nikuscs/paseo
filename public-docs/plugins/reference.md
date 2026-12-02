@@ -3044,6 +3044,16 @@ its menus and popovers open as pages of that menu.
 With the plugin on several hosts, each host's installation registers its own icon and the row shows
 one of them, picked like a [sidebar item](#sidebar-items)'s host. Its `host` prop names that host.
 
+Apps released before footer icons have no `addSidebarFooterIcon`, and calling it there throws and
+stops your client entry. Either raise `requirements.app` to the first release that has it, or check
+for the method and skip the icon:
+
+```tsx
+if (typeof client.addSidebarFooterIcon === "function") {
+  client.addSidebarFooterIcon({ id: "inbox", button });
+}
+```
+
 ## Button descriptor
 
 These contracts are exported from `@getpaseo/plugin/client`.

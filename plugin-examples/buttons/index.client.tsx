@@ -61,6 +61,6 @@ export default function contribute(client: PluginClientContext) {
 
   return () => {
     current?.buttons.remove();
-    footerIcon.remove();
+    footerIcon?.remove();
   };
 }

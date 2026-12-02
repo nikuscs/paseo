@@ -2478,6 +2478,15 @@ export default function contribute(client: PluginClientContext) {
 当插件安装在多台主机上时，每台主机上的安装都会注册自己的图标，而这一行只显示其中一个，主机的选择方式与
 [侧边栏项](#sidebar-items)相同。它的 `host` 属性指明是哪台主机。
 
+早于底部图标的应用版本没有 `addSidebarFooterIcon`，在这些版本中调用它会抛出错误并中止你的客户端入口。你可以把
+`requirements.app` 提高到第一个包含它的版本，也可以先检查这个方法，没有时跳过图标：
+
+```tsx
+if (typeof client.addSidebarFooterIcon === "function") {
+  client.addSidebarFooterIcon({ id: "inbox", button });
+}
+```
+
 ## 按钮描述符 {#button-descriptor}
 
 这些契约从 `@getpaseo/plugin/client` 导出。
