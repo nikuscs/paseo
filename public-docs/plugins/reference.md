@@ -14,7 +14,7 @@ Migrating an existing plugin? Follow the standalone [runtime-entry migration gui
 
 Local plugins are directory sources installed into one Paseo daemon. A plugin can contribute:
 
-- React Native screens and sidebar header and footer items to Paseo clients;
+- React Native screens, sidebar header and footer items, and [sidebar footer icons](#sidebar-footer-icons) to Paseo clients;
 - a [sidebar view](/docs/plugins/sidebar-views) that replaces the sidebar list, and [badges](#workspace-row-badge-items) on workspace rows;
 - workspace and agent panels opened as workspace tabs, and the [layout](#workspace-layout) of those tabs;
 - [file panels](#file-panels) for viewing or editing matching files;
@@ -1205,8 +1205,8 @@ screen with other params shows the new params.
 ### Sidebar items
 
 `addSidebarHeaderItem` adds a row to the list at the top of the sidebar. `addSidebarFooterItem`
-adds a row to the footer, between **Add project** and the footer's icon row. The icon row is fixed;
-plugins can't add to it. Both take `{ id, title, Component }`. `title` labels the item in
+adds a row to the footer, above the footer's bottom row of icons. To add an icon to that row, use
+[`addSidebarFooterIcon`](#sidebar-footer-icons). Both item methods take `{ id, title, Component }`. `title` labels the item in
 Settings > Sidebar, where users reorder and hide items, and is the default label and accessibility
 label of `SidebarRow`. Settings shows a generic plugin icon for these items; a row from the
 deprecated `addSidebarItem` keeps its registered icon.
@@ -2997,6 +2997,53 @@ For pills that follow the agent directory, use an explicit [owned list subscript
 The [local plugin example](https://github.com/getpaseo/paseo/blob/main/plugin-examples/local-plugin/client/main.tsx)
 replaces registrations on each snapshot and aborts the observation during entry cleanup, including pending bootstrap.
 
+## Sidebar footer icons
+
+`client.addSidebarFooterIcon({ id, button })` adds an icon to the sidebar footer's bottom row,
+beside **Add project**, **Usage**, and **Hosts**. It takes the same [button descriptor](#button-descriptor)
+and returns the same registration. You can call it during setup or later, for example once a
+subscription reports something worth showing.
+
+```tsx
+import type { PluginClientContext, PluginSidebarFooterContentProps } from "@getpaseo/plugin/client";
+import { Text } from "react-native";
+
+function InboxSummary({ host, theme }: PluginSidebarFooterContentProps) {
+  return <Text style={{ color: theme.colors.foreground }}>Inbox on {host.label}</Text>;
+}
+
+export default function contribute(client: PluginClientContext) {
+  const inbox = client.addSidebarFooterIcon({
+    id: "inbox",
+    button: {
+      title: "Inbox",
+      icon: "Inbox",
+      behavior: { kind: "popover", Content: InboxSummary },
+    },
+  });
+  inbox.update({ title: "Inbox · 3 unread" });
+  return () => inbox.remove();
+}
+```
+
+Footer icons are icon-only: `title` is the tooltip and accessibility label, and `label` is ignored.
+Menus and popovers open above the icon on wide layouts and as bottom sheets on compact layouts.
+
+The footer belongs to no workspace, so an icon component receives `PluginSidebarFooterIconProps`
+and popover content receives `PluginSidebarFooterContentProps`: `theme`, `host`, `layout`,
+`context: "sidebar-footer"`, and, for content, `close()`. Type the descriptor as
+`PluginSidebarFooterButton`.
+
+Users decide where the icon goes. Settings > Sidebar lists it under **Footer icons** with the
+built-in icons, where they can hide it and move it. A new icon shows, after the built-ins. **Help
+and support** stays beside **Settings** at the row's right end, and **Settings** always shows. On a
+sidebar too narrow for every icon, icons move behind an overflow caret: Help first, then plugin
+icons, then the built-ins. Behind the caret your icon is a menu row with its icon and title, and
+its menus and popovers open as pages of that menu.
+
+With the plugin on several hosts, each host's installation registers its own icon and the row shows
+one of them, picked like a [sidebar item](#sidebar-items)'s host. Its `host` prop names that host.
+
 ## Button descriptor
 
 These contracts are exported from `@getpaseo/plugin/client`.
@@ -3076,10 +3123,15 @@ The target context is one of:
 { context: "agent", workspaceId: string, agentId: string } // Composer pill
 ```
 
+A sidebar footer icon has its own context, `{ context: "sidebar-footer" }`, and its own prop types,
+`PluginSidebarFooterIconProps` and `PluginSidebarFooterContentProps`. `PluginButtonContext` stays
+the two workspace targets, so a switch over it keeps compiling.
+
 ### Updates and lifecycle
 
 Each registration belongs to one plugin installation, placement, workspace, and (for pills) agent.
-`id` is plugin-local within that target and uses the same format as menu IDs. The same ID may be
+A sidebar footer icon belongs to its installation alone. `id` is plugin-local within that target and
+uses the same format as menu IDs. The same ID may be
 used in different targets or placements. Duplicate registration in the same target throws.
 
 `update(patch: Partial<PluginButton>)` changes the descriptor in place, preserving identity and

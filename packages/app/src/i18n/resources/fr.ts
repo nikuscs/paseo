@@ -3060,8 +3060,12 @@ export const fr: TranslationResources = {
         },
         footer: {
           title: "Pied de page",
+          description: "Choisissez les lignes affichées en bas de la barre latérale et leur ordre",
+        },
+        footerIcons: {
+          title: "Icônes du pied de page",
           description:
-            "Choisissez les lignes affichées en bas de la barre latérale et leur ordre. « Ajouter un projet » et la rangée d’icônes restent toujours visibles",
+            "Choisissez les icônes affichées dans la rangée du bas de la barre latérale et leur ordre. « Aide et assistance » reste à l’extrémité droite et « Paramètres » reste toujours visible",
         },
         moveUp: "Monter",
         moveDown: "Descendre",

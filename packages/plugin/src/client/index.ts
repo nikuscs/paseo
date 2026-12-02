@@ -60,8 +60,15 @@ export type {
   PluginButtonIconProps,
   PluginButtonMenuEntry,
   PluginButtonRegistration,
+  PluginButtonTarget,
   PluginComposerPillContribution,
   PluginHeaderButtonContribution,
+  PluginSidebarFooterButton,
+  PluginSidebarFooterContentProps,
+  PluginSidebarFooterIconContext,
+  PluginSidebarFooterIconContribution,
+  PluginSidebarFooterIconProps,
+  PluginSidebarFooterIconRegistration,
 } from "./buttons.js";
 export type { PluginIconProps, PluginSerializableIcon, PluginSvgIcon } from "../icons.js";
 export type {

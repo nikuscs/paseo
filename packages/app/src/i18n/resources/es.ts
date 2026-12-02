@@ -3058,7 +3058,12 @@ export const es: TranslationResources = {
         footer: {
           title: "Pie",
           description:
-            "Elige qué filas aparecen en la parte inferior de la barra lateral y en qué orden. Añadir proyecto y la fila de iconos siempre se muestran",
+            "Elige qué filas aparecen en la parte inferior de la barra lateral y en qué orden",
+        },
+        footerIcons: {
+          title: "Iconos del pie",
+          description:
+            "Elige qué iconos aparecen en la fila inferior de la barra lateral y en qué orden. Ayuda y soporte se queda en el extremo derecho y Ajustes siempre se muestra",
         },
         moveUp: "Mover hacia arriba",
         moveDown: "Mover hacia abajo",

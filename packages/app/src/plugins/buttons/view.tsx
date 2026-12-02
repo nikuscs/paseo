@@ -2,10 +2,17 @@ import type {
   ResolvedPluginButtonBehavior as PluginButtonBehavior,
   ResolvedPluginButtonMenuEntry as PluginButtonMenuEntry,
 } from "./validation";
-import type { PluginButtonIcon, PluginHostProps } from "@getpaseo/plugin/client";
+import type {
+  PluginButtonContext,
+  PluginButtonIcon,
+  PluginButtonTarget,
+  PluginHostProps,
+} from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import {
+  createContext,
   useCallback,
+  useContext,
   useMemo,
   useSyncExternalStore,
   type ReactElement,
@@ -26,7 +33,12 @@ import {
 } from "@/components/ui/menu";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
-import { HEADER_CONTROL_HEIGHT } from "@/components/ui/control-geometry";
+import {
+  controlSizingForLayout,
+  HEADER_CONTROL_HEIGHT,
+  iconSizeFor,
+} from "@/components/ui/control-geometry";
+import { SidebarFooterIconHighlight } from "@/components/sidebar/sidebar-footer-icon-highlight";
 import {
   iconButtonChromeStyle,
   type IconButtonChromeState,
@@ -35,6 +47,7 @@ import { composerPillStyles } from "@/composer/pill-styles";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useToast } from "@/contexts/toast-context";
 import { useHostRuntimeClient, useHosts } from "@/runtime/host-runtime";
+import { density } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
 import { createPluginClientStateSource } from "../client-state/source";
 import { pluginIconComponent } from "../icons";
@@ -46,13 +59,19 @@ import {
 } from "../popover";
 import { SurfaceErrorBoundary } from "../surface-error-boundary";
 import { toPluginTheme } from "../theme";
-import { buttonMatches, type RegisteredPluginButton } from "./model";
-import { pluginButtonStore } from "./store";
+import {
+  buttonMatches,
+  type PluginButtonRegistry,
+  type RegisteredPluginButton,
+  type RegisteredSidebarFooterIcon,
+} from "./model";
+import { pluginButtonStore, pluginSidebarFooterIconStore } from "./store";
 import { resolvePluginPlatform } from "../platform";
 
-interface ButtonView {
-  entry: RegisteredPluginButton;
-  props: PluginHostProps & RegisteredPluginButton["context"];
+interface ButtonView<Context extends PluginButtonTarget> {
+  entry: RegisteredPluginButton<Context>;
+  store: PluginButtonRegistry<Context>;
+  props: PluginHostProps & Context;
   environment: PluginEnvironment;
   toast: ReturnType<typeof useToast>;
 }
@@ -65,6 +84,31 @@ const errorIconMapping = (theme: Theme) => ({ color: theme.colors.statusDanger }
 const ThemedMoreIcon = withUnistyles(MoreHorizontal);
 const ThemedErrorIcon = withUnistyles(AlertCircle);
 
+/**
+ * The plugin theme for the buttons below it. A provider rather than `withUnistyles` on each button
+ * component: those components are generic over their context, which a wrapper would erase. Render
+ * it inside each menu row and page, since native sheets teleport their children.
+ */
+const PluginThemeContext = createContext<PluginTheme | null>(null);
+
+function PluginThemeProvider({ theme, children }: { theme: PluginTheme; children: ReactNode }) {
+  return <PluginThemeContext.Provider value={theme}>{children}</PluginThemeContext.Provider>;
+}
+
+const ThemedPluginThemeProvider = withUnistyles(PluginThemeProvider);
+
+function WithPluginTheme({ children }: { children: ReactNode }) {
+  return (
+    <ThemedPluginThemeProvider uniProps={pluginThemeMapping}>{children}</ThemedPluginThemeProvider>
+  );
+}
+
+function usePluginTheme(): PluginTheme {
+  const theme = useContext(PluginThemeContext);
+  if (!theme) throw new Error("Plugin buttons render inside WithPluginTheme");
+  return theme;
+}
+
 function headerButtonStyle(compact: boolean, state: IconButtonChromeState, disabled = false) {
   if (compact) return iconButtonChromeStyle({ size: "large", state, disabled });
   return [
@@ -75,39 +119,66 @@ function headerButtonStyle(compact: boolean, state: IconButtonChromeState, disab
   ];
 }
 
-function ButtonEnvironment({ view, children }: { view: ButtonView; children: ReactNode }) {
+function ButtonEnvironment<Context extends PluginButtonTarget>({
+  view,
+  children,
+}: {
+  view: ButtonView<Context>;
+  children: ReactNode;
+}) {
   return (
     <PluginEnvironmentProvider environment={view.environment}>{children}</PluginEnvironmentProvider>
   );
 }
 
-function ButtonIcon({ view, icon }: { view: ButtonView; icon: PluginButtonIcon }) {
-  const color = view.props.theme.colors.foregroundMuted;
-  const size = view.entry.placement === "composer" ? 14 : 16;
+function buttonIconSize(placement: RegisteredPluginButton["placement"], compact: boolean): number {
+  if (placement === "composer") return 14;
+  // Sized like the footer's own icons, which take their touch size on compact layouts.
+  if (placement === "sidebar-footer") return iconSizeFor("md")[controlSizingForLayout(compact)];
+  return 16;
+}
+
+function ButtonIcon<Context extends PluginButtonTarget>({
+  view,
+  icon,
+  emphasized = false,
+}: {
+  view: ButtonView<Context>;
+  icon: PluginButtonIcon<Context>;
+  emphasized?: boolean;
+}) {
+  const { colors } = view.props.theme;
+  const color = emphasized ? colors.foreground : colors.foregroundMuted;
+  const size = buttonIconSize(view.entry.placement, view.props.layout.compact);
   const Icon = pluginIconComponent(icon);
   return (
     <View
-      style={styles.icon}
+      style={styles.iconBox(size)}
       pointerEvents="none"
       accessible={false}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Icon {...view.props} size={size} color={color} />
+      {/* The key shares a prop with React's attributes: a generic spread alone fails TypeScript's
+          weak type check. */}
+      <Icon key={view.entry.key} {...view.props} size={size} color={color} />
     </View>
   );
 }
 
-function pressButton(view: ButtonView, path: readonly string[]) {
-  void pluginButtonStore.run(view.entry.key, path).catch((error: unknown) => {
+function pressButton<Context extends PluginButtonTarget>(
+  view: ButtonView<Context>,
+  path: readonly string[],
+) {
+  void view.store.run(view.entry.key, path).catch((error: unknown) => {
     view.toast.error(error instanceof Error ? error.message : String(error));
   });
 }
 
-function visibleMenuItems(
-  items: readonly PluginButtonMenuEntry[],
-): readonly PluginButtonMenuEntry[] {
-  const visible: PluginButtonMenuEntry[] = [];
+function visibleMenuItems<Context extends PluginButtonTarget>(
+  items: readonly PluginButtonMenuEntry<Context>[],
+): readonly PluginButtonMenuEntry<Context>[] {
+  const visible: PluginButtonMenuEntry<Context>[] = [];
   for (const item of items) {
     if (item.kind === "item" && item.visible === false) continue;
     if (item.kind === "separator" && (visible.length === 0 || visible.at(-1)?.kind === "separator"))
@@ -118,7 +189,7 @@ function visibleMenuItems(
   return visible;
 }
 
-function ButtonMenuItem({
+function ButtonMenuItem<Context extends PluginButtonTarget>({
   view,
   title,
   icon,
@@ -126,14 +197,16 @@ function ButtonMenuItem({
   disabled,
   path,
   pageId,
+  testID,
 }: {
-  view: ButtonView;
+  view: ButtonView<Context>;
   title: string;
-  icon?: PluginButtonIcon;
-  behavior: PluginButtonBehavior;
+  icon?: PluginButtonIcon<Context>;
+  behavior: PluginButtonBehavior<Context>;
   disabled: boolean;
   path: readonly string[];
   pageId: string;
+  testID?: string;
 }) {
   const select = useCallback(() => pressButton(view, path), [view, path]);
   const leading = useMemo(
@@ -142,25 +215,25 @@ function ButtonMenuItem({
   );
   if (behavior.kind !== "action") {
     return (
-      <MenuSubTrigger id={pageId} leading={leading} disabled={disabled}>
+      <MenuSubTrigger id={pageId} leading={leading} disabled={disabled} testID={testID}>
         {title}
       </MenuSubTrigger>
     );
   }
   return (
-    <MenuItem onSelect={select} leading={leading} disabled={disabled}>
+    <MenuItem onSelect={select} leading={leading} disabled={disabled} testID={testID}>
       {title}
     </MenuItem>
   );
 }
 
-function ButtonBody({
+function ButtonBody<Context extends PluginButtonTarget>({
   view,
   behavior,
   path,
 }: {
-  view: ButtonView;
-  behavior: PluginButtonBehavior;
+  view: ButtonView<Context>;
+  behavior: PluginButtonBehavior<Context>;
   path: readonly string[];
 }) {
   const menu = useMenuContext("PluginButton");
@@ -169,7 +242,8 @@ function ButtonBody({
     const Content = behavior.Content;
     return (
       <PluginPopoverContent>
-        <Content {...view.props} close={close} />
+        {/* Keyed for the same weak type check as ButtonIcon. */}
+        <Content key={view.entry.key} {...view.props} close={close} />
       </PluginPopoverContent>
     );
   }
@@ -192,13 +266,13 @@ function ButtonBody({
   });
 }
 
-function ButtonSurfaceBody({
+function ButtonSurfaceBody<Context extends PluginButtonTarget>({
   view,
   behavior,
   path,
 }: {
-  view: ButtonView;
-  behavior: PluginButtonBehavior;
+  view: ButtonView<Context>;
+  behavior: PluginButtonBehavior<Context>;
   path: readonly string[];
 }) {
   return (
@@ -215,14 +289,17 @@ function buttonPageId(key: number, path: readonly string[]): string {
   return ["plugin-button", key, ...path].join("/");
 }
 
-type RenderButtonPage = (behavior: PluginButtonBehavior, path: readonly string[]) => ReactNode;
+type RenderButtonPage<Context extends PluginButtonTarget> = (
+  behavior: PluginButtonBehavior<Context>,
+  path: readonly string[],
+) => ReactNode;
 
 /** A page for every menu and popover item below `behavior`, depth first. */
-function buttonPages(
+function buttonPages<Context extends PluginButtonTarget>(
   key: number,
-  behavior: PluginButtonBehavior,
+  behavior: PluginButtonBehavior<Context>,
   path: readonly string[],
-  render: RenderButtonPage,
+  render: RenderButtonPage<Context>,
 ): MenuPageDefinition[] {
   if (behavior.kind !== "menu") return [];
   return behavior.items.flatMap((item) => {
@@ -241,45 +318,77 @@ function buttonPages(
   });
 }
 
-function ButtonControl({ view }: { view: ButtonView }) {
+interface SurfacePlacement {
+  side: "top" | "bottom";
+  align: "start" | "end";
+  offset: number;
+}
+
+/** Headers open their surface below; the composer and the sidebar footer sit low and open above. */
+const SURFACE_PLACEMENTS: Record<RegisteredPluginButton["placement"], SurfacePlacement> = {
+  header: { side: "bottom", align: "end", offset: 4 },
+  composer: { side: "top", align: "start", offset: 12 },
+  "sidebar-footer": { side: "top", align: "start", offset: 8 },
+};
+
+interface ButtonContentsState {
+  hovered: boolean;
+  pressed: boolean;
+}
+
+function ButtonControl<Context extends PluginButtonTarget>({
+  view,
+  testID,
+}: {
+  view: ButtonView<Context>;
+  testID?: string;
+}) {
   const { entry, props } = view;
   const { button } = entry;
   const composer = entry.placement === "composer";
+  const footer = entry.placement === "sidebar-footer";
   const disabled = button.disabled || entry.pending;
   const expanded = button.behavior.kind !== "action";
   // A chevron marks a button that opens something. Composer pills keep their label on compact and
   // open their surface above, so theirs points up and shows at every width; compact headers drop
-  // the label and the chevron with it.
-  const chevron = expanded && (composer || !props.layout.compact);
+  // the label and the chevron with it. Footer icons sit in a row of bare glyphs and show neither.
+  const chevron = expanded && !footer && (composer || !props.layout.compact);
   const Chevron = composer ? ChevronUp : ChevronDown;
   let label = button.label;
   if (composer) label = button.label ?? button.title;
-  else if (props.layout.compact) label = undefined;
+  else if (footer || props.layout.compact) label = undefined;
   const press = useCallback(() => pressButton(view, []), [view]);
   const setOpen = useCallback(
-    (open: boolean) => pluginButtonStore.setOpen(entry.key, open),
-    [entry.key],
+    (open: boolean) => view.store.setOpen(entry.key, open),
+    [view.store, entry.key],
   );
   const buttonStyle = useCallback(
-    ({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) =>
-      composer
-        ? [
-            composerPillStyles.body,
-            styles.button,
-            (hovered || pressed || entry.open) && styles.active,
-            disabled && styles.disabled,
-          ]
-        : headerButtonStyle(props.layout.compact, { hovered, pressed, open: entry.open }, disabled),
-    [composer, disabled, entry.open, props.layout.compact],
+    ({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => {
+      if (footer) return [styles.footerButton, disabled && styles.disabled];
+      if (composer)
+        return [
+          composerPillStyles.body,
+          styles.button,
+          (hovered || pressed || entry.open) && styles.active,
+          disabled && styles.disabled,
+        ];
+      return headerButtonStyle(
+        props.layout.compact,
+        { hovered, pressed, open: entry.open },
+        disabled,
+      );
+    },
+    [composer, disabled, entry.open, footer, props.layout.compact],
   );
-  const contents = (
+  const renderContents = ({ hovered, pressed }: ButtonContentsState) => (
     <>
+      {footer ? <SidebarFooterIconHighlight visible={pressed || entry.open} /> : null}
       {entry.pending ? (
-        <View style={styles.icon}>
+        <View style={styles.iconBox(buttonIconSize(entry.placement, props.layout.compact))}>
           <LoadingSpinner size={14} color={props.theme.colors.foregroundMuted} />
         </View>
       ) : (
-        <ButtonIcon view={view} icon={button.icon} />
+        <ButtonIcon view={view} icon={button.icon} emphasized={footer && hovered && !disabled} />
       )}
       {label ? (
         <Text numberOfLines={1} style={composer ? styles.composerLabel : styles.label}>
@@ -304,8 +413,9 @@ function ButtonControl({ view }: { view: ButtonView }) {
       accessibilityState={accessibilityState}
       disabled={disabled}
       style={buttonStyle}
+      testID={testID}
     >
-      {contents}
+      {({ hovered, pressed }) => renderContents({ hovered: hovered === true, pressed })}
     </MenuTrigger>
   ) : (
     <Pressable
@@ -315,8 +425,9 @@ function ButtonControl({ view }: { view: ButtonView }) {
       disabled={disabled}
       onPress={press}
       style={buttonStyle}
+      testID={testID}
     >
-      {contents}
+      {({ hovered, pressed }) => renderContents({ hovered: hovered === true, pressed })}
     </Pressable>
   );
   const pages = useMemo(
@@ -326,20 +437,21 @@ function ButtonControl({ view }: { view: ButtonView }) {
       )),
     [view, entry.key, button.behavior],
   );
+  const surfacePlacement = SURFACE_PLACEMENTS[entry.placement];
   return (
     <MenuRoot compactMode="sheet" open={entry.open} onOpenChange={setOpen}>
-      <Tooltip enabledOnMobile={false}>
+      <Tooltip enabledOnMobile={false} delayDuration={footer ? 300 : undefined}>
         <TooltipTrigger asChild>{trigger}</TooltipTrigger>
-        <TooltipContent>
+        <TooltipContent side={footer ? "top" : undefined} offset={footer ? 8 : undefined}>
           <Text style={styles.tooltipLabel}>{button.title}</Text>
         </TooltipContent>
       </Tooltip>
       {expanded ? (
         <PluginPopoverSurface
           sheetTitle={button.title}
-          side={composer ? "top" : "bottom"}
-          align={composer ? "start" : "end"}
-          offset={composer ? 12 : 4}
+          side={surfacePlacement.side}
+          align={surfacePlacement.align}
+          offset={surfacePlacement.offset}
           pages={pages}
         >
           <ButtonSurfaceBody view={view} behavior={button.behavior} path={ROOT_PATH} />
@@ -375,24 +487,27 @@ function BrokenButton({
   );
 }
 
-function createButtonView({
+function createButtonView<Context extends PluginButtonTarget>({
   entry,
+  store,
   client,
   toast,
   compact,
   hostLabel,
   theme,
 }: {
-  entry: RegisteredPluginButton;
+  entry: RegisteredPluginButton<Context>;
+  store: PluginButtonRegistry<Context>;
   client: ReturnType<typeof useHostRuntimeClient>;
   toast: ReturnType<typeof useToast>;
   compact: boolean;
   hostLabel: string;
   theme: PluginTheme;
-}): ButtonView | null {
+}): ButtonView<Context> | null {
   if (!client) return null;
   return {
     entry,
+    store,
     toast,
     environment: {
       installation: entry.installation,
@@ -408,22 +523,33 @@ function createButtonView({
   };
 }
 
-function PluginButtonHost({
+function useHostLabel(serverId: string): string {
+  const hosts = useHosts();
+  return hosts.find((host) => host.serverId === serverId)?.label ?? serverId;
+}
+
+/**
+ * A button drawn as its own control. Each resolves its own installation's runtime, so buttons from
+ * several hosts can share a row.
+ */
+function PluginButtonHost<Context extends PluginButtonTarget>({
   entry,
+  store,
   compact,
-  hostLabel,
-  theme,
+  testID,
 }: {
-  entry: RegisteredPluginButton;
+  entry: RegisteredPluginButton<Context>;
+  store: PluginButtonRegistry<Context>;
   compact: boolean;
-  hostLabel: string;
-  theme: PluginTheme;
+  testID?: string;
 }) {
+  const theme = usePluginTheme();
   const client = useHostRuntimeClient(entry.installation.serverId);
   const toast = useToast();
+  const hostLabel = useHostLabel(entry.installation.serverId);
   const view = useMemo(
-    () => createButtonView({ entry, client, toast, compact, hostLabel, theme }),
-    [entry, client, toast, compact, hostLabel, theme],
+    () => createButtonView({ entry, store, client, toast, compact, hostLabel, theme }),
+    [entry, store, client, toast, compact, hostLabel, theme],
   );
   const renderError = useCallback(
     (error: string) => <BrokenButton title={entry.button.title} error={error} compact={compact} />,
@@ -437,33 +563,41 @@ function PluginButtonHost({
       renderError={renderError}
     >
       <ButtonEnvironment view={view}>
-        <ButtonControl view={view} />
+        <ButtonControl view={view} testID={testID} />
       </ButtonEnvironment>
     </SurfaceErrorBoundary>
   );
 }
 
-const ThemedPluginButton = withUnistyles(PluginButtonHost);
-
 /**
  * Each row and page of a shared menu resolves its own installation's runtime: one menu can hold
  * buttons from several plugins, and none of them may run through another's host client.
  */
-function useMenuButtonView(entry: RegisteredPluginButton, theme: PluginTheme): ButtonView | null {
+function useMenuButtonView<Context extends PluginButtonTarget>(
+  entry: RegisteredPluginButton<Context>,
+  store: PluginButtonRegistry<Context>,
+): ButtonView<Context> | null {
+  const theme = usePluginTheme();
   const client = useHostRuntimeClient(entry.installation.serverId);
   const toast = useToast();
   const compact = useIsCompactFormFactor();
-  const hosts = useHosts();
-  const serverId = entry.installation.serverId;
-  const hostLabel = hosts.find((host) => host.serverId === serverId)?.label ?? serverId;
+  const hostLabel = useHostLabel(entry.installation.serverId);
   return useMemo(
-    () => createButtonView({ entry, client, toast, compact, hostLabel, theme }),
-    [entry, client, toast, compact, hostLabel, theme],
+    () => createButtonView({ entry, store, client, toast, compact, hostLabel, theme }),
+    [entry, store, client, toast, compact, hostLabel, theme],
   );
 }
 
-function MenuButtonRow({ entry, theme }: { entry: RegisteredPluginButton; theme: PluginTheme }) {
-  const view = useMenuButtonView(entry, theme);
+function MenuButtonRow<Context extends PluginButtonTarget>({
+  entry,
+  store,
+  testID,
+}: {
+  entry: RegisteredPluginButton<Context>;
+  store: PluginButtonRegistry<Context>;
+  testID?: string;
+}) {
+  const view = useMenuButtonView(entry, store);
   if (!view) return null;
   const { button } = entry;
   return (
@@ -477,52 +611,53 @@ function MenuButtonRow({ entry, theme }: { entry: RegisteredPluginButton; theme:
           disabled={button.disabled || entry.pending}
           path={ROOT_PATH}
           pageId={buttonPageId(entry.key, ROOT_PATH)}
+          testID={testID}
         />
       </ButtonEnvironment>
     </SurfaceErrorBoundary>
   );
 }
 
-function MenuButtonPage({
+function MenuButtonPage<Context extends PluginButtonTarget>({
   entry,
+  store,
   behavior,
   path,
-  theme,
 }: {
-  entry: RegisteredPluginButton;
-  behavior: PluginButtonBehavior;
+  entry: RegisteredPluginButton<Context>;
+  store: PluginButtonRegistry<Context>;
+  behavior: PluginButtonBehavior<Context>;
   path: readonly string[];
-  theme: PluginTheme;
 }) {
-  const view = useMenuButtonView(entry, theme);
+  const view = useMenuButtonView(entry, store);
   if (!view) return null;
   return <ButtonSurfaceBody view={view} behavior={behavior} path={path} />;
 }
 
-const ThemedMenuButtonRow = withUnistyles(MenuButtonRow);
-const ThemedMenuButtonPage = withUnistyles(MenuButtonPage);
-
 export interface PluginButtonsMenu {
-  /** One row per button, in registration order. Render them on the menu's root page. */
+  /** One row per button, in the order given. Render them on the menu's root page. */
   rows: ReactElement[];
   /** The pages those rows lead to. Pass them to the menu's surface. */
   pages: MenuPageDefinition[];
 }
 
-function buttonsMenu(entries: readonly RegisteredPluginButton[]): PluginButtonsMenu {
+function buttonsMenu<Context extends PluginButtonTarget>(
+  entries: readonly RegisteredPluginButton<Context>[],
+  store: PluginButtonRegistry<Context>,
+  rowTestID?: (entry: RegisteredPluginButton<Context>) => string,
+): PluginButtonsMenu {
   const rows = entries.map((entry) => (
-    <ThemedMenuButtonRow key={entry.key} entry={entry} uniProps={pluginThemeMapping} />
+    <WithPluginTheme key={entry.key}>
+      <MenuButtonRow entry={entry} store={store} testID={rowTestID?.(entry)} />
+    </WithPluginTheme>
   ));
   const pages = entries.flatMap((entry): MenuPageDefinition[] => {
     const { behavior } = entry.button;
     if (behavior.kind === "action") return [];
-    const render: RenderButtonPage = (pageBehavior, path) => (
-      <ThemedMenuButtonPage
-        entry={entry}
-        behavior={pageBehavior}
-        path={path}
-        uniProps={pluginThemeMapping}
-      />
+    const render: RenderButtonPage<Context> = (pageBehavior, path) => (
+      <WithPluginTheme>
+        <MenuButtonPage entry={entry} store={store} behavior={pageBehavior} path={path} />
+      </WithPluginTheme>
     );
     return [
       {
@@ -537,9 +672,13 @@ function buttonsMenu(entries: readonly RegisteredPluginButton[]): PluginButtonsM
   return { rows, pages };
 }
 
-function OverflowSurface({ entries }: { entries: readonly RegisteredPluginButton[] }) {
+function OverflowSurface({
+  entries,
+}: {
+  entries: readonly RegisteredPluginButton<PluginButtonContext>[];
+}) {
   const { t } = useTranslation();
-  const menu = useMemo(() => buttonsMenu(entries), [entries]);
+  const menu = useMemo(() => buttonsMenu(entries, pluginButtonStore), [entries]);
   return (
     <PluginPopoverSurface
       sheetTitle={t("workspace.git.actions.moreActions")}
@@ -575,16 +714,10 @@ export function PluginComposerPills({
   compact: boolean;
 }) {
   const entries = useButtons(serverId, workspaceId, agentId);
-  const hosts = useHosts();
-  const hostLabel = hosts.find((host) => host.serverId === serverId)?.label ?? serverId;
   return entries.map((entry) => (
-    <ThemedPluginButton
-      key={entry.key}
-      entry={entry}
-      compact={compact}
-      hostLabel={hostLabel}
-      uniProps={pluginThemeMapping}
-    />
+    <WithPluginTheme key={entry.key}>
+      <PluginButtonHost entry={entry} store={pluginButtonStore} compact={compact} />
+    </WithPluginTheme>
   ));
 }
 
@@ -594,7 +727,7 @@ export function PluginComposerPills({
  */
 export function usePluginWorkspaceMenu(serverId: string, workspaceId: string): PluginButtonsMenu {
   const entries = useButtons(serverId, workspaceId, null);
-  return useMemo(() => buttonsMenu(entries), [entries]);
+  return useMemo(() => buttonsMenu(entries, pluginButtonStore), [entries]);
 }
 
 export function PluginHeaderButtons({
@@ -607,9 +740,7 @@ export function PluginHeaderButtons({
   const entries = useButtons(serverId, workspaceId, null);
   const compact = useIsCompactFormFactor();
   const { width } = useWindowDimensions();
-  const hosts = useHosts();
   const { t } = useTranslation();
-  const hostLabel = hosts.find((host) => host.serverId === serverId)?.label ?? serverId;
   const limit = compact || width < 1100 ? 1 : 3;
   const visible = entries.slice(0, limit);
   const overflow = entries.slice(limit);
@@ -625,13 +756,9 @@ export function PluginHeaderButtons({
       style={styles.headerButtons}
     >
       {visible.map((entry) => (
-        <ThemedPluginButton
-          key={entry.key}
-          entry={entry}
-          compact={compact}
-          hostLabel={hostLabel}
-          uniProps={pluginThemeMapping}
-        />
+        <WithPluginTheme key={entry.key}>
+          <PluginButtonHost entry={entry} store={pluginButtonStore} compact={compact} />
+        </WithPluginTheme>
       ))}
       {overflow.length > 0 ? (
         <MenuRoot compactMode="sheet">
@@ -646,6 +773,36 @@ export function PluginHeaderButtons({
         </MenuRoot>
       ) : null}
     </View>
+  );
+}
+
+/** A plugin icon's test ID in the footer row, and on its row in the footer's overflow menu. */
+export function sidebarFooterIconTestID(entry: RegisteredSidebarFooterIcon): string {
+  return `plugin-sidebar-footer-icon-${entry.installation.id}-${entry.id}`;
+}
+
+/** A plugin icon in the sidebar footer's bottom row. */
+export function PluginSidebarFooterIconButton({ entry }: { entry: RegisteredSidebarFooterIcon }) {
+  const compact = useIsCompactFormFactor();
+  return (
+    <WithPluginTheme>
+      <PluginButtonHost
+        entry={entry}
+        store={pluginSidebarFooterIconStore}
+        compact={compact}
+        testID={sidebarFooterIconTestID(entry)}
+      />
+    </WithPluginTheme>
+  );
+}
+
+/** Plugin footer icons as rows and pages of the footer's overflow menu, in the order given. */
+export function usePluginSidebarFooterMenu(
+  entries: readonly RegisteredSidebarFooterIcon[],
+): PluginButtonsMenu {
+  return useMemo(
+    () => buttonsMenu(entries, pluginSidebarFooterIconStore, sidebarFooterIconTestID),
+    [entries],
   );
 }
 
@@ -667,6 +824,15 @@ const styles = StyleSheet.create((theme) => ({
     borderWidth: theme.borderWidth[1],
     borderColor: theme.colors.borderAccent,
   },
+  // Matches the footer's own icon buttons: a square target with a round highlight layer inside.
+  footerButton: {
+    width: density.iconButton,
+    height: density.iconButton,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: theme.spacing[1],
+    paddingHorizontal: theme.spacing[1],
+  },
   button: { flexShrink: 1, minWidth: 0, maxWidth: 160 },
   active: { backgroundColor: theme.colors.surface2 },
   disabled: { opacity: theme.opacity[50] },
@@ -677,12 +843,12 @@ const styles = StyleSheet.create((theme) => ({
     flexShrink: 1,
   },
   label: { fontSize: theme.fontSize.sm, color: theme.colors.foregroundMuted, flexShrink: 1 },
-  icon: {
-    width: 16,
-    height: 16,
+  iconBox: (size: number) => ({
+    width: size,
+    height: size,
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
     overflow: "hidden",
-  },
+  }),
 }));

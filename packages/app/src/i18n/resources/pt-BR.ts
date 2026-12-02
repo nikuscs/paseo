@@ -3040,7 +3040,12 @@ export const ptBR: TranslationResources = {
         footer: {
           title: "Rodapé",
           description:
-            "Escolha quais linhas aparecem na parte inferior da barra lateral e em que ordem. Adicionar projeto e a linha de ícones sempre aparecem",
+            "Escolha quais linhas aparecem na parte inferior da barra lateral e em que ordem",
+        },
+        footerIcons: {
+          title: "Ícones do rodapé",
+          description:
+            "Escolha quais ícones aparecem na linha inferior da barra lateral e em que ordem. Ajuda e suporte fica na ponta direita e Configurações sempre aparece",
         },
         moveUp: "Mover para cima",
         moveDown: "Mover para baixo",

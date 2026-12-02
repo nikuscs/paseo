@@ -1,1 +1,2 @@
-export { pluginButtonStore } from "./store";
+export { pluginButtonStore, pluginSidebarFooterIconStore } from "./store";
+export type { RegisteredSidebarFooterIcon } from "./model";

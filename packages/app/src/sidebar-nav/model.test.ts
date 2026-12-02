@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { PluginSidebarGroup } from "@/plugins/sidebar-groups";
+import type { PluginSidebarFooterIconGroup } from "@/plugins/sidebar-footer-icons/groups";
 import {
   builtinSidebarNavShortcutAction,
   moveSidebarNavItem,
+  PINNED_SIDEBAR_FOOTER_ICON_ID,
   pluginSidebarNavKey,
+  resolveSidebarFooterIcons,
   resolveSidebarNavItems,
   setSidebarNavItemVisible,
-  type SidebarNavItem,
+  sidebarFooterIconShortcutAction,
   type SidebarNavPreference,
 } from "./model";
 
@@ -26,7 +29,7 @@ const notes = group("notes", "inbox");
 const kanbanKey = pluginSidebarNavKey(kanban);
 const notesKey = pluginSidebarNavKey(notes);
 
-function summarize(items: readonly SidebarNavItem[]): SidebarNavPreference[] {
+function summarize(items: readonly SidebarNavPreference[]): SidebarNavPreference[] {
   return items.map(({ key, visible }) => ({ key, visible }));
 }
 
@@ -312,7 +315,7 @@ describe("footer section", () => {
     expect(summarize(items)).toEqual([{ key: "usage", visible: true }]);
   });
 
-  it("ignores the footer icon buttons, which are fixed and not items", () => {
+  it("ignores the footer icons, which are a list of their own", () => {
     const items = resolveSidebarNavItems({
       section: "footer",
       pluginGroups: [sync],
@@ -358,5 +361,106 @@ describe("footer section", () => {
       { key: syncKey, visible: true },
       { key: "usage", visible: true },
     ]);
+  });
+});
+
+describe("footer icons", () => {
+  function iconGroup(pluginId: string, contributionId: string): PluginSidebarFooterIconGroup {
+    return { pluginId, contributionId, title: contributionId, targets: [] };
+  }
+
+  const sync = iconGroup("sync", "status");
+  const syncKey = pluginSidebarNavKey(sync);
+  const isMovable = (item: SidebarNavPreference) => item.key !== PINNED_SIDEBAR_FOOTER_ICON_ID;
+
+  it("resolves the built-in icons, then plugin icons, all visible, and never lists Settings", () => {
+    const items = resolveSidebarFooterIcons({ pluginGroups: [sync], preferences: [] });
+
+    expect(summarize(items)).toEqual([
+      { key: "add-project", visible: true },
+      { key: "usage", visible: true },
+      { key: "hosts", visible: true },
+      { key: "help", visible: true },
+      { key: syncKey, visible: true },
+    ]);
+    expect(items[4]).toEqual({ kind: "plugin", key: syncKey, group: sync, visible: true });
+  });
+
+  it("ignores Settings and the footer rows' keys stored in its preferences", () => {
+    const items = resolveSidebarFooterIcons({
+      pluginGroups: [],
+      preferences: [
+        { key: "settings", visible: false },
+        { key: "history", visible: false },
+        { key: "hosts", visible: false },
+      ],
+    });
+
+    expect(summarize(items)).toEqual([
+      { key: "hosts", visible: false },
+      { key: "add-project", visible: true },
+      { key: "usage", visible: true },
+      { key: "help", visible: true },
+    ]);
+  });
+
+  it("keys plugin icons like plugin sidebar items", () => {
+    expect(syncKey).toBe("plugin:sync:status");
+  });
+
+  it("moves an icon past pinned Help as if Help were not there", () => {
+    const previous: SidebarNavPreference[] = [];
+    const items = resolveSidebarFooterIcons({ pluginGroups: [sync], preferences: previous });
+
+    const moved = moveSidebarNavItem({
+      items: items.filter(isMovable),
+      key: syncKey,
+      direction: "up",
+      previous,
+    });
+
+    expect(
+      summarize(resolveSidebarFooterIcons({ pluginGroups: [sync], preferences: moved })).filter(
+        isMovable,
+      ),
+    ).toEqual([
+      { key: "add-project", visible: true },
+      { key: "usage", visible: true },
+      { key: syncKey, visible: true },
+      { key: "hosts", visible: true },
+    ]);
+  });
+
+  it("hides Help and a plugin icon, and keeps an unavailable plugin's entry", () => {
+    const notesPreference = { key: "plugin:notes:inbox", visible: false };
+    const previous: SidebarNavPreference[] = [notesPreference];
+    const items = resolveSidebarFooterIcons({ pluginGroups: [sync], preferences: previous });
+
+    const hidden = setSidebarNavItemVisible({
+      items,
+      key: PINNED_SIDEBAR_FOOTER_ICON_ID,
+      visible: false,
+      previous,
+    });
+    const both = setSidebarNavItemVisible({
+      items: resolveSidebarFooterIcons({ pluginGroups: [sync], preferences: hidden }),
+      key: syncKey,
+      visible: false,
+      previous: hidden,
+    });
+
+    expect(both).toEqual([
+      notesPreference,
+      { key: "add-project", visible: true },
+      { key: "usage", visible: true },
+      { key: "hosts", visible: true },
+      { key: "help", visible: false },
+      { key: syncKey, visible: false },
+    ]);
+  });
+
+  it("keeps Add project's shortcut badge in Settings", () => {
+    expect(sidebarFooterIconShortcutAction("add-project")).toBe("new-agent");
+    expect(sidebarFooterIconShortcutAction("hosts")).toBeNull();
   });
 });

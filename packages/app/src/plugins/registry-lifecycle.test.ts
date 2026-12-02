@@ -66,6 +66,7 @@ function registry(
         },
         openPanel: () => {},
         addComposerPill: () => ({ update() {}, remove() {} }),
+        addSidebarFooterIcon: () => ({ update() {}, remove() {} }),
         addHeaderButton: () => ({ update() {}, remove() {} }),
         subscribe: () => {
           throw new Error("Subscriptions are not used here");

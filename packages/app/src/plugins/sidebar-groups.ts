@@ -98,13 +98,27 @@ export function selectPluginSidebarTarget<Group extends PluginSidebarGroup>(
   group: Group,
   currentHostId: string | null,
 ): Group["targets"][number] {
-  const rememberedHostId = getPreferredPluginContributionHost(
-    group.kind === "legacy" ? group.key : pluginScreensHostKey(group.pluginId),
-  );
   const targets: Group["targets"] = group.targets;
+  return selectPluginHostTarget<Group["targets"][number]>({
+    targets,
+    serverIdOf: (target) => target.plugin.serverId,
+    hostKey: group.kind === "legacy" ? group.key : pluginScreensHostKey(group.pluginId),
+    currentHostId,
+  });
+}
+
+/** A contribution's host: the current route's host, else the one remembered under `hostKey`, else the first. */
+export function selectPluginHostTarget<Target>(input: {
+  targets: readonly Target[];
+  serverIdOf: (target: Target) => string;
+  hostKey: string;
+  currentHostId: string | null;
+}): Target {
+  const { targets, serverIdOf, currentHostId } = input;
+  const rememberedHostId = getPreferredPluginContributionHost(input.hostKey);
   return (
-    targets.find((target) => target.plugin.serverId === currentHostId) ??
-    targets.find((target) => target.plugin.serverId === rememberedHostId) ??
+    targets.find((target) => serverIdOf(target) === currentHostId) ??
+    targets.find((target) => serverIdOf(target) === rememberedHostId) ??
     targets[0]
   );
 }

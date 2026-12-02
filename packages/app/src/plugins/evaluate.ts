@@ -26,6 +26,7 @@ import {
   type PluginTimelineTransformerContribution,
   type PluginNotificationOpenHandler,
   type PluginButtonRegistration,
+  type PluginButtonTarget,
 } from "@getpaseo/plugin/client";
 import type {
   EvaluatedPlugin,
@@ -119,6 +120,7 @@ export type PluginClientRuntime = Pick<
   | "subscribe"
   | "addComposerPill"
   | "addHeaderButton"
+  | "addSidebarFooterIcon"
 > & { hosts: ReturnType<typeof createPluginHosts> };
 
 // COMPAT(pluginReactNativeEntrypoint): added in v0.13.0, remove after 2027-04-20
@@ -195,9 +197,10 @@ export function runPluginClientBundle(
   const removals = new Set<PluginCleanup>();
   let setupComplete = false;
   let stopped = false;
-  function trackButton(
-    registration: PluginButtonRegistration<PluginText>,
-  ): PluginButtonRegistration<PluginText> {
+  /** Stops updates once the plugin stops, and removes the button with the plugin. */
+  function trackButton<Context extends PluginButtonTarget>(
+    registration: PluginButtonRegistration<PluginText, Context>,
+  ): PluginButtonRegistration<PluginText, Context> {
     let active = true;
     const remove = () => {
       if (!active) return;
@@ -606,6 +609,10 @@ export function runPluginClientBundle(
     addHeaderButton(contribution) {
       if (stopped) throw new Error("Plugin has stopped");
       return trackButton(runtime.addHeaderButton(contribution));
+    },
+    addSidebarFooterIcon(contribution) {
+      if (stopped) throw new Error("Plugin has stopped");
+      return trackButton(runtime.addSidebarFooterIcon(contribution));
     },
   };
   const runtimeRequire = (name: string): unknown => {

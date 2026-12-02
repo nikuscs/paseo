@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   resolveSidebarFooterLayout,
+  resolveSidebarFooterRow,
   SIDEBAR_FOOTER_ACTIONS,
 } from "@/components/sidebar-footer-layout";
+import type { SidebarFooterIconId, SidebarListItem } from "@/sidebar-nav/model";
 import { DEFAULT_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH } from "@/stores/panel-store";
 
 const TOUCH = 44;
@@ -85,5 +87,119 @@ describe("sidebar footer layout", () => {
     for (const controlSize of [TOUCH, POINTER]) {
       expect(layout(0, controlSize)).toEqual({ inline: [], overflow: [] });
     }
+  });
+
+  describe("with plugin icons", () => {
+    const sync = "plugin:sync:status";
+    const notes = "plugin:notes:inbox";
+    const actions = ["add-project", "usage", "hosts", sync, notes, "help", "settings"];
+
+    function pluginLayout(slots: number) {
+      return resolveSidebarFooterLayout({
+        rowWidth: slots * TOUCH + 2 * ROW_PADDING,
+        controlSize: TOUCH,
+        rowPadding: ROW_PADDING,
+        actions,
+      });
+    }
+
+    it("keeps plugin icons inline in row order when everything fits", () => {
+      expect(pluginLayout(7)).toEqual({ inline: actions, overflow: [] });
+    });
+
+    it("moves Help behind the caret first, then plugin icons from the end", () => {
+      expect(pluginLayout(6)).toEqual({
+        inline: ["add-project", "usage", "hosts", sync, "settings"],
+        overflow: [notes, "help"],
+      });
+      expect(pluginLayout(5)).toEqual({
+        inline: ["add-project", "usage", "hosts", "settings"],
+        overflow: [sync, notes, "help"],
+      });
+    });
+
+    it("gives up plugin icons before any built-in but Help", () => {
+      expect(pluginLayout(4)).toEqual({
+        inline: ["add-project", "hosts", "settings"],
+        overflow: ["usage", sync, notes, "help"],
+      });
+    });
+  });
+});
+
+describe("resolveSidebarFooterRow", () => {
+  interface Group {
+    id: string;
+  }
+  interface Entry {
+    id: string;
+    button: { visible: boolean };
+  }
+
+  const entries = new Map<string, Entry>([
+    ["plugin:sync:status", { id: "sync", button: { visible: true } }],
+    ["plugin:notes:inbox", { id: "notes", button: { visible: false } }],
+  ]);
+
+  function row(items: SidebarListItem<SidebarFooterIconId, Group>[]) {
+    return resolveSidebarFooterRow<Group, Entry>({
+      items,
+      selectPluginIcon: (group) => {
+        const entry = entries.get(group.id);
+        if (!entry) throw new Error(`No entry for ${group.id}`);
+        return entry;
+      },
+    });
+  }
+
+  it("lists visible icons in the user's order and always ends with Settings", () => {
+    const result = row([
+      { kind: "builtin", key: "hosts", id: "hosts", visible: true },
+      {
+        kind: "plugin",
+        key: "plugin:sync:status",
+        group: { id: "plugin:sync:status" },
+        visible: true,
+      },
+      { kind: "builtin", key: "add-project", id: "add-project", visible: true },
+      { kind: "builtin", key: "usage", id: "usage", visible: false },
+      { kind: "builtin", key: "help", id: "help", visible: true },
+    ]);
+    expect(result.actions).toEqual([
+      "hosts",
+      "plugin:sync:status",
+      "add-project",
+      "help",
+      "settings",
+    ]);
+    expect(result.pluginIcons.get("plugin:sync:status")?.id).toBe("sync");
+  });
+
+  it("keeps Settings when the user hides everything else", () => {
+    expect(
+      row([
+        { kind: "builtin", key: "add-project", id: "add-project", visible: false },
+        { kind: "builtin", key: "help", id: "help", visible: false },
+      ]).actions,
+    ).toEqual(["settings"]);
+  });
+
+  it("drops a plugin icon that the user hid or that hides itself", () => {
+    const result = row([
+      {
+        kind: "plugin",
+        key: "plugin:sync:status",
+        group: { id: "plugin:sync:status" },
+        visible: false,
+      },
+      {
+        kind: "plugin",
+        key: "plugin:notes:inbox",
+        group: { id: "plugin:notes:inbox" },
+        visible: true,
+      },
+    ]);
+    expect(result.actions).toEqual(["settings"]);
+    expect(result.pluginIcons.size).toBe(0);
   });
 });

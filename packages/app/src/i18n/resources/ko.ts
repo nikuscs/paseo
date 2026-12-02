@@ -3006,8 +3006,12 @@ export const ko: TranslationResources = {
         },
         footer: {
           title: "푸터",
+          description: "사이드바 하단에 표시할 행과 순서를 선택하세요",
+        },
+        footerIcons: {
+          title: "푸터 아이콘",
           description:
-            "사이드바 하단에 표시할 행과 순서를 선택하세요. 프로젝트 추가와 아이콘 행은 항상 표시됩니다",
+            "사이드바 맨 아래 행에 표시할 아이콘과 순서를 선택하세요. 도움말 및 지원은 오른쪽 끝에 고정되고 설정은 항상 표시됩니다",
         },
         moveUp: "위로 이동",
         moveDown: "아래로 이동",

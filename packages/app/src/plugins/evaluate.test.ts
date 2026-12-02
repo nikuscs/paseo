@@ -64,6 +64,49 @@ describe("evaluatePluginClientBundle", () => {
     expect(active).toBe(0);
   });
 
+  it("tracks sidebar footer icons added during and after setup until the plugin stops", async () => {
+    const active = new Set<string>();
+    const updates: string[] = [];
+    const plugin = runPluginClientBundle(
+      { serverId: "test-host", pluginId: "footer-icons" },
+      bundle(`
+        const button = { title: "Inbox", icon: "Bell", behavior: { kind: "action", onPress() {} } };
+        plugin.addSidebarFooterIcon({ id: "inbox", button });
+        globalThis.__addLateFooterIcon = () => plugin.addSidebarFooterIcon({ id: "late", button });
+      `),
+      {
+        ...runtime,
+        addSidebarFooterIcon(contribution) {
+          active.add(contribution.id);
+          return {
+            update(patch) {
+              updates.push(`${contribution.id}:${String(patch.title)}`);
+            },
+            remove() {
+              active.delete(contribution.id);
+            },
+          };
+        },
+      },
+    );
+    const addLate = Reflect.get(globalThis, "__addLateFooterIcon") as () => {
+      update(patch: { title: string }): void;
+      remove(): void;
+    };
+    const late = addLate();
+    late.update({ title: "Later" });
+    expect([...active]).toEqual(["inbox", "late"]);
+    expect(updates).toEqual(["late:Later"]);
+
+    await plugin.cleanup();
+    expect(active.size).toBe(0);
+    late.update({ title: "Ignored" });
+    late.remove();
+    expect(updates).toEqual(["late:Later"]);
+    expect(addLate).toThrow("Plugin has stopped");
+    Reflect.deleteProperty(globalThis, "__addLateFooterIcon");
+  });
+
   it("registers sidebar views without selecting one and removes them on cleanup", async () => {
     const plugin = evaluatePluginClientBundle(
       "sidebar",

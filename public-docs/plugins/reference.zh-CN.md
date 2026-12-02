@@ -12,7 +12,7 @@ nav: 参考
 
 本地插件是安装到某个 Paseo daemon 中的目录来源。插件可以贡献：
 
-- 为 Paseo 客户端添加 React Native 界面，以及侧边栏顶部和底部项；
+- 为 Paseo 客户端添加 React Native 界面、侧边栏顶部和底部项，以及[侧边栏底部图标](#sidebar-footer-icons)；
 - 替换侧边栏列表的[侧边栏视图](/docs/plugins/sidebar-views)，以及工作区行上的[徽标](#workspace-row-badge-items)；
 - 作为工作区标签页打开的工作区面板和 Agent 面板，以及这些标签页的[布局](#workspace-layout)；
 - 用于查看或编辑匹配文件的[文件面板](#file-panels)；
@@ -920,7 +920,7 @@ export default function contribute(client: PluginClientContext) {
 
 ### 侧边栏项 {#sidebar-items}
 
-`addSidebarHeaderItem` 在侧边栏顶部的列表中添加一行。`addSidebarFooterItem` 在底部添加一行，位于 **添加 project** 和底部图标行之间。图标行是固定的；插件不能向其中添加内容。两者都接受 `{ id, title, Component }`。`title` 是该项在 **设置 → 侧边栏** 中的标签（用户在那里重新排序和隐藏各项），也是 `SidebarRow` 的默认标签和无障碍标签。设置页面为这些项显示一个通用的插件图标；来自已弃用的 `addSidebarItem` 的行保留其注册时的图标。
+`addSidebarHeaderItem` 在侧边栏顶部的列表中添加一行。`addSidebarFooterItem` 在底部添加一行，位于底部最下方的图标行之上。要向这一行添加图标，请使用 [`addSidebarFooterIcon`](#sidebar-footer-icons)。这两个添加项的方法都接受 `{ id, title, Component }`。`title` 是该项在 **设置 → 侧边栏** 中的标签（用户在那里重新排序和隐藏各项），也是 `SidebarRow` 的默认标签和无障碍标签。设置页面为这些项显示一个通用的插件图标；来自已弃用的 `addSidebarItem` 的行保留其注册时的图标。
 
 当插件安装在多台主机上时，侧边栏项按应用当前显示的界面所属的主机渲染。不在任何主机的界面上时，它使用最近一次在该插件的某个界面中选择的主机，或最近一次从它的某个项打开的主机，否则使用第一台主机。
 
@@ -2435,6 +2435,49 @@ const pill = client.addComposerPill({
 [本地插件示例](https://github.com/getpaseo/paseo/blob/main/plugin-examples/local-plugin/client/main.tsx)
 会在每次快照时替换注册，并在入口清理时中止观察，包括尚未完成的引导过程。
 
+## 侧边栏底部图标 {#sidebar-footer-icons}
+
+`client.addSidebarFooterIcon({ id, button })` 在侧边栏底部最下方的图标行中添加一个图标，与 **添加 project**、
+**使用情况** 和 **Hosts** 并列。它使用同样的[按钮描述符](#button-descriptor)，并返回同样的注册对象。你可以在
+初始化时调用它，也可以稍后调用，例如在某个订阅报告了值得显示的内容之后。
+
+```tsx
+import type { PluginClientContext, PluginSidebarFooterContentProps } from "@getpaseo/plugin/client";
+import { Text } from "react-native";
+
+function InboxSummary({ host, theme }: PluginSidebarFooterContentProps) {
+  return <Text style={{ color: theme.colors.foreground }}>Inbox on {host.label}</Text>;
+}
+
+export default function contribute(client: PluginClientContext) {
+  const inbox = client.addSidebarFooterIcon({
+    id: "inbox",
+    button: {
+      title: "Inbox",
+      icon: "Inbox",
+      behavior: { kind: "popover", Content: InboxSummary },
+    },
+  });
+  inbox.update({ title: "Inbox · 3 unread" });
+  return () => inbox.remove();
+}
+```
+
+底部图标只显示图标：`title` 是提示文字和无障碍标签，`label` 会被忽略。菜单和弹出框在宽布局中从图标上方打开，
+在紧凑布局中以底部面板打开。
+
+侧边栏底部不属于任何工作区，所以图标组件接收 `PluginSidebarFooterIconProps`，弹出框内容接收
+`PluginSidebarFooterContentProps`：`theme`、`host`、`layout`、`context: "sidebar-footer"`，内容还会收到
+`close()`。请把描述符的类型声明为 `PluginSidebarFooterButton`。
+
+图标放在哪里由用户决定。**设置 → 侧边栏** 在 **底部图标** 下把它和内置图标一起列出，用户可以在那里隐藏和移动它。
+新图标默认显示，排在内置图标之后。**帮助与支持** 固定在行的右端、**设置** 旁边，**设置** 始终显示。侧边栏
+太窄、放不下所有图标时，图标会移到溢出箭头后面：先是帮助与支持，然后是插件图标，最后是内置图标。在溢出菜单中，
+你的图标是带图标和标题的一行，它的菜单和弹出框作为该菜单的页面打开。
+
+当插件安装在多台主机上时，每台主机上的安装都会注册自己的图标，而这一行只显示其中一个，主机的选择方式与
+[侧边栏项](#sidebar-items)相同。它的 `host` 属性指明是哪台主机。
+
 ## 按钮描述符 {#button-descriptor}
 
 这些契约从 `@getpaseo/plugin/client` 导出。
@@ -2512,10 +2555,14 @@ const behavior: PluginButtonBehavior = {
 { context: "agent", workspaceId: string, agentId: string } // Composer pill
 ```
 
+侧边栏底部图标有自己的上下文 `{ context: "sidebar-footer" }`，以及自己的属性类型
+`PluginSidebarFooterIconProps` 和 `PluginSidebarFooterContentProps`。`PluginButtonContext` 仍然只包含这两种
+工作区目标，所以对它的 switch 语句仍能通过编译。
+
 ### 更新与生命周期 {#updates-and-lifecycle}
 
-每个注册都属于一个插件安装、一个位置、一个工作区，以及（对于胶囊）一个 Agent。`id` 在该目标内是插件
-内部的，格式与菜单 ID 相同。同一个 ID 可以用于不同的目标或位置。在同一目标中重复注册会抛出错误。
+每个注册都属于一个插件安装、一个位置、一个工作区，以及（对于胶囊）一个 Agent。侧边栏底部图标只属于它的
+插件安装。`id` 在该目标内是插件内部的，格式与菜单 ID 相同。同一个 ID 可以用于不同的目标或位置。在同一目标中重复注册会抛出错误。
 
 `update(patch: Partial<PluginButton>)` 原地修改描述符，保留其标识和顺序。修改 `behavior` 时，请提供
 完整的新 behavior 对象。无效的更新会抛出错误，并且不会改变现有按钮。订阅你自己的模型或客户端 API，并

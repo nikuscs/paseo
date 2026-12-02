@@ -3125,8 +3125,12 @@ export const en = {
         },
         footer: {
           title: "Footer",
+          description: "Choose which rows appear at the bottom of the sidebar and in what order",
+        },
+        footerIcons: {
+          title: "Footer icons",
           description:
-            "Choose which rows appear at the bottom of the sidebar and in what order. Add project and the icon row always show",
+            "Choose which icons appear in the sidebar's bottom row and in what order. Help and support stays at the right end, and Settings always shows",
         },
         moveUp: "Move up",
         moveDown: "Move down",

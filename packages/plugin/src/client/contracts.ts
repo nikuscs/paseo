@@ -23,6 +23,8 @@ import type {
   PluginButtonRegistration,
   PluginHeaderButtonContribution,
   PluginComposerPillContribution,
+  PluginSidebarFooterIconContribution,
+  PluginSidebarFooterIconRegistration,
 } from "./buttons.js";
 import type {
   PluginTheme,
@@ -260,6 +262,13 @@ export interface PluginClientContext extends PluginCommandCapabilities, PluginCl
   addComposerPill(
     contribution: PluginComposerPillContribution<PluginText>,
   ): PluginButtonRegistration<PluginText>;
+  /**
+   * An icon in the sidebar footer's bottom row. Users can hide and reorder it in Settings >
+   * Sidebar; on a narrow sidebar it moves behind the overflow caret.
+   */
+  addSidebarFooterIcon(
+    contribution: PluginSidebarFooterIconContribution<PluginText>,
+  ): PluginSidebarFooterIconRegistration<PluginText>;
   addAttachmentSource(contribution: PluginAttachmentSourceContribution<PluginText>): PluginCleanup;
   addComposerItem(contribution: PluginComposerItemContribution): PluginCleanup;
   addNewWorkspaceItem(contribution: PluginNewWorkspaceItemContribution): PluginCleanup;

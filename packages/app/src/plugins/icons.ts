@@ -86,6 +86,17 @@ export function parsePluginIcon<Props extends PluginIconProps>(
   return parseSerializablePluginIcon(owner, icon);
 }
 
+/**
+ * The icon when it is a Lucide name or SVG, which draw from size and color alone; null for a
+ * plugin component, which needs the surface's props and runtime.
+ */
+export function serializablePluginIcon<Props extends PluginIconProps>(
+  icon: PluginIcon<Props>,
+): PluginSerializableIcon | null {
+  if (typeof icon === "string" || isSvgIcon(icon)) return icon;
+  return null;
+}
+
 function MissingIcon(): null {
   return null;
 }
