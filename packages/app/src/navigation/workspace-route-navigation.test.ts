@@ -18,6 +18,7 @@ function createNavigationRef(
     getRootState: () => rootState,
     getCurrentRoute: () => options.currentRoute,
     dispatch,
+    goBack: vi.fn(),
     addListener: (event: string, listener: () => void) => {
       if (event === "ready") readyListeners.add(listener);
       return () => readyListeners.delete(listener);
@@ -38,28 +39,68 @@ function createNavigationRef(
   };
 }
 
+function createFakeHistory() {
+  return {
+    recordWorkspaceNavigation: vi.fn(),
+    suppressNextWorkspaceSync: vi.fn(),
+  };
+}
+
 describe("navigateToHostWorkspaceRoute", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     registerWorkspaceRouteNavigationRef(createNavigationRef({}).navigationRef)();
   });
 
-  it("falls back to route navigation when no host route is mounted yet", () => {
+  it("pushes the workspace route when leaving a non-workspace screen with no host route mounted yet", () => {
     const { navigationRef, dispatch } = createNavigationRef({
       key: "root-stack",
       routeNames: ["index", "settings/[section]", "h/[serverId]"],
-      routes: [{ key: "settings-general", name: "settings/[section]" }],
+      routes: [
+        { key: "settings-general", name: "settings/[section]", params: { section: "general" } },
+      ],
     });
     registerWorkspaceRouteNavigationRef(navigationRef);
     const dismissTo = vi.fn();
+    const push = vi.fn();
+    const history = createFakeHistory();
 
-    navigateToHostWorkspaceRoute("/h/server-1/workspace/workspace-a", { dismissTo });
+    navigateToHostWorkspaceRoute("/h/server-1/workspace/workspace-a", {
+      dismissTo,
+      push,
+      history,
+    });
 
     expect(dispatch).not.toHaveBeenCalled();
-    expect(dismissTo).toHaveBeenCalledWith("/h/server-1/workspace/workspace-a");
+    expect(dismissTo).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith("/h/server-1/workspace/workspace-a");
+    expect(history.recordWorkspaceNavigation).not.toHaveBeenCalled();
   });
 
-  it("pops to the mounted host route and targets the requested workspace", () => {
+  it("falls back to dismissTo from the transient launcher route when no host route is mounted yet", () => {
+    const { navigationRef, dispatch } = createNavigationRef({
+      key: "root-stack",
+      routeNames: ["index", "h/[serverId]"],
+      routes: [{ key: "launcher", name: "index" }],
+    });
+    registerWorkspaceRouteNavigationRef(navigationRef);
+    const dismissTo = vi.fn();
+    const push = vi.fn();
+    const history = createFakeHistory();
+
+    navigateToHostWorkspaceRoute("/h/server-1/workspace/workspace-a", {
+      dismissTo,
+      push,
+      history,
+    });
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    expect(dismissTo).toHaveBeenCalledWith("/h/server-1/workspace/workspace-a");
+    expect(history.recordWorkspaceNavigation).not.toHaveBeenCalled();
+  });
+
+  it("pops to the mounted host route, records back history, and targets the requested workspace", () => {
     const { navigationRef, dispatch } = createNavigationRef({
       key: "root-stack",
       index: 1,
@@ -70,15 +111,20 @@ describe("navigateToHostWorkspaceRoute", () => {
           name: "h/[serverId]",
           params: { serverId: "server-1" },
         },
-        { key: "settings-general", name: "settings/[section]" },
+        { key: "settings-general", name: "settings/[section]", params: { section: "general" } },
       ],
     });
     registerWorkspaceRouteNavigationRef(navigationRef);
     const dismissTo = vi.fn();
+    const history = createFakeHistory();
 
-    navigateToHostWorkspaceRoute("/h/server-1/workspace/workspace-a", { dismissTo });
+    navigateToHostWorkspaceRoute("/h/server-1/workspace/workspace-a", { dismissTo, history });
 
     expect(dismissTo).not.toHaveBeenCalled();
+    expect(history.recordWorkspaceNavigation).toHaveBeenCalledWith({
+      targetRoute: "/h/server-1/workspace/workspace-a",
+      willShrinkStack: true,
+    });
     expect(dispatch).toHaveBeenCalledWith({
       type: "POP_TO",
       target: "root-stack",
@@ -111,11 +157,268 @@ describe("navigateToHostWorkspaceRoute", () => {
     });
     registerWorkspaceRouteNavigationRef(navigationRef);
     const dismissTo = vi.fn();
+    const history = createFakeHistory();
 
-    navigateToHostWorkspaceRoute("/h/server-1/workspace/workspace-b", { dismissTo });
+    navigateToHostWorkspaceRoute("/h/server-1/workspace/workspace-b", { dismissTo, history });
 
     expect(dispatch).not.toHaveBeenCalled();
     expect(dismissTo).toHaveBeenCalledWith("/h/server-1/workspace/workspace-b");
+  });
+
+  it("records a history step without stacking another screen when switching from workspace A to workspace B", () => {
+    const { navigationRef, dispatch } = createNavigationRef(
+      {
+        key: "root-stack",
+        index: 0,
+        routes: [
+          {
+            key: "host-server-1",
+            name: "h/[serverId]",
+            params: { serverId: "server-1" },
+            state: {
+              key: "host-stack-1",
+              index: 0,
+              routes: [
+                {
+                  key: "ws-1",
+                  name: "workspace/[workspaceId]/index",
+                  params: { serverId: "server-1", workspaceId: "workspace-a" },
+                },
+              ],
+            },
+          },
+        ],
+      },
+      {
+        currentRoute: {
+          name: "workspace/[workspaceId]/index",
+          params: { serverId: "server-1", workspaceId: "workspace-a" },
+        },
+      },
+    );
+    registerWorkspaceRouteNavigationRef(navigationRef);
+    const dismissTo = vi.fn();
+    const push = vi.fn();
+    const history = createFakeHistory();
+
+    navigateToHostWorkspaceRoute("/h/server-1/workspace/workspace-b", {
+      dismissTo,
+      push,
+      history,
+    });
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    expect(history.recordWorkspaceNavigation).toHaveBeenCalledWith({
+      targetRoute: "/h/server-1/workspace/workspace-b",
+      willShrinkStack: false,
+    });
+    expect(dismissTo).toHaveBeenCalledWith("/h/server-1/workspace/workspace-b");
+  });
+
+  it("records a shrinking host-stack history step when leaving a plugin screen with a mounted workspace underneath", () => {
+    const { navigationRef, dispatch } = createNavigationRef(
+      {
+        key: "root-stack",
+        index: 0,
+        routes: [
+          {
+            key: "host-server-1",
+            name: "h/[serverId]",
+            params: { serverId: "server-1" },
+            state: {
+              key: "host-stack-1",
+              index: 1,
+              routes: [
+                {
+                  key: "ws-1",
+                  name: "workspace/[workspaceId]/index",
+                  params: { serverId: "server-1", workspaceId: "workspace-a" },
+                },
+                {
+                  key: "plugin-1",
+                  name: "plugin/[pluginId]/[contributionKind]/[contributionId]",
+                  params: {
+                    serverId: "server-1",
+                    pluginId: "bots",
+                    contributionKind: "screen",
+                    contributionId: "bot-2",
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+      {
+        currentRoute: {
+          name: "plugin/[pluginId]/[contributionKind]/[contributionId]",
+          params: {
+            serverId: "server-1",
+            pluginId: "bots",
+            contributionKind: "screen",
+            contributionId: "bot-2",
+          },
+        },
+      },
+    );
+    registerWorkspaceRouteNavigationRef(navigationRef);
+    const dismissTo = vi.fn();
+    const push = vi.fn();
+    const history = createFakeHistory();
+
+    navigateToHostWorkspaceRoute("/h/server-1/workspace/workspace-b", {
+      dismissTo,
+      push,
+      history,
+    });
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    expect(history.recordWorkspaceNavigation).toHaveBeenCalledWith({
+      targetRoute: "/h/server-1/workspace/workspace-b",
+      willShrinkStack: true,
+    });
+    expect(dismissTo).toHaveBeenCalledWith("/h/server-1/workspace/workspace-b");
+  });
+
+  it("pushes when leaving a cold host-scoped plugin screen with no workspace mounted yet", () => {
+    const { navigationRef, dispatch } = createNavigationRef({
+      key: "root-stack",
+      index: 0,
+      routes: [
+        {
+          key: "host-server-1",
+          name: "h/[serverId]",
+          params: { serverId: "server-1" },
+          state: {
+            key: "host-stack-1",
+            index: 0,
+            routes: [
+              {
+                key: "plugin-1",
+                name: "plugin/[pluginId]/[contributionKind]/[contributionId]",
+                params: {
+                  serverId: "server-1",
+                  pluginId: "bots",
+                  contributionKind: "screen",
+                  contributionId: "bot-2",
+                },
+              },
+            ],
+          },
+        },
+      ],
+    });
+    registerWorkspaceRouteNavigationRef(navigationRef);
+    const dismissTo = vi.fn();
+    const push = vi.fn();
+    const history = createFakeHistory();
+
+    navigateToHostWorkspaceRoute("/h/server-1/workspace/workspace-b", {
+      dismissTo,
+      push,
+      history,
+    });
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(dismissTo).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith("/h/server-1/workspace/workspace-b");
+    expect(history.recordWorkspaceNavigation).not.toHaveBeenCalled();
+  });
+
+  it("adds no duplicate history entry when opening the workspace that is already open", () => {
+    const { navigationRef, dispatch } = createNavigationRef(
+      {
+        key: "root-stack",
+        index: 0,
+        routes: [
+          {
+            key: "host-server-1",
+            name: "h/[serverId]",
+            params: { serverId: "server-1" },
+            state: {
+              key: "host-stack-1",
+              index: 0,
+              routes: [
+                {
+                  key: "ws-1",
+                  name: "workspace/[workspaceId]/index",
+                  params: { serverId: "server-1", workspaceId: "workspace-a" },
+                },
+              ],
+            },
+          },
+        ],
+      },
+      {
+        currentRoute: {
+          name: "workspace/[workspaceId]/index",
+          params: { serverId: "server-1", workspaceId: "workspace-a" },
+        },
+      },
+    );
+    registerWorkspaceRouteNavigationRef(navigationRef);
+    const dismissTo = vi.fn();
+    const push = vi.fn();
+    const history = createFakeHistory();
+
+    navigateToHostWorkspaceRoute("/h/server-1/workspace/workspace-a", {
+      dismissTo,
+      push,
+      history,
+    });
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+    expect(dismissTo).not.toHaveBeenCalled();
+    expect(history.recordWorkspaceNavigation).not.toHaveBeenCalled();
+  });
+
+  it("delivers an open intent on the current workspace without adding a duplicate history entry", () => {
+    const { navigationRef } = createNavigationRef(
+      {
+        key: "root-stack",
+        index: 0,
+        routes: [
+          {
+            key: "host-server-1",
+            name: "h/[serverId]",
+            params: { serverId: "server-1" },
+            state: {
+              key: "host-stack-1",
+              index: 0,
+              routes: [
+                {
+                  key: "ws-1",
+                  name: "workspace/[workspaceId]/index",
+                  params: { serverId: "server-1", workspaceId: "workspace-a" },
+                },
+              ],
+            },
+          },
+        ],
+      },
+      {
+        currentRoute: {
+          name: "workspace/[workspaceId]/index",
+          params: { serverId: "server-1", workspaceId: "workspace-a" },
+        },
+      },
+    );
+    registerWorkspaceRouteNavigationRef(navigationRef);
+    const dismissTo = vi.fn();
+    const history = createFakeHistory();
+
+    navigateToHostWorkspaceRoute("/h/server-1/workspace/workspace-a?open=agent%3Aagent-1", {
+      dismissTo,
+      history,
+    });
+
+    expect(history.recordWorkspaceNavigation).not.toHaveBeenCalled();
+    expect(dismissTo).toHaveBeenCalledWith(
+      "/h/server-1/workspace/workspace-a?open=agent%3Aagent-1",
+    );
   });
 
   it("preserves a workspace open intent in the POP_TO target", () => {

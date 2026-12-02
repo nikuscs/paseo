@@ -2,9 +2,9 @@ import { defineTranslations } from "@getpaseo/plugin/client";
 import { PluginTranslationRuntime } from "@getpaseo/plugin/client/host";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import type { PluginButton } from "@getpaseo/plugin/client";
+import type { PluginButton, PluginSidebarFooterButton } from "@getpaseo/plugin/client";
 import type { InstalledPlugin } from "../types";
-import { PluginButtonStore, buttonMatches } from "./model";
+import { PluginButtonStore, PluginSidebarFooterIconStore, buttonMatches } from "./model";
 
 function installation(): InstalledPlugin {
   return {
@@ -51,6 +51,10 @@ function store() {
 }
 
 function button(onPress = () => {}): PluginButton {
+  return { title: "Review", icon: "Scan", behavior: { kind: "action", onPress } };
+}
+
+function footerButton(onPress = () => {}): PluginSidebarFooterButton {
   return { title: "Review", icon: "Scan", behavior: { kind: "action", onPress } };
 }
 
@@ -261,4 +265,89 @@ it("keeps the previous descriptor after rejecting an invalid update", () => {
   expect(buttons.getSnapshot()[0].button.title).toBe("Review");
   registration.remove();
   plugin.i18n.dispose();
+});
+
+describe("plugin sidebar footer icons", () => {
+  function footerStore() {
+    return new PluginSidebarFooterIconStore({
+      parseIcon(icon) {
+        if (icon !== "Scan" && icon !== "Bell") throw new Error("Unknown icon");
+        return icon;
+      },
+    });
+  }
+
+  it("registers an icon with no workspace context and one per plugin and id", () => {
+    const icons = footerStore();
+    const plugin = installation();
+    icons.addSidebarFooterIcon(plugin, { id: "review", button: footerButton() });
+    const [entry] = icons.getSnapshot();
+    expect(entry).toMatchObject({
+      id: "review",
+      placement: "sidebar-footer",
+      context: { context: "sidebar-footer" },
+      button: { title: "Review", icon: "Scan", visible: true, disabled: false },
+    });
+    expect(() =>
+      icons.addSidebarFooterIcon(plugin, { id: "review", button: footerButton() }),
+    ).toThrow("Duplicate plugin button: review");
+    // The same plugin on another host registers its own copy of the icon.
+    expect(() =>
+      icons.addSidebarFooterIcon(installation(), { id: "review", button: footerButton() }),
+    ).not.toThrow();
+    expect(() =>
+      icons.addSidebarFooterIcon(plugin, { id: "Bad id", button: footerButton() }),
+    ).toThrow("Invalid plugin button id");
+  });
+
+  it("updates in place, closes open content when hidden, and removes idempotently", () => {
+    const icons = footerStore();
+    const plugin = installation();
+    const registration = icons.addSidebarFooterIcon(plugin, {
+      id: "review",
+      button: footerButton(),
+    });
+    const key = icons.getSnapshot()[0].key;
+    registration.update({
+      title: "Inbox",
+      icon: "Bell",
+      behavior: { kind: "menu", items: [] },
+    });
+    icons.setOpen(key, true);
+    expect(icons.getSnapshot()[0]).toMatchObject({
+      key,
+      open: true,
+      button: { title: "Inbox", icon: "Bell", behavior: { kind: "menu" } },
+    });
+    registration.update({ visible: false });
+    expect(icons.getSnapshot()[0]).toMatchObject({ key, open: false, button: { visible: false } });
+    expect(() => registration.update({ icon: "Missing" })).toThrow("Unknown icon");
+    expect(icons.getSnapshot()[0].button.icon).toBe("Bell");
+    registration.remove();
+    registration.remove();
+    registration.update({ visible: true });
+    expect(icons.getSnapshot()).toEqual([]);
+    plugin.i18n.dispose();
+  });
+
+  it("runs actions and keeps keys distinct from header buttons", async () => {
+    const icons = footerStore();
+    const buttons = store();
+    let calls = 0;
+    buttons.addHeaderButton(installation(), {
+      id: "review",
+      workspaceId: "workspace",
+      button: button(),
+    });
+    icons.addSidebarFooterIcon(installation(), {
+      id: "review",
+      button: footerButton(() => {
+        calls++;
+      }),
+    });
+    const key = icons.getSnapshot()[0].key;
+    expect(key).not.toBe(buttons.getSnapshot()[0].key);
+    await icons.run(key);
+    expect(calls).toBe(1);
+  });
 });

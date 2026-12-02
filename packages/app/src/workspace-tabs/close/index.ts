@@ -7,6 +7,7 @@ import { confirmDialog } from "@/utils/confirm-dialog";
 import { createWorkspaceTabClose, type BulkCloseScope } from "./internal/command";
 
 export type { BulkCloseScope };
+export { selectWorkspaceEditorTabs } from "./internal/bulk";
 
 const NO_CLOSING_TAB_IDS: ReadonlySet<string> = new Set();
 let showError: ((message: string) => void) | null = null;

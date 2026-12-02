@@ -1,4 +1,4 @@
-# Header buttons and composer pills
+# Header buttons, composer pills, and a sidebar footer icon
 
 Install this directory as a plugin, open an agent, and choose **Button examples: action** in the
 Command Center. One header button and one composer pill appear. Choose another mode to update
@@ -22,6 +22,13 @@ The example contributes one header button at a time. Additional actions live und
 | Action                                                        | Menu                                      | Custom content                                             | Compact sheet                                                   |
 | ------------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------- | --------------------------------------------------------------- |
 | ![Action in the header and composer](screenshots/actions.png) | ![Named Tools menu](screenshots/menu.png) | ![Custom status icon and popover](screenshots/popover.png) | ![Composer content as a compact sheet](screenshots/compact.png) |
+
+The plugin also adds a **Button examples** icon to the sidebar footer's bottom row as soon as it
+loads. It opens a menu: **Host details** is a popover that reads the host it runs on, and **Count a
+press** updates the icon's tooltip. The footer belongs to no workspace, so its content receives the
+host, theme, and layout only. Hide or move the icon in Settings > Sidebar under **Footer icons**; on
+a narrow sidebar it moves behind the footer's overflow caret. See
+[client/footer-icon.tsx](client/footer-icon.tsx).
 
 The client entry owns the active example. [client/examples.tsx](client/examples.tsx) contains the
 descriptors, updates, and React content. Return `.remove()` cleanup when the example moves or stops.

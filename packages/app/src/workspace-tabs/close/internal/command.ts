@@ -32,6 +32,7 @@ import {
   buildBulkCloseConfirmationMessage,
   classifyBulkClosableTabs,
   closeBulkWorkspaceTabs,
+  selectBulkClosableTabs,
   type BulkCloseConfirmationLabels,
 } from "./bulk";
 
@@ -46,7 +47,7 @@ export interface WorkspaceTabClosePorts {
 }
 
 /** Which neighbours of a tab are being closed together; picks the prompt's title. */
-export type BulkCloseScope = "left" | "right" | "others";
+export type BulkCloseScope = "left" | "right" | "others" | "editors";
 
 export type ClosingWorkspaceTabs = Readonly<Record<string, ReadonlySet<string> | undefined>>;
 
@@ -62,6 +63,10 @@ const BULK_CLOSE_PROMPTS = {
   others: {
     titleKey: "workspace.tabs.confirmations.closeOtherTabsTitle",
     logLabel: "from close other tabs",
+  },
+  editors: {
+    titleKey: "workspace.tabs.confirmations.closeEditorTabsTitle",
+    logLabel: "from close editor tabs",
   },
   pane: {
     titleKey: "workspace.tabs.confirmations.closePaneTitle",
@@ -95,6 +100,7 @@ function getLayoutTabs(workspaceKey: string): WorkspaceTabDescriptor[] {
     tabId: tab.tabId,
     kind: tab.target.kind,
     target: tab.target,
+    pinned: tab.pinned,
   }));
 }
 
@@ -346,7 +352,7 @@ export function createWorkspaceTabClose(ports: WorkspaceTabClosePorts) {
       return false;
     }
     const { serverId } = identity;
-    const tabsToClose = pickTabs(workspaceKey, tabIds);
+    const tabsToClose = selectBulkClosableTabs(pickTabs(workspaceKey, tabIds));
     if (tabsToClose.length === 0) {
       return true;
     }
@@ -435,6 +441,10 @@ export function createWorkspaceTabClose(ports: WorkspaceTabClosePorts) {
       return false;
     }
     if (!(await closeTogether(workspaceKey, pane.tabIds, "pane"))) {
+      return false;
+    }
+    // Pinned tabs survive a bulk close, so the pane they live in stays open.
+    if (pickTabs(workspaceKey, pane.tabIds).some((tab) => tab.pinned)) {
       return false;
     }
     useWorkspaceLayoutStore.getState().closePane(workspaceKey, paneId);

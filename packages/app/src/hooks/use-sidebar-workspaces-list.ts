@@ -8,7 +8,7 @@ import { workspaceEqualityFns } from "@/stores/session-store-hooks/selectors";
 import { useWorkspaceStructure } from "@/stores/session-store-hooks";
 import { getHostRuntimeStore, useHostRegistryLoaded, useHosts } from "@/runtime/host-runtime";
 import { useSidebarOrderStore } from "@/stores/sidebar-order-store";
-import { useSidebarViewStore } from "@/stores/sidebar-view-store";
+import { isSidebarModelSort, useSidebarViewStore } from "@/stores/sidebar-view-store";
 import {
   createSidebarWorkspacePlacementSelector,
   computeSidebarOrderUpdates,
@@ -33,6 +33,7 @@ export {
   deriveProjectStatusBucket,
   deriveSidebarLoadingState,
   shouldShowSidebarHostLabels,
+  sortSidebarProjects,
   type SidebarLoadingState,
   type SidebarOrderUpdates,
   type SidebarStatusWorkspacePlacement,
@@ -145,9 +146,11 @@ export function useSidebarWorkspacesList(options?: {
   const sortSupport = useHostFeatureAvailabilityMap(directoryServerIds, "workspaceSortTimes");
   // Cached workspaces are visible before their host sends server info.
   const workspaceSortSupported = ![...sortSupport.values()].includes(false);
+  // Name and activity sort in the sidebar model, on top of the manual structure.
+  const structureSort = isSidebarModelSort(workspaceSort) ? "manual" : workspaceSort;
   const sort =
-    groupMode === "project" && (workspaceSort === "manual" || workspaceSortSupported)
-      ? workspaceSort
+    groupMode === "project" && (structureSort === "manual" || workspaceSortSupported)
+      ? structureSort
       : undefined;
   const { projects: hostProjects } = useWorkspaceStructure(directoryServerIds, sort);
 
@@ -165,6 +168,9 @@ export function useSidebarWorkspacesList(options?: {
       ? sidebarModel.projectNamesByViewKey
       : EMPTY_PROJECT_NAMES;
 
+  // Persisted-order reconciliation runs against the canonical (manual-ordered) `projects`. The
+  // sidebar-only "Sort by" preference is applied downstream in the sidebar model (where the
+  // workspace entries live), so it never rewrites the saved manual drag order.
   useEffect(() => {
     const orderStore = useSidebarOrderStore.getState();
     const updates = computeSidebarOrderUpdates({

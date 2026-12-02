@@ -4,8 +4,11 @@ import type {
   PluginButton,
   PluginButtonContext,
   PluginButtonRegistration,
+  PluginButtonTarget,
   PluginHeaderButtonContribution,
   PluginComposerPillContribution,
+  PluginSidebarFooterIconContext,
+  PluginSidebarFooterIconContribution,
 } from "@getpaseo/plugin/client";
 import type { InstalledPlugin } from "../types";
 import {
@@ -15,21 +18,26 @@ import {
   type ResolvedPluginButton,
 } from "./validation";
 
-export type ButtonPlacement = "header" | "composer";
+export type ButtonPlacement = "header" | "composer" | "sidebar-footer";
 
-export interface RegisteredPluginButton {
+export interface RegisteredPluginButton<Context extends PluginButtonTarget = PluginButtonContext> {
+  /** Unique across every button store, so menus and page ids never confuse two buttons. */
   key: number;
   id: string;
   installation: InstalledPlugin;
   placement: ButtonPlacement;
-  context: PluginButtonContext;
-  button: ResolvedPluginButton;
+  context: Context;
+  button: ResolvedPluginButton<Context>;
   pending: boolean;
   open: boolean;
 }
 
-function resolveAction(
-  behavior: PluginButtonBehavior<PluginText>,
+export type RegisteredSidebarFooterIcon = RegisteredPluginButton<PluginSidebarFooterIconContext>;
+
+let nextButtonKey = 0;
+
+function resolveAction<Context extends PluginButtonTarget>(
+  behavior: PluginButtonBehavior<PluginText, Context>,
   path: readonly string[],
 ): (() => void | Promise<void>) | null {
   if (path.length === 0) return behavior.kind === "action" ? behavior.onPress : null;
@@ -39,12 +47,20 @@ function resolveAction(
   return resolveAction(item.behavior, path.slice(1));
 }
 
-export class PluginButtonStore {
-  private entries: readonly RegisteredPluginButton[] = [];
-  private nextKey = 0;
+/**
+ * Registered buttons of one kind of context: their descriptors, open state, and pending actions.
+ * Each placement family keeps its own registry so components receive exactly the context their
+ * plugin typed them for.
+ */
+export class PluginButtonRegistry<Context extends PluginButtonTarget> {
+  private entries: readonly RegisteredPluginButton<Context>[] = [];
   private listeners = new Set<() => void>();
 
-  constructor(private validation: ButtonValidation) {}
+  constructor(
+    private validation: ButtonValidation,
+    /** Whether two registrations of one id from one plugin would land on the same control. */
+    private sameTarget: (a: Context, b: Context) => boolean,
+  ) {}
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -53,50 +69,25 @@ export class PluginButtonStore {
     };
   };
 
-  getSnapshot = (): readonly RegisteredPluginButton[] => this.entries;
+  getSnapshot = (): readonly RegisteredPluginButton<Context>[] => this.entries;
 
-  addHeaderButton(
+  protected register(
     installation: InstalledPlugin,
-    input: PluginHeaderButtonContribution<PluginText>,
-  ): PluginButtonRegistration<PluginText> {
-    return this.add(installation, input, "header", {
-      context: "workspace",
-      workspaceId: input.workspaceId.trim(),
-    });
-  }
-
-  addComposerPill(
-    installation: InstalledPlugin,
-    input: PluginComposerPillContribution<PluginText>,
-  ): PluginButtonRegistration<PluginText> {
-    if (!input.agentId.trim()) throw new Error("Plugin composer pill needs an agent");
-    return this.add(installation, input, "composer", {
-      context: "agent",
-      workspaceId: input.workspaceId.trim(),
-      agentId: input.agentId.trim(),
-    });
-  }
-
-  private add(
-    installation: InstalledPlugin,
-    input: PluginHeaderButtonContribution<PluginText>,
+    input: { id: string; button: PluginButton<PluginText, Context> },
     placement: ButtonPlacement,
-    context: PluginButtonContext,
-  ): PluginButtonRegistration<PluginText> {
+    context: Context,
+  ): PluginButtonRegistration<PluginText, Context> {
     const id = requireButtonId(input.id);
-    if (!context.workspaceId.trim()) throw new Error("Plugin button needs a workspace");
     const duplicate = this.entries.some(
       (entry) =>
         entry.installation === installation &&
         entry.placement === placement &&
         entry.id === id &&
-        entry.context.workspaceId === context.workspaceId &&
-        (entry.context.context === "workspace" ||
-          (context.context === "agent" && entry.context.agentId === context.agentId)),
+        this.sameTarget(entry.context, context),
     );
     if (duplicate) throw new Error(`Duplicate plugin button: ${id}`);
-    const key = this.nextKey++;
-    let sourceButton: PluginButton<PluginText> = input.button;
+    const key = nextButtonKey++;
+    let sourceButton = input.button;
     const initialButton = validateButton(sourceButton, this.validation, installation.i18n.resolve);
     this.publish([
       ...this.entries,
@@ -156,15 +147,66 @@ export class PluginButtonStore {
 
   private replace(
     key: number,
-    patch: Partial<Pick<RegisteredPluginButton, "button" | "open" | "pending">>,
+    patch: Partial<Pick<RegisteredPluginButton<Context>, "button" | "open" | "pending">>,
   ): void {
     if (!this.entries.some((entry) => entry.key === key)) return;
     this.publish(this.entries.map((entry) => (entry.key === key ? { ...entry, ...patch } : entry)));
   }
 
-  private publish(entries: readonly RegisteredPluginButton[]): void {
+  private publish(entries: readonly RegisteredPluginButton<Context>[]): void {
     this.entries = entries;
     for (const listener of this.listeners) listener();
+  }
+}
+
+function sameWorkspaceTarget(a: PluginButtonContext, b: PluginButtonContext): boolean {
+  if (a.workspaceId !== b.workspaceId) return false;
+  return a.context === "workspace" || (b.context === "agent" && a.agentId === b.agentId);
+}
+
+/** Header buttons and composer pills: buttons that belong to a workspace or an agent. */
+export class PluginButtonStore extends PluginButtonRegistry<PluginButtonContext> {
+  constructor(validation: ButtonValidation) {
+    super(validation, sameWorkspaceTarget);
+  }
+
+  addHeaderButton(
+    installation: InstalledPlugin,
+    input: PluginHeaderButtonContribution<PluginText>,
+  ): PluginButtonRegistration<PluginText> {
+    const workspaceId = input.workspaceId.trim();
+    if (!workspaceId) throw new Error("Plugin button needs a workspace");
+    return this.register(installation, input, "header", { context: "workspace", workspaceId });
+  }
+
+  addComposerPill(
+    installation: InstalledPlugin,
+    input: PluginComposerPillContribution<PluginText>,
+  ): PluginButtonRegistration<PluginText> {
+    if (!input.agentId.trim()) throw new Error("Plugin composer pill needs an agent");
+    const workspaceId = input.workspaceId.trim();
+    if (!workspaceId) throw new Error("Plugin button needs a workspace");
+    return this.register(installation, input, "composer", {
+      context: "agent",
+      workspaceId,
+      agentId: input.agentId.trim(),
+    });
+  }
+}
+
+const SIDEBAR_FOOTER_CONTEXT: PluginSidebarFooterIconContext = { context: "sidebar-footer" };
+
+/** Icons in the sidebar footer's bottom row. The footer belongs to no workspace. */
+export class PluginSidebarFooterIconStore extends PluginButtonRegistry<PluginSidebarFooterIconContext> {
+  constructor(validation: ButtonValidation) {
+    super(validation, () => true);
+  }
+
+  addSidebarFooterIcon(
+    installation: InstalledPlugin,
+    input: PluginSidebarFooterIconContribution<PluginText>,
+  ): PluginButtonRegistration<PluginText, PluginSidebarFooterIconContext> {
+    return this.register(installation, input, "sidebar-footer", SIDEBAR_FOOTER_CONTEXT);
   }
 }
 

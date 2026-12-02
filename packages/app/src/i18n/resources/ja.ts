@@ -791,6 +791,9 @@ export const ja: TranslationResources = {
         closeLeft: "左のタブを閉じる",
         closeRight: "右のタブを閉じる",
         closeOthers: "他のタブを閉じる",
+        closeEditorTabs: "エディタータブを閉じる",
+        pin: "タブを固定",
+        unpin: "タブの固定を解除",
         moveToMain: "メインパネルへ移動",
         reloadAgent: "エージェントを再読み込み",
         reloadAgentTooltip:
@@ -856,6 +859,7 @@ export const ja: TranslationResources = {
         closeTabsLeftTitle: "左のタブを閉じますか？",
         closeTabsRightTitle: "右のタブを閉じますか？",
         closeOtherTabsTitle: "他のタブを閉じますか？",
+        closeEditorTabsTitle: "エディタータブを閉じますか？",
         bulk: {
           all: "{{agents}}件のエージェントをアーカイブし、{{terminals}}件のターミナルを閉じ、{{tabs}}件のタブを閉じます。閉じたターミナルで実行中のプロセスはすぐに停止されます。",
           agentsAndTerminals:
@@ -1348,6 +1352,8 @@ export const ja: TranslationResources = {
         label: "並び順",
         created: "作成日時",
         manual: "手動",
+        name: "名前",
+        activity: "最近のアクティビティ",
         lastPrompt: "最後のプロンプト",
         updateHost: "ワークスペースを並べ替えるにはホストを更新してください",
       },
@@ -1361,6 +1367,18 @@ export const ja: TranslationResources = {
         label: "タイトル",
         title: "タイトル",
         branch: "ブランチ名",
+      },
+      density: {
+        label: "行の高さ",
+        comfortable: "標準",
+        compact: "コンパクト",
+        dense: "最小",
+      },
+      recentlyDone: {
+        label: "最近完了",
+        off: "オフ",
+        minutes: "{{count}}分",
+        hour: "1時間",
       },
       show: {
         label: "表示項目",
@@ -1859,6 +1877,16 @@ export const ja: TranslationResources = {
     providerCommandsFailed: "{{provider}} のコマンドを読み込めませんでした",
     filesFailed: "ファイルを検索できませんでした",
     skillTag: "スキル",
+    profileTag: "プロファイル",
+    agentTag: "エージェント",
+    runningAgentTag: "実行中",
+    projectTag: "プロジェクト",
+    workspaceTag: "ワークスペース",
+    workspaceCount_one: "{{count}} 個のワークスペース",
+    workspaceCount_other: "{{count}} 個のワークスペース",
+    wholeProject: "プロジェクト全体",
+    untitledAgent: "無題のエージェント",
+    loadingModels: "モデルを読み込み中...",
     chooseProjectForCommands: "コマンドを表示するにはプロジェクトを選択してください",
     chooseModelForCommands: "コマンドを表示するにはモデルを選択してください",
   },
@@ -3018,8 +3046,12 @@ export const ja: TranslationResources = {
         },
         footer: {
           title: "フッター",
+          description: "サイドバー下部に表示する行とその順序を選択します",
+        },
+        footerIcons: {
+          title: "フッターのアイコン",
           description:
-            "サイドバー下部に表示する行とその順序を選択します。プロジェクトを追加とアイコンの行は常に表示されます",
+            "サイドバー最下部の行に表示するアイコンとその順序を選択します。ヘルプとサポートは右端に固定され、設定は常に表示されます",
         },
         moveUp: "上に移動",
         moveDown: "下に移動",

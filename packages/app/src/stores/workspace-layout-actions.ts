@@ -402,6 +402,7 @@ function normalizeWorkspaceTab(value: unknown): WorkspaceTab | null {
     tabId,
     target,
     createdAt: typeof tab.createdAt === "number" ? tab.createdAt : Date.now(),
+    ...(tab.pinned === true ? { pinned: true } : {}),
     ...(tab.state !== undefined ? { state: tab.state } : {}),
   };
 }
@@ -416,7 +417,7 @@ function normalizeWorkspaceTabs(input: unknown): WorkspaceTab[] {
     const tab = normalizeWorkspaceTab(value);
     if (tab) next.push(tab);
   }
-  return next;
+  return next.sort((left, right) => Number(right.pinned === true) - Number(left.pinned === true));
 }
 
 function normalizeSizes(input: NormalizeSizesInput): number[] {
@@ -923,6 +924,7 @@ function replaceTabInTree(
             tabId: input.nextTabId,
             target: input.target,
             createdAt: tab.createdAt,
+            ...(tab.pinned ? { pinned: true } : {}),
             ...(input.state !== undefined ? { state: input.state } : {}),
           };
         }),
@@ -2033,6 +2035,27 @@ function transferReplacedTabParent(input: {
   return Object.keys(renamed).length > 0 ? renamed : undefined;
 }
 
+export function toggleTabPinnedInLayout(input: {
+  layout: WorkspaceLayout;
+  tabId: string;
+}): WorkspaceLayout | null {
+  const layout = asInternalLayout(input.layout);
+  const pane = findPaneContainingTab(layout.root, input.tabId);
+  if (!pane) return null;
+  return {
+    ...layout,
+    root: updatePaneInTree(layout.root, {
+      paneId: pane.id,
+      updater: (current) => ({
+        ...current,
+        tabs: current.tabs.map((tab) =>
+          tab.tabId === input.tabId ? { ...tab, pinned: !tab.pinned } : tab,
+        ),
+      }),
+    }),
+  };
+}
+
 export function setTabStateInLayout(input: {
   layout: WorkspaceLayout;
   tabId: string;
@@ -2556,6 +2579,7 @@ function addMissingEntityTabs(input: {
   autoOpenAgentIds: Set<string>;
   representedAgentIds: Set<string>;
   standaloneTerminalIds: Set<string>;
+  knownTerminalIds: Set<string>;
   hasActivePendingTerminalCreate: boolean;
   hasActivePendingDraftCreate: boolean;
   explorerSidebarPaneId: string | null;
@@ -2565,6 +2589,7 @@ function addMissingEntityTabs(input: {
     autoOpenAgentIds,
     representedAgentIds,
     standaloneTerminalIds,
+    knownTerminalIds,
     hasActivePendingTerminalCreate,
     hasActivePendingDraftCreate,
     explorerSidebarPaneId,
@@ -2599,6 +2624,11 @@ function addMissingEntityTabs(input: {
   if (!hasActivePendingTerminalCreate) {
     for (const terminalId of sortedTerminalIds) {
       if (currentTerminalIds.has(terminalId)) {
+        continue;
+      }
+      // Cached standalone IDs can outlive the live terminal list. Opening those
+      // here fights collapseStaleEntityTabs and reallocates the layout every pass.
+      if (!knownTerminalIds.has(terminalId)) {
         continue;
       }
       nextLayout = openEntityTabWithoutFocusing({
@@ -2702,6 +2732,7 @@ export function reconcileWorkspaceTabs(
     autoOpenAgentIds: autoOpenSet,
     representedAgentIds,
     standaloneTerminalIds,
+    knownTerminalIds,
     hasActivePendingTerminalCreate: snapshot.hasActivePendingTerminalCreate ?? false,
     hasActivePendingDraftCreate: snapshot.hasActivePendingDraftCreate ?? false,
     explorerSidebarPaneId: state.explorerSidebarPaneId,

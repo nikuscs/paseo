@@ -7,9 +7,11 @@ import { createPaseoApi } from "@getpaseo/client";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { assertPluginCompatibility } from "@getpaseo/protocol/plugin-requirements";
 import { resolveAppVersion } from "@/utils/app-version";
+import type { HostRegistryStatus, HostRuntimeConnectionStatus } from "@/runtime/host-runtime";
 import { createPluginClientRuntime } from "./client-runtime";
 import { createPluginSubscribe } from "./subscriptions";
 import { runPluginClientBundle } from "./evaluate";
+import { hasPendingPluginCatalogs } from "./surface-contribution";
 import type { InstalledPlugin } from "./types";
 
 type CatalogPlugin = Awaited<ReturnType<DaemonClient["getPluginCatalog"]>>[number];
@@ -300,6 +302,19 @@ export function useInstalledPlugin(serverId: string, pluginId: string): Installe
       (plugin) => plugin.serverId === serverId && plugin.id === pluginId,
     ) ?? null
   );
+}
+
+export function useHasPendingPluginCatalogs(
+  hostRegistryStatus: HostRegistryStatus,
+  connections: ReadonlyMap<string, HostRuntimeConnectionStatus>,
+): boolean {
+  const read = () =>
+    hasPendingPluginCatalogs({
+      hostRegistryStatus,
+      connections,
+      getCatalogStatus: (serverId) => pluginRegistry.getCatalogStatus(serverId),
+    });
+  return useSyncExternalStore(pluginRegistry.subscribe, read, read);
 }
 
 export function usePluginCatalogStatus(serverId: string): PluginCatalogStatus {

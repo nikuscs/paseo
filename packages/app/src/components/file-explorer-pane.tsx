@@ -26,6 +26,7 @@ import {
 } from "react-native";
 import { EditingTextInput as TextInput } from "@/components/ui/text-input";
 import { StyleSheet, useUnistyles, withUnistyles } from "react-native-unistyles";
+import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { isWeb } from "@/constants/platform";
 import {
@@ -36,13 +37,15 @@ import {
   Folder,
   FolderPlus,
   RotateCw,
+  Search,
 } from "lucide-react-native";
 import { MaterialFileIcon } from "@/components/material-file-icon";
 import {
   TreeChevron,
-  TreeIndentGuides,
   treeRowPaddingLeft,
   workspaceTreeRowStyles,
+  WORKSPACE_TREE_CHEVRON_TRAILING_MARGIN,
+  WORKSPACE_TREE_FOLDER_ICON_SIZE,
   WORKSPACE_TREE_ICON_LABEL_GAP,
   WORKSPACE_TREE_ICON_SIZE,
   WORKSPACE_TREE_LOADING_ICON_SIZE,
@@ -60,6 +63,7 @@ import {
   type OverlayFlatListScrollbar,
 } from "@/components/ui/overlay-scrollbar/use-overlay-flat-list-scrollbar";
 import type { Theme } from "@/styles/theme";
+import { FileSearchPane } from "@/file-explorer/search-pane";
 import type {
   AgentFileExplorerState,
   ExplorerDirectory,
@@ -163,7 +167,7 @@ interface TreeRowItemProps extends EntryRowActions {
   testID?: string;
 }
 
-function EntryIcon({
+function EntryChevron({
   entry,
   loading,
   isExpanded,
@@ -174,14 +178,20 @@ function EntryIcon({
   isExpanded: boolean;
   isMatch: boolean;
 }) {
+  // A match does not expand in place, so it carries no disclosure chevron.
+  if (entry.kind === "file" || isMatch) {
+    return null;
+  }
+  return <DirectoryChevronIcon loading={loading} expanded={isExpanded} />;
+}
+
+function EntryIcon({ entry }: { entry: ExplorerEntryRef }) {
   if (entry.kind === "file") {
     return <MaterialFileIcon fileName={entry.name} size={WORKSPACE_TREE_ICON_SIZE} />;
   }
-  // A match does not expand in place, so it carries no disclosure chevron.
-  if (isMatch) {
-    return <ThemedFolder size={WORKSPACE_TREE_ICON_SIZE} uniProps={foregroundMutedColorMapping} />;
-  }
-  return <DirectoryChevronIcon loading={loading} expanded={isExpanded} />;
+  return (
+    <ThemedFolder size={WORKSPACE_TREE_FOLDER_ICON_SIZE} uniProps={foregroundMutedColorMapping} />
+  );
 }
 
 function sortTriggerStyle({
@@ -256,11 +266,16 @@ function EntryNameInputRow({
 
   return (
     <View style={[workspaceTreeRowStyles.row, { paddingLeft: treeRowPaddingLeft(depth) }]}>
-      <TreeIndentGuides depth={depth} />
       <View style={styles.entryInfo}>
+        <View style={styles.entryChevron}>
+          {kind === "directory" ? <TreeChevron expanded={false} /> : null}
+        </View>
         <View style={styles.entryIcon}>
           {kind === "directory" ? (
-            <TreeChevron expanded={false} />
+            <ThemedFolder
+              size={WORKSPACE_TREE_FOLDER_ICON_SIZE}
+              uniProps={foregroundMutedColorMapping}
+            />
           ) : (
             <MaterialFileIcon fileName={name || "untitled"} size={WORKSPACE_TREE_ICON_SIZE} />
           )}
@@ -420,10 +435,17 @@ function TreeRowItem({
         aria-selected={isSelected}
         testID={testID}
       >
-        <TreeIndentGuides depth={depth} />
         <View ref={dragSourceRef} style={styles.entryInfo}>
+          <View style={styles.entryChevron}>
+            <EntryChevron
+              entry={entry}
+              loading={loading}
+              isExpanded={isExpanded}
+              isMatch={isMatch}
+            />
+          </View>
           <View style={styles.entryIcon}>
-            <EntryIcon entry={entry} loading={loading} isExpanded={isExpanded} isMatch={isMatch} />
+            <EntryIcon entry={entry} />
           </View>
           <Text
             style={[
@@ -471,7 +493,7 @@ interface FileExplorerPaneProps {
   serverId: string;
   workspaceId?: string | null;
   workspaceRoot: string;
-  onOpenFile?: (filePath: string) => void;
+  onOpenFile?: (filePath: string, lineStart?: number, lineEnd?: number) => void;
   onOpenFileToSide?: (filePath: string) => void;
   onAddToChat?: (path: string) => void;
 }
@@ -1236,6 +1258,8 @@ export function FileExplorerPane({
         handleBackFromError={handleBackFromError}
         handleRetry={handleRetry}
         sortTriggerStyle={sortTriggerStyle}
+        client={client}
+        onOpenFile={onOpenFile}
       />
     </View>
   );
@@ -1318,6 +1342,8 @@ interface FileExplorerPaneContentProps {
   handleBackFromError: () => void;
   handleRetry: () => void;
   sortTriggerStyle: (state: PressableStateCallbackType) => StyleProp<ViewStyle>;
+  client: DaemonClient | null;
+  onOpenFile?: (filePath: string, lineStart?: number, lineEnd?: number) => void;
 }
 
 function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
@@ -1348,8 +1374,11 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
     handleBackFromError,
     handleRetry,
     sortTriggerStyle: sortTriggerStyleProp,
+    client,
+    onOpenFile,
   } = props;
 
+  const [isSearchMode, setIsSearchMode] = useState(false);
   const showHiddenFiles = usePanelStore((state) => state.explorerShowHiddenFiles);
 
   const handleNewFileAtRoot = useCallback(() => {
@@ -1358,6 +1387,11 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
   const handleNewFolderAtRoot = useCallback(() => {
     onNewEntryAtRoot?.(".", "directory");
   }, [onNewEntryAtRoot]);
+  const toggleSearchMode = useCallback(() => setIsSearchMode((current) => !current), []);
+  const handleOpenSearchMatch = useCallback(
+    (path: string, line: number) => onOpenFile?.(path, line, line),
+    [onOpenFile],
+  );
 
   const hiddenFilesToggleAccessibilityLabel = showHiddenFiles
     ? t("workspace.fileExplorer.actions.hideHiddenFiles")
@@ -1366,8 +1400,18 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
     ? t("workspace.fileExplorer.empty.noFiles")
     : t("workspace.fileExplorer.empty.noVisibleFiles");
 
-  if (error) {
-    return (
+  const showFilterField = shouldShowFileFilterField({ isSearchMode, error, showInitialLoading });
+  let stateContent: ReactNode = null;
+  if (isSearchMode) {
+    stateContent = (
+      <FileSearchPane
+        client={client}
+        workspaceRoot={workspaceRoot}
+        onOpenMatch={handleOpenSearchMatch}
+      />
+    );
+  } else if (error) {
+    stateContent = (
       <View style={styles.centerState}>
         <Text style={styles.errorText}>{error}</Text>
         <View style={styles.errorActions}>
@@ -1382,14 +1426,24 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
         </View>
       </View>
     );
-  }
-
-  if (showInitialLoading) {
-    return (
+  } else if (showInitialLoading) {
+    stateContent = (
       <View style={styles.centerState}>
         <ThemedLoadingSpinner size="small" uniProps={foregroundMutedColorMapping} />
         <Text style={styles.loadingText}>{t("workspace.fileExplorer.states.loading")}</Text>
       </View>
+    );
+  } else if (filterQuery) {
+    stateContent = (
+      <FileFilterResults
+        key={filterStateKey}
+        serverId={serverId}
+        workspaceRoot={workspaceRoot}
+        query={filterQuery}
+        showHiddenFiles={showHiddenFiles}
+        isCompact={isCompact}
+        renderMatch={renderMatch}
+      />
     );
   }
 
@@ -1402,16 +1456,18 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
         ]}
         testID="files-pane-header"
       >
-        <Pressable
-          onPress={handleSortCycle}
-          style={sortTriggerStyleProp}
-          testID="files-sort-trigger"
-        >
-          <Text style={styles.sortTriggerText} testID="files-sort-label">
-            {currentSortLabel}
-          </Text>
-          <ChevronDown size={12} color={theme.colors.foregroundMuted} />
-        </Pressable>
+        {isSearchMode ? null : (
+          <Pressable
+            onPress={handleSortCycle}
+            style={sortTriggerStyleProp}
+            testID="files-sort-trigger"
+          >
+            <Text style={styles.sortTriggerText} testID="files-sort-label">
+              {currentSortLabel}
+            </Text>
+            <ChevronDown size={12} color={theme.colors.foregroundMuted} />
+          </Pressable>
+        )}
         <ToolbarControls style={styles.headerActions}>
           {onNewEntryAtRoot ? (
             <>
@@ -1441,6 +1497,26 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
               </ToolbarButton>
             </>
           ) : null}
+          <ToolbarButton
+            label={isSearchMode ? "Show files" : t("common.actions.search")}
+            selected={isSearchMode}
+            compact={isCompact}
+            hitSlop={8}
+            testID="files-search-toggle"
+            onPress={toggleSearchMode}
+          >
+            {isSearchMode ? (
+              <Folder
+                size={paneContentToolbarIconSize(isCompact)}
+                color={theme.colors.foregroundExtraMuted}
+              />
+            ) : (
+              <Search
+                size={paneContentToolbarIconSize(isCompact)}
+                color={theme.colors.foregroundExtraMuted}
+              />
+            )}
+          </ToolbarButton>
           <ToolbarButton
             label={hiddenFilesToggleAccessibilityLabel}
             selected={!showHiddenFiles}
@@ -1489,20 +1565,12 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
           </ToolbarButton>
         </ToolbarControls>
       </PaneContentToolbar>
-      <View {...{ onContextMenu: keepBrowserContextMenu }} style={styles.filterRow}>
-        <FileFilterField key={filterStateKey} stateKey={filterStateKey} />
-      </View>
-      {filterQuery ? (
-        <FileFilterResults
-          key={filterStateKey}
-          serverId={serverId}
-          workspaceRoot={workspaceRoot}
-          query={filterQuery}
-          showHiddenFiles={showHiddenFiles}
-          isCompact={isCompact}
-          renderMatch={renderMatch}
-        />
-      ) : (
+      {showFilterField ? (
+        <View {...{ onContextMenu: keepBrowserContextMenu }} style={styles.filterRow}>
+          <FileFilterField key={filterStateKey} stateKey={filterStateKey} />
+        </View>
+      ) : null}
+      {stateContent ?? (
         <ContextMenu>
           <RootCreationContextTarget enabled={Boolean(onNewEntryAtRoot)}>
             {listRows.length === 0 ? (
@@ -1543,6 +1611,15 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
       )}
     </View>
   );
+}
+
+// Content search replaces the tree and its name filter; error and loading states hide the filter too.
+function shouldShowFileFilterField(input: {
+  isSearchMode: boolean;
+  error: string | null;
+  showInitialLoading: boolean;
+}): boolean {
+  return !input.isSearchMode && !input.error && !input.showInitialLoading;
 }
 
 // The pane suppresses the browser menu; the filter input wants it back for paste.
@@ -1608,7 +1685,6 @@ function toggleDirectory({
   entry,
   workspaceStateKey,
   expandedPaths,
-  directories,
   requestDirectoryListing,
   setExpandedPathsForWorkspace,
 }: {
@@ -1633,7 +1709,8 @@ function toggleDirectory({
       expanded: !isExpanded,
     }),
   );
-  if (!isExpanded && !directories.has(entry.path)) {
+  // Always re-list on expand; a cached listing can be stale.
+  if (!isExpanded) {
     void requestDirectoryListing(entry.path, {
       recordHistory: false,
       setCurrentPath: false,
@@ -1830,6 +1907,7 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foregroundMuted,
   },
   headerActions: {
+    marginLeft: "auto",
     flexDirection: "row",
     alignItems: "center",
   },
@@ -1894,6 +1972,14 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     gap: WORKSPACE_TREE_ICON_LABEL_GAP,
     minWidth: 0,
+  },
+  entryChevron: {
+    width: WORKSPACE_TREE_ICON_SIZE,
+    height: WORKSPACE_TREE_ICON_SIZE,
+    marginRight: WORKSPACE_TREE_CHEVRON_TRAILING_MARGIN,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
   },
   entryIcon: {
     width: WORKSPACE_TREE_ICON_SIZE,

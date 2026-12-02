@@ -475,6 +475,20 @@ describe("closing a pane", () => {
     for (const tabId of tabIds) expect(openTabIds()).not.toContain(tabId);
   });
 
+  it("closes the unpinned tabs but keeps the pane holding a pinned tab", async () => {
+    const { closePane, dialog } = setup();
+    const { paneId, tabIds } = openSidePane();
+    const [pinnedTabId, closedTabId] = tabIds;
+    useWorkspaceLayoutStore.getState().toggleTabPinned(WORKSPACE_KEY, pinnedTabId);
+    dialog.answer(true);
+
+    await expect(closePane(WORKSPACE_KEY, paneId)).resolves.toBe(false);
+
+    expect(paneIds()).toContain(paneId);
+    expect(openTabIds()).toContain(pinnedTabId);
+    expect(openTabIds()).not.toContain(closedTabId);
+  });
+
   it("keeps the pane and its tabs when cancelled", async () => {
     const { closePane, dialog, daemon } = setup();
     const { paneId, tabIds } = openSidePane();
@@ -485,5 +499,24 @@ describe("closing a pane", () => {
     expect(daemon.requests).toEqual([]);
     expect(paneIds()).toContain(paneId);
     expect(openTabIds()).toEqual(expect.arrayContaining(tabIds));
+  });
+});
+
+describe("closing editor tabs together", () => {
+  it("closes the unpinned editor tabs behind one prompt and keeps pinned ones", async () => {
+    const { closeTabs, dialog, daemon } = setup();
+    const closedTabId = open({ kind: "file", path: "src/a.ts" });
+    const pinnedTabId = open({ kind: "file", path: "src/b.ts" });
+    useWorkspaceLayoutStore.getState().toggleTabPinned(WORKSPACE_KEY, pinnedTabId);
+    dialog.answer(true);
+
+    await expect(closeTabs(WORKSPACE_KEY, [closedTabId, pinnedTabId], "editors")).resolves.toBe(
+      true,
+    );
+
+    expect(dialog.prompts).toHaveLength(1);
+    expect(daemon.requests).toEqual([]);
+    expect(openTabIds()).not.toContain(closedTabId);
+    expect(openTabIds()).toContain(pinnedTabId);
   });
 });

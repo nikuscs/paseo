@@ -786,6 +786,9 @@ export const ko: TranslationResources = {
         closeLeft: "왼쪽 탭 닫기",
         closeRight: "오른쪽 탭 닫기",
         closeOthers: "다른 탭 닫기",
+        closeEditorTabs: "편집기 탭 닫기",
+        pin: "탭 고정",
+        unpin: "탭 고정 해제",
         moveToMain: "기본 패널로 이동",
         reloadAgent: "에이전트 다시 로드",
         reloadAgentTooltip:
@@ -852,6 +855,7 @@ export const ko: TranslationResources = {
         closeTabsLeftTitle: "왼쪽 탭을 닫을까요?",
         closeTabsRightTitle: "오른쪽 탭을 닫을까요?",
         closeOtherTabsTitle: "다른 탭을 닫을까요?",
+        closeEditorTabsTitle: "편집기 탭을 닫을까요?",
         bulk: {
           all: "에이전트 {{agents}}개를 보관하고, 터미널 {{terminals}}개를 닫고, 탭 {{tabs}}개를 닫습니다. 닫히는 터미널에서 실행 중인 프로세스는 즉시 중지됩니다.",
           agentsAndTerminals:
@@ -1341,6 +1345,8 @@ export const ko: TranslationResources = {
         label: "정렬",
         created: "생성일",
         manual: "수동",
+        name: "이름",
+        activity: "최근 활동",
         lastPrompt: "마지막 프롬프트",
         updateHost: "작업 공간을 정렬하려면 호스트를 업데이트하세요",
       },
@@ -1354,6 +1360,18 @@ export const ko: TranslationResources = {
         label: "제목",
         title: "제목",
         branch: "브랜치 이름",
+      },
+      density: {
+        label: "행 높이",
+        comfortable: "기본",
+        compact: "좁게",
+        dense: "최소",
+      },
+      recentlyDone: {
+        label: "최근 완료",
+        off: "끔",
+        minutes: "{{count}}분",
+        hour: "1시간",
       },
       show: {
         label: "표시 항목",
@@ -1851,6 +1869,16 @@ export const ko: TranslationResources = {
     providerCommandsFailed: "{{provider}} 명령을 불러오지 못했습니다",
     filesFailed: "파일을 검색하지 못했습니다",
     skillTag: "스킬",
+    profileTag: "프로필",
+    agentTag: "에이전트",
+    runningAgentTag: "실행 중",
+    projectTag: "프로젝트",
+    workspaceTag: "워크스페이스",
+    workspaceCount_one: "워크스페이스 {{count}}개",
+    workspaceCount_other: "워크스페이스 {{count}}개",
+    wholeProject: "프로젝트 전체",
+    untitledAgent: "제목 없는 에이전트",
+    loadingModels: "모델 불러오는 중...",
     chooseProjectForCommands: "명령을 보려면 프로젝트를 선택하세요",
     chooseModelForCommands: "명령을 보려면 모델을 선택하세요",
   },
@@ -3006,8 +3034,12 @@ export const ko: TranslationResources = {
         },
         footer: {
           title: "푸터",
+          description: "사이드바 하단에 표시할 행과 순서를 선택하세요",
+        },
+        footerIcons: {
+          title: "푸터 아이콘",
           description:
-            "사이드바 하단에 표시할 행과 순서를 선택하세요. 프로젝트 추가와 아이콘 행은 항상 표시됩니다",
+            "사이드바 맨 아래 행에 표시할 아이콘과 순서를 선택하세요. 도움말 및 지원은 오른쪽 끝에 고정되고 설정은 항상 표시됩니다",
         },
         moveUp: "위로 이동",
         moveDown: "아래로 이동",

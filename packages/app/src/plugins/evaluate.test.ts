@@ -64,6 +64,49 @@ describe("evaluatePluginClientBundle", () => {
     expect(active).toBe(0);
   });
 
+  it("tracks sidebar footer icons added during and after setup until the plugin stops", async () => {
+    const active = new Set<string>();
+    const updates: string[] = [];
+    const plugin = runPluginClientBundle(
+      { serverId: "test-host", pluginId: "footer-icons" },
+      bundle(`
+        const button = { title: "Inbox", icon: "Bell", behavior: { kind: "action", onPress() {} } };
+        plugin.addSidebarFooterIcon({ id: "inbox", button });
+        globalThis.__addLateFooterIcon = () => plugin.addSidebarFooterIcon({ id: "late", button });
+      `),
+      {
+        ...runtime,
+        addSidebarFooterIcon(contribution) {
+          active.add(contribution.id);
+          return {
+            update(patch) {
+              updates.push(`${contribution.id}:${String(patch.title)}`);
+            },
+            remove() {
+              active.delete(contribution.id);
+            },
+          };
+        },
+      },
+    );
+    const addLate = Reflect.get(globalThis, "__addLateFooterIcon") as () => {
+      update(patch: { title: string }): void;
+      remove(): void;
+    };
+    const late = addLate();
+    late.update({ title: "Later" });
+    expect([...active]).toEqual(["inbox", "late"]);
+    expect(updates).toEqual(["late:Later"]);
+
+    await plugin.cleanup();
+    expect(active.size).toBe(0);
+    late.update({ title: "Ignored" });
+    late.remove();
+    expect(updates).toEqual(["late:Later"]);
+    expect(addLate).toThrow("Plugin has stopped");
+    Reflect.deleteProperty(globalThis, "__addLateFooterIcon");
+  });
+
   it("registers sidebar views without selecting one and removes them on cleanup", async () => {
     const plugin = evaluatePluginClientBundle(
       "sidebar",
@@ -74,6 +117,77 @@ describe("evaluatePluginClientBundle", () => {
     expect(plugin.sidebarViews.map((view) => view.id)).toEqual(["workspaces"]);
     await plugin.cleanup();
     expect(plugin.sidebarViews).toEqual([]);
+  });
+
+  it("toggles and subscribes to this plugin's sidebar views until cleanup", async () => {
+    let selection = "default";
+    const listeners = new Set<() => void>();
+    const notify = () => {
+      for (const listener of listeners) listener();
+    };
+    const seen: boolean[] = [];
+    let api!: {
+      isActive(id: string): boolean;
+      select(id: string): Promise<void>;
+      selectDefault(): Promise<void>;
+      toggle(id: string): Promise<void>;
+    };
+    const plugin = runPluginClientBundle(
+      { serverId: "test-host", pluginId: "focus-sidebar" },
+      bundle(`
+        plugin.addSidebarView({ id: "focus", title: "Focus", Component() { return null; } });
+        plugin.sidebarView.subscribe(() => {
+          globalThis.__recordSidebarView(plugin.sidebarView.isActive("focus"));
+        });
+        globalThis.__sidebarViewApi = plugin.sidebarView;
+      `),
+      {
+        ...runtime,
+        sidebarView: {
+          getSelection: () => selection,
+          readSelection: async () => selection,
+          async setSelection(next: string) {
+            selection = next;
+            notify();
+          },
+          subscribe(listener: () => void) {
+            listeners.add(listener);
+            return () => listeners.delete(listener);
+          },
+        },
+      },
+    );
+    Reflect.set(globalThis, "__recordSidebarView", (active: boolean) => seen.push(active));
+    api = Reflect.get(globalThis, "__sidebarViewApi") as typeof api;
+    try {
+      expect(api.isActive("focus")).toBe(false);
+      expect(api.isActive("unknown")).toBe(false);
+
+      await api.toggle("focus");
+      expect(selection).toBe("focus-sidebar/focus");
+      expect(api.isActive("focus")).toBe(true);
+
+      await api.toggle("focus");
+      expect(selection).toBe("default");
+      expect(api.isActive("focus")).toBe(false);
+
+      await api.select("focus");
+      expect(selection).toBe("focus-sidebar/focus");
+      await api.selectDefault();
+      expect(selection).toBe("default");
+
+      await expect(api.select("missing")).rejects.toThrow("Sidebar view is unavailable: missing");
+      await expect(api.toggle("missing")).rejects.toThrow("Sidebar view is unavailable: missing");
+      expect(seen).toEqual([true, false, true, false]);
+
+      await plugin.cleanup();
+      expect(listeners.size).toBe(0);
+      await expect(api.toggle("focus")).rejects.toThrow("Plugin has stopped");
+      await expect(api.selectDefault()).rejects.toThrow("Plugin has stopped");
+    } finally {
+      Reflect.deleteProperty(globalThis, "__recordSidebarView");
+      Reflect.deleteProperty(globalThis, "__sidebarViewApi");
+    }
   });
   it("rejects duplicate sidebar view ids", () => {
     expect(() =>

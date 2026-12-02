@@ -1,0 +1,738 @@
+import type { ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
+import type { AgentProfile } from "@getpaseo/protocol/messages";
+import {
+  compareMatchScores,
+  type MatchScore,
+  scoreTextFields,
+} from "@getpaseo/protocol/search/text-match";
+import { filterSelectableModels } from "@/provider-selection/model-catalog";
+import { resolveProviderLabel } from "@/utils/provider-definitions";
+import { shortenPath } from "@/utils/shorten-path";
+
+/*
+ * Inline tags in the composer: `/skill`, `#model`, `$agent`, `$project/workspace`, `@file`.
+ * Everything here is plain logic shared by the web editor, the phone input and the chat.
+ */
+
+// Badges
+
+export type ComposerBadgeKind =
+  | "skill"
+  | "command"
+  | "model"
+  | "profile"
+  | "agent"
+  | "workspace"
+  | "project"
+  | "file"
+  | "directory";
+
+export interface ComposerBadgeSpec {
+  kind: ComposerBadgeKind;
+  /** Short label rendered inside the inline badge. */
+  label: string;
+  /** Plain text emitted when serializing or submitting the composer. */
+  text: string;
+  /** Provider ID for rendering provider brand icons on model, profile and agent badges. */
+  provider?: string;
+  /** Host server ID for dynamic provider snapshot SVG icons. */
+  serverId?: string;
+  /** Saved profile icon key when kind === "profile". */
+  profileIcon?: string;
+  /** Saved profile color key when kind === "profile". */
+  profileColor?: string;
+  /** Project folder when kind is "project" or "workspace", for the project icon. */
+  projectRootPath?: string;
+}
+
+export interface ComposerTextRange {
+  start: number;
+  end: number;
+}
+
+export function isRangeOverlappingAny(
+  range: ComposerTextRange,
+  occupied: readonly ComposerTextRange[],
+): boolean {
+  for (const item of occupied) {
+    if (range.start < item.end && range.end > item.start) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Hover text for a badge: what it points at (id, folder, model or path), without the wrapper. */
+export function formatBadgeTooltip(text: string): string {
+  const tag = /^\[\[[a-z]+:([^|\]]+)\|[^\]]*\]\]$/.exec(text);
+  if (tag) return tag[1];
+  const quoted = text.length >= 2 && text.startsWith('"') && text.endsWith('"');
+  return quoted ? text.slice(1, -1) : text;
+}
+
+// Triggers and search
+
+export interface TriggerMentionRange {
+  start: number;
+  end: number;
+  query: string;
+}
+
+const INVALID_QUERY_CHARS = /[\s"'<>#$]/;
+const STARTS_WITH_LETTER = /^\p{L}/u;
+
+/**
+ * Finds a `<trigger>query` token that ends at the cursor, such as `#opus` or `$paseo`.
+ * The trigger must start a word and be followed by a letter, so `#123`, `# heading`,
+ * `$5` and `a$b` never open a menu. The query ends at the first space. `allowEmptyQuery`
+ * also opens on the bare trigger, for menus worth browsing before typing.
+ */
+export function findActiveTriggerMention(input: {
+  text: string;
+  cursorIndex: number;
+  trigger: string;
+  allowEmptyQuery?: boolean;
+}): TriggerMentionRange | null {
+  const clampedCursor = Math.max(0, Math.min(input.cursorIndex, input.text.length));
+  const beforeCursor = input.text.slice(0, clampedCursor);
+
+  for (
+    let index = beforeCursor.lastIndexOf(input.trigger);
+    index >= 0;
+    index = index === 0 ? -1 : beforeCursor.lastIndexOf(input.trigger, index - 1)
+  ) {
+    const previousCharacter = index > 0 ? input.text[index - 1] : "";
+    if (previousCharacter && !/\s/.test(previousCharacter)) continue;
+
+    const query = beforeCursor.slice(index + input.trigger.length);
+    const isBareTrigger = query.length === 0 && input.allowEmptyQuery === true;
+    if (!isBareTrigger && !STARTS_WITH_LETTER.test(query)) continue;
+    if (INVALID_QUERY_CHARS.test(query)) continue;
+
+    return { start: index, end: clampedCursor, query };
+  }
+
+  return null;
+}
+
+function compactSearchText(value: string): string {
+  return value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+/**
+ * The query ends at the first space, so `opus5.5med` has to reach "Opus 5.5 Medium": compare
+ * with spaces and punctuation dropped. Only fields that contain the whole compacted query
+ * count; a letter-by-letter match across a long title is noise.
+ */
+export function scoreCompactFields(query: string, fields: readonly string[]): MatchScore | null {
+  const compactQuery = compactSearchText(query);
+  if (compactQuery.length === 0) return null;
+  const containing = fields.map(compactSearchText).filter((field) => field.includes(compactQuery));
+  return containing.length > 0 ? scoreTextFields(compactQuery, containing) : null;
+}
+
+function scoreFields(query: string, fields: string[]): MatchScore | null {
+  return scoreTextFields(query, fields) ?? scoreCompactFields(query, fields);
+}
+
+// The `[[kind:ref|name]]` tag
+
+/** Kinds sent as `[[kind:ref|name]]`. Skills stay `/name` and files stay quoted paths. */
+export type MentionTagKind = "agent" | "workspace" | "project" | "model" | "profile";
+
+const MENTION_TAG_KINDS: readonly MentionTagKind[] = [
+  "agent",
+  "workspace",
+  "project",
+  "model",
+  "profile",
+];
+
+/**
+ * `[[agent:3c0d8390-…|Fix login]]`: what the tag points at (an id, folder or model) before the
+ * bar, the name people read after it. Not markdown, so no renderer turns it into a link, and one
+ * pattern finds it in sent messages. Brackets and bars in the name become plain characters so
+ * the tag always closes where the pattern expects.
+ */
+export function formatMentionTag(kind: MentionTagKind, ref: string, name: string): string {
+  const safeName = name.trim().replace(/\|/g, "/").replace(/\[/g, "(").replace(/\]/g, ")");
+  return `[[${kind}:${ref}|${safeName}]]`;
+}
+
+const MENTION_TAG_PATTERN =
+  /\[\[(agent|workspace|project|model|profile):([^|\]\n]+)\|([^\]\n]*)\]\]/g;
+const LEADING_SKILL_PATTERN = /^\/([A-Za-z][\w:.-]*)(?=\s|$)/;
+
+export interface MentionTagSegment {
+  type: "tag";
+  kind: MentionTagKind;
+  ref: string;
+  name: string;
+  raw: string;
+}
+
+export interface MentionTextSegment {
+  type: "text";
+  text: string;
+}
+
+export type MentionSegment =
+  | MentionTextSegment
+  | { type: "skill"; name: string; raw: string }
+  | MentionTagSegment;
+
+function isMentionTagKind(value: string): value is MentionTagKind {
+  return (MENTION_TAG_KINDS as readonly string[]).includes(value);
+}
+
+/** Splits text into plain runs and `[[kind:ref|name]]` tags. */
+export function splitMentionTags(text: string): Array<MentionTextSegment | MentionTagSegment> {
+  const segments: Array<MentionTextSegment | MentionTagSegment> = [];
+  let cursor = 0;
+  for (const match of text.matchAll(MENTION_TAG_PATTERN)) {
+    const index = match.index ?? 0;
+    if (!isMentionTagKind(match[1])) continue;
+    if (index > cursor) segments.push({ type: "text", text: text.slice(cursor, index) });
+    segments.push({ type: "tag", kind: match[1], ref: match[2], name: match[3], raw: match[0] });
+    cursor = index + match[0].length;
+  }
+  if (cursor < text.length) segments.push({ type: "text", text: text.slice(cursor) });
+  return segments;
+}
+
+/**
+ * Splits a sent message for the chat. A `/skill` counts only at the very start, where agents
+ * run it; elsewhere a slash is as likely to be a path like `/tmp`.
+ */
+export function parseMentionSegments(text: string): MentionSegment[] {
+  const skill = LEADING_SKILL_PATTERN.exec(text);
+  if (!skill) return splitMentionTags(text);
+  return [
+    { type: "skill", name: skill[1], raw: skill[0] },
+    ...splitMentionTags(text.slice(skill[0].length)),
+  ];
+}
+
+const MENTION_LINK_SCHEME = "paseo-tag:";
+
+/** Kinds that open something when tapped in a reply; models and profiles read as plain names. */
+export function isOpenableMentionKind(kind: MentionTagKind): boolean {
+  return kind === "agent" || kind === "workspace" || kind === "project";
+}
+
+/** The link a reply uses for a tag: `paseo-tag:agent/<id>`. */
+export function mentionTagLink(tag: MentionTagSegment): string {
+  return `${MENTION_LINK_SCHEME}${tag.kind}/${encodeURIComponent(tag.ref)}`;
+}
+
+export function parseMentionTagLink(url: string): { kind: MentionTagKind; ref: string } | null {
+  if (!url.startsWith(MENTION_LINK_SCHEME)) return null;
+  const rest = url.slice(MENTION_LINK_SCHEME.length);
+  const slash = rest.indexOf("/");
+  const kind = rest.slice(0, slash);
+  if (slash < 0 || !isMentionTagKind(kind)) return null;
+  try {
+    return { kind, ref: decodeURIComponent(rest.slice(slash + 1)) };
+  } catch {
+    return null;
+  }
+}
+
+/** The badge a sent tag stands for, with what its icon needs read back from the ref. */
+export function badgeSpecFromTag(tag: MentionTagSegment): ComposerBadgeSpec {
+  const spec: ComposerBadgeSpec = { kind: tag.kind, label: tag.name, text: tag.raw };
+  if (tag.kind === "model") spec.provider = tag.ref.split("/")[0];
+  if (tag.kind === "project" || tag.kind === "workspace") spec.projectRootPath = tag.ref;
+  return spec;
+}
+
+// `#` models and profiles
+
+export type ModelMentionRange = TriggerMentionRange;
+
+export interface ModelAutocompleteEntry {
+  kind: "model" | "profile";
+  id: string;
+  label: string;
+  provider: string;
+  providerLabel: string;
+  modelId?: string;
+  description?: string;
+  /** Self-describing plain text inserted when this option is picked. */
+  emitText: string;
+  isCurrentProvider?: boolean;
+  profileIcon?: string;
+  profileColor?: string;
+}
+
+interface ApplyModelMentionReplacementInput {
+  text: string;
+  mention: ModelMentionRange;
+  emitText: string;
+}
+
+/** Finds an active `#model` trigger at the cursor. */
+export function findActiveModelMention(input: {
+  text: string;
+  cursorIndex: number;
+}): ModelMentionRange | null {
+  return findActiveTriggerMention({ ...input, trigger: "#" });
+}
+
+/** `[[model:codex/gpt-5.4|GPT-5.4]]` */
+export function formatModelMentionText(provider: string, modelId: string, label: string): string {
+  return formatMentionTag("model", `${provider}/${modelId.trim()}`, label);
+}
+
+/** `[[profile:<id>|Opus 5.5 Medium]]`: the id resolves through Paseo's profile list. */
+export function formatProfileMentionText(profileId: string, name: string): string {
+  return formatMentionTag("profile", profileId, name);
+}
+
+export function applyModelMentionReplacement(input: ApplyModelMentionReplacementInput): string {
+  const before = input.text.slice(0, input.mention.start);
+  const after = input.text.slice(input.mention.end);
+  const replacement = `${before}${input.emitText}${after}`;
+  return input.mention.end === input.text.length ? `${replacement} ` : replacement;
+}
+
+function searchFieldsForModelEntry(entry: ModelAutocompleteEntry): string[] {
+  const fields = [entry.label, entry.providerLabel, entry.provider, entry.emitText];
+  if (entry.modelId) {
+    fields.push(entry.modelId, `${entry.provider}/${entry.modelId}`);
+  }
+  if (entry.description) {
+    fields.push(entry.description);
+  }
+  return fields;
+}
+
+function defaultEntryRank(entry: ModelAutocompleteEntry): number {
+  if (entry.kind === "profile") return 0;
+  if (entry.isCurrentProvider) return 1;
+  return 2;
+}
+
+export function filterAndRankModelAutocompleteEntries(
+  entries: readonly ModelAutocompleteEntry[],
+  query: string,
+): ModelAutocompleteEntry[] {
+  const normalizedQuery = query.trim().toLowerCase();
+  if (normalizedQuery.length === 0) {
+    return [...entries].sort((a, b) => {
+      const aRank = defaultEntryRank(a);
+      const bRank = defaultEntryRank(b);
+      if (aRank !== bRank) return aRank - bRank;
+      const providerCmp = a.providerLabel.localeCompare(b.providerLabel);
+      if (providerCmp !== 0) return providerCmp;
+      return a.label.localeCompare(b.label);
+    });
+  }
+
+  // Name and id matches rank above provider or description matches, so `#c` lists models
+  // named "c…" before every Claude model.
+  const scored: Array<{ entry: ModelAutocompleteEntry; tier: number; score: MatchScore }> = [];
+  for (const entry of entries) {
+    const nameFields = entry.modelId ? [entry.label, entry.modelId] : [entry.label];
+    const nameScore = scoreFields(normalizedQuery, nameFields);
+    if (nameScore) {
+      scored.push({ entry, tier: 0, score: nameScore });
+      continue;
+    }
+    const score = scoreFields(normalizedQuery, searchFieldsForModelEntry(entry));
+    if (score) {
+      scored.push({ entry, tier: 1, score });
+    }
+  }
+
+  scored.sort((a, b) => {
+    if (a.tier !== b.tier) return a.tier - b.tier;
+    const scoreComparison = compareMatchScores(a.score, b.score);
+    if (scoreComparison !== 0) return scoreComparison;
+    if (a.entry.kind !== b.entry.kind) {
+      return a.entry.kind === "profile" ? -1 : 1;
+    }
+    return a.entry.label.localeCompare(b.entry.label);
+  });
+
+  return scored.map((item) => item.entry);
+}
+
+/** Matches the model picker's profile rows: `Claude · Opus 5.5`. */
+function describeProfileEntry(
+  profile: AgentProfile,
+  providerLabel: string,
+  snapshotList: readonly ProviderSnapshotEntry[] | undefined,
+): string {
+  const modelId = profile.model?.trim();
+  if (!modelId) return providerLabel;
+  const snapshot = snapshotList?.find((entry) => entry.provider === profile.provider);
+  const modelLabel = snapshot?.models?.find((model) => model.id === modelId)?.label ?? modelId;
+  return `${providerLabel} · ${modelLabel}`;
+}
+
+/** Collects selectable models across every available host provider plus saved agent profiles. */
+export function buildModelAutocompleteEntries(input: {
+  snapshotEntries: readonly ProviderSnapshotEntry[] | undefined;
+  profiles: readonly AgentProfile[] | null;
+  currentProvider: string | undefined;
+}): ModelAutocompleteEntry[] {
+  const entries: ModelAutocompleteEntry[] = [];
+  const snapshotList = input.snapshotEntries ? [...input.snapshotEntries] : undefined;
+
+  for (const profile of input.profiles ?? []) {
+    const providerLabel = resolveProviderLabel(profile.provider, snapshotList);
+    entries.push({
+      kind: "profile",
+      id: `profile:${profile.id}`,
+      label: profile.name,
+      provider: profile.provider,
+      providerLabel,
+      modelId: profile.model ?? undefined,
+      description: describeProfileEntry(profile, providerLabel, snapshotList),
+      emitText: formatProfileMentionText(profile.id, profile.name),
+      isCurrentProvider: profile.provider === input.currentProvider,
+      profileIcon: profile.icon ?? undefined,
+      profileColor: profile.color ?? undefined,
+    });
+  }
+
+  for (const snapshot of input.snapshotEntries ?? []) {
+    const selectableModels = filterSelectableModels(snapshot.models ?? null);
+    if (!selectableModels || selectableModels.length === 0) continue;
+    const providerLabel = snapshot.label ?? snapshot.provider;
+    for (const model of selectableModels) {
+      entries.push({
+        kind: "model",
+        id: `model:${snapshot.provider}:${model.id}`,
+        label: model.label || model.id,
+        provider: snapshot.provider,
+        providerLabel,
+        modelId: model.id,
+        // The row tag already names the provider; show the id only when the label hides it.
+        description: model.label && model.label !== model.id ? model.id : undefined,
+        emitText: formatModelMentionText(snapshot.provider, model.id, model.label || model.id),
+        isCurrentProvider: snapshot.provider === input.currentProvider,
+      });
+    }
+  }
+
+  return entries;
+}
+
+// `$` agents, workspaces and projects
+
+export type AgentMentionRange = TriggerMentionRange;
+
+export interface AgentMentionEntry {
+  kind: "agent" | "workspace" | "project";
+  id: string;
+  label: string;
+  /** Second line in the menu: where the agent runs, or the project folder. */
+  description: string;
+  /** Plain text sent to the agent when this entry is picked. */
+  emitText: string;
+  /** Agent provider, for its brand icon. */
+  provider?: string;
+  /** Project folder, for the project icon on project and workspace entries. */
+  projectRootPath?: string;
+  /** Workspace folder with `~`, shown alone once the menu is inside its project. */
+  directory?: string;
+  /** Owning project of a project or workspace entry. */
+  projectId?: string;
+  /** `paseo` in `$paseo/`, the token that opens a project's workspaces. */
+  projectSlug?: string;
+  /** Open workspaces in this project; more than one makes picking the project open them. */
+  workspaceCount?: number;
+  isRunning?: boolean;
+  isCurrentWorkspace?: boolean;
+  lastActivityAt?: number;
+}
+
+export interface MentionableAgent {
+  id: string;
+  title: string | null;
+  provider: string;
+  status: string;
+  workspaceId?: string;
+  archivedAt?: Date | null;
+  background?: boolean;
+  lastActivityAt: Date;
+}
+
+export interface MentionableWorkspace {
+  id: string;
+  name: string;
+  title?: string | null;
+  projectId: string;
+  workspaceDirectory: string;
+  background?: boolean;
+  archivingAt?: string | null;
+  lastUserMessageAt?: Date | null;
+}
+
+export interface MentionableProject {
+  projectId: string;
+  projectDisplayName: string;
+  projectCustomName: string | null;
+  projectRootPath: string;
+}
+
+/** Finds an active `$agent` or `$project` trigger at the cursor. */
+export function findActiveAgentMention(input: {
+  text: string;
+  cursorIndex: number;
+}): AgentMentionRange | null {
+  // A bare `$` lists the closest agents and every project.
+  return findActiveTriggerMention({ ...input, trigger: "$", allowEmptyQuery: true });
+}
+
+/** `[[agent:3c0d8390-…|Fix login]]`: the id lets the receiving agent message it through Paseo. */
+export function formatAgentMentionText(title: string, agentId: string): string {
+  return formatMentionTag("agent", agentId, title);
+}
+
+/** `[[workspace:/Users/me/.paseo/worktrees/…|feat/login]]`: the checkout to work in. */
+export function formatWorkspaceMentionText(name: string, directory: string): string {
+  return formatMentionTag("workspace", directory, name);
+}
+
+/** `[[project:/Users/me/projects/paseo|paseo]]` */
+export function formatProjectMentionText(name: string, rootPath: string): string {
+  return formatMentionTag("project", rootPath, name);
+}
+
+function projectName(project: MentionableProject): string {
+  return project.projectCustomName?.trim() || project.projectDisplayName;
+}
+
+function workspaceName(workspace: MentionableWorkspace): string {
+  return workspace.title?.trim() || workspace.name;
+}
+
+/** The project folder's name, lowercased with spaces as dashes: what goes before the `/`. */
+export function projectMentionSlug(rootPath: string): string {
+  const base =
+    rootPath
+      .replace(/[\\/]+$/, "")
+      .split(/[\\/]/)
+      .pop() ?? rootPath;
+  return base.trim().toLowerCase().replace(/\s+/g, "-");
+}
+
+function isListedWorkspace(workspace: MentionableWorkspace): boolean {
+  return !workspace.background && !workspace.archivingAt;
+}
+
+interface BuildAgentMentionEntriesInput {
+  agents: Iterable<MentionableAgent>;
+  workspaces: ReadonlyMap<string, MentionableWorkspace>;
+  projects: ReadonlyMap<string, MentionableProject>;
+  currentAgentId: string;
+  currentWorkspaceId: string | undefined;
+  untitledAgentLabel: string;
+}
+
+function joinParts(parts: ReadonlyArray<string | null>): string {
+  return parts.filter((part): part is string => Boolean(part)).join(" · ");
+}
+
+function buildAgentEntries(input: BuildAgentMentionEntriesInput): AgentMentionEntry[] {
+  const entries: AgentMentionEntry[] = [];
+  for (const agent of input.agents) {
+    if (agent.id === input.currentAgentId || agent.archivedAt || agent.background) continue;
+    const label = agent.title?.trim() || input.untitledAgentLabel;
+    const workspace = agent.workspaceId ? input.workspaces.get(agent.workspaceId) : undefined;
+    const project = workspace ? input.projects.get(workspace.projectId) : undefined;
+    entries.push({
+      kind: "agent",
+      id: `agent:${agent.id}`,
+      label,
+      description: joinParts([
+        workspace ? workspaceName(workspace) : null,
+        project ? projectName(project) : null,
+      ]),
+      emitText: formatAgentMentionText(label, agent.id),
+      provider: agent.provider,
+      isRunning: agent.status === "running",
+      isCurrentWorkspace:
+        input.currentWorkspaceId !== undefined && agent.workspaceId === input.currentWorkspaceId,
+      lastActivityAt: agent.lastActivityAt.getTime(),
+    });
+  }
+  return entries;
+}
+
+function buildWorkspaceEntries(input: BuildAgentMentionEntriesInput): AgentMentionEntry[] {
+  const entries: AgentMentionEntry[] = [];
+  for (const workspace of input.workspaces.values()) {
+    if (!isListedWorkspace(workspace)) continue;
+    const project = input.projects.get(workspace.projectId);
+    const name = workspaceName(workspace);
+    entries.push({
+      kind: "workspace",
+      id: `workspace:${workspace.id}`,
+      label: name,
+      description: joinParts([
+        project ? projectName(project) : null,
+        shortenPath(workspace.workspaceDirectory),
+      ]),
+      emitText: formatWorkspaceMentionText(name, workspace.workspaceDirectory),
+      directory: shortenPath(workspace.workspaceDirectory),
+      projectRootPath: project?.projectRootPath ?? workspace.workspaceDirectory,
+      projectId: workspace.projectId,
+      isCurrentWorkspace: workspace.id === input.currentWorkspaceId,
+      lastActivityAt: workspace.lastUserMessageAt?.getTime(),
+    });
+  }
+  return entries;
+}
+
+function buildProjectEntries(input: BuildAgentMentionEntriesInput): AgentMentionEntry[] {
+  const workspaceCounts = new Map<string, number>();
+  for (const workspace of input.workspaces.values()) {
+    if (!isListedWorkspace(workspace)) continue;
+    workspaceCounts.set(workspace.projectId, (workspaceCounts.get(workspace.projectId) ?? 0) + 1);
+  }
+  return [...input.projects.values()].map((project) => {
+    const name = projectName(project);
+    return {
+      kind: "project",
+      id: `project:${project.projectId}`,
+      label: name,
+      description: shortenPath(project.projectRootPath),
+      emitText: formatProjectMentionText(name, project.projectRootPath),
+      projectRootPath: project.projectRootPath,
+      projectId: project.projectId,
+      projectSlug: projectMentionSlug(project.projectRootPath),
+      workspaceCount: workspaceCounts.get(project.projectId) ?? 0,
+    };
+  });
+}
+
+export function buildAgentMentionEntries(
+  input: BuildAgentMentionEntriesInput,
+): AgentMentionEntry[] {
+  return [
+    ...buildAgentEntries(input),
+    ...buildWorkspaceEntries(input),
+    ...buildProjectEntries(input),
+  ];
+}
+
+const EMPTY_QUERY_AGENT_LIMIT = 8;
+
+/** With no query: agents in this workspace, running agents, recent agents, then projects by name. */
+function defaultRank(entry: AgentMentionEntry): number {
+  if (entry.kind === "project") return 4;
+  if (entry.kind === "workspace") return 3;
+  if (entry.isCurrentWorkspace) return 0;
+  if (entry.isRunning) return 1;
+  return 2;
+}
+
+function compareDefault(a: AgentMentionEntry, b: AgentMentionEntry): number {
+  const rank = defaultRank(a) - defaultRank(b);
+  if (rank !== 0) return rank;
+  const recency = (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0);
+  if (recency !== 0) return recency;
+  return a.label.localeCompare(b.label);
+}
+
+/**
+ * Name matches rank above matches that only hit the second line: `$b` should find `blog`
+ * before agents whose workspace happens to be called "Bot".
+ */
+function rankByQuery(
+  entries: readonly AgentMentionEntry[],
+  query: string,
+  secondaryFieldsOf: (entry: AgentMentionEntry) => string[],
+): AgentMentionEntry[] {
+  const scored: Array<{ entry: AgentMentionEntry; tier: number; score: MatchScore }> = [];
+  for (const entry of entries) {
+    const labelScore = scoreFields(query, [entry.label]);
+    if (labelScore) {
+      scored.push({ entry, tier: 0, score: labelScore });
+      continue;
+    }
+    const secondaryScore = scoreFields(query, secondaryFieldsOf(entry));
+    if (secondaryScore) scored.push({ entry, tier: 1, score: secondaryScore });
+  }
+  scored.sort(
+    (a, b) =>
+      a.tier - b.tier || compareMatchScores(a.score, b.score) || compareDefault(a.entry, b.entry),
+  );
+  return scored.map((item) => item.entry);
+}
+
+export interface AgentMentionScope {
+  /** Projects named before the `/`; their workspaces fill the menu. */
+  projectIds: ReadonlySet<string>;
+  workspaceQuery: string;
+}
+
+/** `paseo/feat` scopes the menu to the workspaces of the project folder named `paseo`. */
+export function resolveAgentMentionScope(
+  entries: readonly AgentMentionEntry[],
+  query: string,
+): AgentMentionScope | null {
+  const slash = query.indexOf("/");
+  if (slash < 0) return null;
+  const slug = query.slice(0, slash).toLowerCase();
+  const projectIds = new Set(
+    entries
+      .filter((entry) => entry.kind === "project" && entry.projectSlug === slug)
+      .map((entry) => entry.projectId)
+      .filter((id): id is string => Boolean(id)),
+  );
+  if (projectIds.size === 0) return null;
+  return {
+    projectIds,
+    workspaceQuery: query
+      .slice(slash + 1)
+      .trim()
+      .toLowerCase(),
+  };
+}
+
+/** Picking this entry opens its workspaces instead of inserting it. */
+export function opensProjectWorkspaces(entry: AgentMentionEntry, query: string): boolean {
+  return entry.kind === "project" && (entry.workspaceCount ?? 0) > 1 && !query.includes("/");
+}
+
+/**
+ * Top level: agents and projects, plus workspaces whose name matches what you typed.
+ * Scoped (`paseo/…`): that project's workspaces by recent use, then the whole project.
+ */
+export function filterAndRankAgentMentionEntries(
+  entries: readonly AgentMentionEntry[],
+  query: string,
+): AgentMentionEntry[] {
+  const scope = resolveAgentMentionScope(entries, query);
+  if (scope) {
+    const inScope = (entry: AgentMentionEntry) =>
+      entry.projectId !== undefined && scope.projectIds.has(entry.projectId);
+    const workspaces = entries.filter((entry) => entry.kind === "workspace" && inScope(entry));
+    const projects = entries.filter((entry) => entry.kind === "project" && inScope(entry));
+    const rankedWorkspaces =
+      scope.workspaceQuery.length === 0
+        ? [...workspaces].sort(compareDefault)
+        : rankByQuery(workspaces, scope.workspaceQuery, () => []);
+    return [...rankedWorkspaces, ...projects];
+  }
+
+  const normalizedQuery = query.trim().toLowerCase();
+  if (normalizedQuery.length === 0) {
+    // A busy host has dozens of agents; the closest few lead and every project stays in reach.
+    const agents = entries
+      .filter((entry) => entry.kind === "agent")
+      .sort(compareDefault)
+      .slice(0, EMPTY_QUERY_AGENT_LIMIT);
+    const projects = entries.filter((entry) => entry.kind === "project").sort(compareDefault);
+    return [...agents, ...projects];
+  }
+  // Workspaces match on their own name only: every "main" lists its project in the description.
+  return rankByQuery(entries, normalizedQuery, (entry) =>
+    entry.kind === "workspace" ? [] : [entry.description],
+  );
+}

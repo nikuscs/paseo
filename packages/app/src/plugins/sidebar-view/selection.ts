@@ -3,8 +3,10 @@ import { useFetchQuery } from "@/data/query";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-const key = "sidebar.view";
-const queryKey = [key];
+export const SIDEBAR_VIEW_STORAGE_KEY = "sidebar.view";
+export const SIDEBAR_VIEW_QUERY_KEY = [SIDEBAR_VIEW_STORAGE_KEY] as const;
+const key = SIDEBAR_VIEW_STORAGE_KEY;
+const queryKey = SIDEBAR_VIEW_QUERY_KEY;
 
 export interface SidebarViewStorage {
   getItem(key: string): Promise<string | null>;
@@ -22,6 +24,7 @@ export function useSidebarViewSelection(storage: SidebarViewStorage = AsyncStora
     queryFn: async () => (await storage.getItem(key)) ?? "default",
     dataShape: "value",
     immutableWhen: () => true,
+    gcTime: Infinity,
   });
   const save = useMutation({
     mutationFn: (selection: string) => storage.setItem(key, selection),

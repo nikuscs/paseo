@@ -791,6 +791,9 @@ export const es: TranslationResources = {
         closeLeft: "Cerrar pestañas a la izquierda",
         closeRight: "Cerrar pestañas a la derecha",
         closeOthers: "Cerrar otras pestañas",
+        closeEditorTabs: "Cerrar pestañas del editor",
+        pin: "Fijar pestaña",
+        unpin: "Desfijar pestaña",
         moveToMain: "Mover al panel principal",
         reloadAgent: "Recargar agente",
         reloadAgentTooltip:
@@ -859,6 +862,7 @@ export const es: TranslationResources = {
         closeTabsLeftTitle: "¿Cerrar pestañas a la izquierda?",
         closeTabsRightTitle: "¿Cerrar pestañas a la derecha?",
         closeOtherTabsTitle: "¿Cerrar otras pestañas?",
+        closeEditorTabsTitle: "¿Cerrar pestañas del editor?",
         bulk: {
           all: "Esto archivará los agentes{{agents}}, cerrará los terminales{{terminals}}y cerrará las pestañas{{tabs}}. Cualquier proceso en ejecución en una terminal cerrada se detendrá inmediatamente.",
           agentsAndTerminals:
@@ -1371,6 +1375,8 @@ export const es: TranslationResources = {
         label: "Orden",
         created: "Creación",
         manual: "Manual",
+        name: "Nombre",
+        activity: "Actividad reciente",
         lastPrompt: "Último prompt",
         updateHost: "Actualiza los hosts para ordenar los espacios de trabajo",
       },
@@ -1384,6 +1390,18 @@ export const es: TranslationResources = {
         label: "Título",
         title: "Título",
         branch: "Nombre de rama",
+      },
+      density: {
+        label: "Densidad",
+        comfortable: "Cómoda",
+        compact: "Compacta",
+        dense: "Densa",
+      },
+      recentlyDone: {
+        label: "Terminados hace poco",
+        off: "Desactivado",
+        minutes: "{{count}} min",
+        hour: "1 hora",
       },
       show: {
         label: "Mostrar",
@@ -1889,6 +1907,16 @@ export const es: TranslationResources = {
     providerCommandsFailed: "No se pudieron cargar los comandos de {{provider}}",
     filesFailed: "No se pudieron buscar archivos",
     skillTag: "Skill",
+    profileTag: "Perfil",
+    agentTag: "Agente",
+    runningAgentTag: "En curso",
+    projectTag: "Proyecto",
+    workspaceTag: "Espacio de trabajo",
+    workspaceCount_one: "{{count}} espacio de trabajo",
+    workspaceCount_other: "{{count}} espacios de trabajo",
+    wholeProject: "Proyecto completo",
+    untitledAgent: "Agente sin título",
+    loadingModels: "Cargando modelos...",
     chooseProjectForCommands: "Elige un proyecto para ver los comandos",
     chooseModelForCommands: "Selecciona un modelo para ver los comandos",
   },
@@ -3058,7 +3086,12 @@ export const es: TranslationResources = {
         footer: {
           title: "Pie",
           description:
-            "Elige qué filas aparecen en la parte inferior de la barra lateral y en qué orden. Añadir proyecto y la fila de iconos siempre se muestran",
+            "Elige qué filas aparecen en la parte inferior de la barra lateral y en qué orden",
+        },
+        footerIcons: {
+          title: "Iconos del pie",
+          description:
+            "Elige qué iconos aparecen en la fila inferior de la barra lateral y en qué orden. Ayuda y soporte se queda en el extremo derecho y Ajustes siempre se muestra",
         },
         moveUp: "Mover hacia arriba",
         moveDown: "Mover hacia abajo",

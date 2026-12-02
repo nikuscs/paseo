@@ -1,4 +1,10 @@
 import { pluginOverviewUrl } from "@getpaseo/protocol/plugin-overview";
+import {
+  isOpenableMentionKind,
+  mentionTagLink,
+  splitMentionTags,
+  type MentionTagSegment,
+} from "@/composer/mentions";
 import { classifyAssistantFileLink } from "@/assistant-file-links";
 import { ASSISTANT_FILE_EXTENSIONS } from "@/assistant-file-links/extensions";
 import { normalizeMarkdownHtml } from "./html";
@@ -219,6 +225,7 @@ export function prepareMarkdownSource(
       source,
     ) &&
     !(!httpsOnly && mayLinkIntoWorkspace(source, workspaceRoot)) &&
+    !(!httpsOnly && source.includes("[[")) &&
     !(httpsOnly && /\]|<[a-z]+:/i.test(source))
   ) {
     return { images, ...metadata, render: () => source };
@@ -348,13 +355,9 @@ export function prepareMarkdownSource(
         return;
       }
       if (node.type === "text") {
-        const text = source
-          .slice(start, end)
-          .replace(/(?<!\\)&(?:#(?:[xX][\da-fA-F]+|\d+)|[a-zA-Z][a-zA-Z\d]+);/g, (entity) =>
-            decodeString(entity).replace(/[!-/:-@[-`{-~]/g, "\\$&"),
-          )
-          .replace(/(?<!\\)\|\|/g, "\\|\\|");
-        if (text !== source.slice(start, end)) edits.push({ start, end, text });
+        const raw = source.slice(start, end);
+        const text = adaptTextNode(raw, httpsOnly);
+        if (text !== raw) edits.push({ start, end, text });
       }
     }
     if ("children" in node)
@@ -391,6 +394,33 @@ export function prepareMarkdownSource(
       return result;
     },
   };
+}
+
+/** Entities and spoiler bars in prose; composer tags too, unless the Markdown is external. */
+function adaptTextNode(raw: string, external: boolean): string {
+  if (external) return adaptProseText(raw);
+  return splitMentionTags(raw)
+    .map((segment) =>
+      segment.type === "text" ? adaptProseText(segment.text) : renderMentionTag(segment),
+    )
+    .join("");
+}
+
+function adaptProseText(text: string): string {
+  return text
+    .replace(/(?<!\\)&(?:#(?:[xX][\da-fA-F]+|\d+)|[a-zA-Z][a-zA-Z\d]+);/g, (entity) =>
+      decodeString(entity).replace(/[!-/:-@[-`{-~]/g, "\\$&"),
+    )
+    .replace(/(?<!\\)\|\|/g, "\\|\\|");
+}
+
+/**
+ * A composer tag an agent wrote back (`[[agent:…|Ally]]`) reads as its name. Agents, workspaces
+ * and projects become links that open them; models and profiles stay plain.
+ */
+function renderMentionTag(tag: MentionTagSegment): string {
+  const name = escapeMarkdownText(tag.name);
+  return isOpenableMentionKind(tag.kind) ? `[${name}](<${mentionTagLink(tag)}>)` : name;
 }
 
 function escapeMarkdownText(text: string): string {

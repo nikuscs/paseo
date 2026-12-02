@@ -23,6 +23,8 @@ import type {
   PluginButtonRegistration,
   PluginHeaderButtonContribution,
   PluginComposerPillContribution,
+  PluginSidebarFooterIconContribution,
+  PluginSidebarFooterIconRegistration,
 } from "./buttons.js";
 import type {
   PluginTheme,
@@ -133,6 +135,20 @@ export interface PluginSidebarViewContribution<Text extends PluginText = string>
   title: Text;
   description?: Text;
   Component: ComponentType<PluginSidebarViewProps>;
+}
+
+/** Read and switch this client's active sidebar view between this plugin's views and Paseo's default view. */
+export interface PluginSidebarViewController {
+  /** Whether this plugin's registered sidebar view `viewId` is currently active. */
+  isActive(viewId: string): boolean;
+  /** Switches the sidebar to one of this plugin's registered views. */
+  select(viewId: string): Promise<void>;
+  /** Switches the sidebar back to Paseo's built-in default view. */
+  selectDefault(): Promise<void>;
+  /** Switches to `viewId` when it is not active, or back to Paseo's default view when it is. */
+  toggle(viewId: string): Promise<void>;
+  /** Calls `listener` whenever the active sidebar view changes. */
+  subscribe(listener: () => void): PluginCleanup;
 }
 
 export interface PluginWorkspaceRowBadgeItemProps extends PluginHostProps {
@@ -251,6 +267,8 @@ export interface PluginClientContext extends PluginCommandCapabilities, PluginCl
   addSettingsScreen(contribution: PluginSettingsScreenContribution<PluginText>): PluginCleanup;
   addScreen(contribution: PluginScreenContribution<PluginText>): PluginCleanup;
   addSidebarView(contribution: PluginSidebarViewContribution<PluginText>): PluginCleanup;
+  /** Read and switch the active sidebar view between this plugin's views and Paseo's default view. */
+  readonly sidebarView: PluginSidebarViewController;
   addSidebarHeaderItem(contribution: PluginSidebarItemContribution<PluginText>): PluginCleanup;
   addSidebarFooterItem(contribution: PluginSidebarItemContribution<PluginText>): PluginCleanup;
   addAgentPanel(contribution: PluginAgentPanelContribution<PluginText>): PluginCleanup;
@@ -268,6 +286,13 @@ export interface PluginClientContext extends PluginCommandCapabilities, PluginCl
   addComposerPill(
     contribution: PluginComposerPillContribution<PluginText>,
   ): PluginButtonRegistration<PluginText>;
+  /**
+   * An icon in the sidebar footer's bottom row. Users can hide and reorder it in Settings >
+   * Sidebar; on a narrow sidebar it moves behind the overflow caret.
+   */
+  addSidebarFooterIcon(
+    contribution: PluginSidebarFooterIconContribution<PluginText>,
+  ): PluginSidebarFooterIconRegistration<PluginText>;
   addAttachmentSource(contribution: PluginAttachmentSourceContribution<PluginText>): PluginCleanup;
   addComposerItem(contribution: PluginComposerItemContribution): PluginCleanup;
   addNewWorkspaceItem(contribution: PluginNewWorkspaceItemContribution): PluginCleanup;

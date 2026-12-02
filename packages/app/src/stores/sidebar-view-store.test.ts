@@ -115,10 +115,11 @@ describe("sidebar view store", () => {
     expect(
       migrateSidebarViewState({
         groupMode: "status",
+        sortMode: "activity",
         hostFilters: ["host-a", "host-b"],
       }),
     ).toEqual({
-      workspaceSort: "created",
+      workspaceSort: "activity",
       showBackground: false,
       groupMode: "status",
       hostFilters: ["host-a", "host-b"],
@@ -248,6 +249,40 @@ describe("sidebar view store", () => {
       projectFilters: [],
       labelFilter: { labels: [] },
     });
+  });
+
+  it("defaults to Created when persisted state predates either sort", () => {
+    expect(
+      migrateSidebarViewState({
+        groupMode: "project",
+        hostFilters: [],
+      }),
+    ).toEqual({
+      workspaceSort: "created",
+      showBackground: false,
+      groupMode: "project",
+      hostFilters: [],
+      projectFilters: [],
+      labelFilter: { labels: [] },
+    });
+  });
+
+  it("sets name and activity through the one workspace sort", () => {
+    useSidebarViewStore.getState().setWorkspaceSort("activity");
+    expect(useSidebarViewStore.getState().workspaceSort).toBe("activity");
+
+    useSidebarViewStore.getState().setWorkspaceSort("name");
+    expect(useSidebarViewStore.getState().workspaceSort).toBe("name");
+  });
+
+  it("folds the old second sort field into the workspace sort", () => {
+    expect(
+      migrateSidebarViewState({ sortMode: "name", workspaceSort: "manual" }).workspaceSort,
+    ).toBe("name");
+    expect(migrateSidebarViewState({ sortMode: "manual" }).workspaceSort).toBe("manual");
+    expect(
+      migrateSidebarViewState({ sortMode: "manual", workspaceSort: "lastPrompt" }).workspaceSort,
+    ).toBe("lastPrompt");
   });
 
   it("falls back to the legacy storage key when the new key is empty", async () => {

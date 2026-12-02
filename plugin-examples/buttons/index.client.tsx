@@ -1,7 +1,9 @@
 import type { PluginAgentCommandContext, PluginClientContext } from "@getpaseo/plugin/client";
 import { createButtonExamples, type ButtonMode } from "./client/examples";
+import { addFooterIconExample } from "./client/footer-icon";
 
 export default function contribute(client: PluginClientContext) {
+  const footerIcon = addFooterIconExample(client);
   // Keep one example active at a time, including when switching agents or workspaces.
   let current:
     | {
@@ -57,5 +59,8 @@ export default function contribute(client: PluginClientContext) {
     });
   }
 
-  return () => current?.buttons.remove();
+  return () => {
+    current?.buttons.remove();
+    footerIcon?.remove();
+  };
 }

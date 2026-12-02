@@ -21,8 +21,10 @@ import {
 } from "@getpaseo/protocol/binary-frames/index";
 import {
   WorkspaceFilesSession,
+  type WorkspaceFileSearch,
   type WorkspaceFilesSessionHost,
 } from "./workspace-files-session.js";
+import { WorkspaceFileSearchError } from "../../file-search/service.js";
 import { DownloadTokenStore } from "../../file-download/token-store.js";
 import { DaemonStateGuard } from "../../daemon-state-guard.js";
 import type { SessionOutboundMessage } from "../../messages.js";
@@ -45,6 +47,7 @@ function makeSubsystem(
   options: {
     hasBinaryChannel?: boolean;
     emitBinary?: (frame: Uint8Array) => Promise<void> | void;
+    searchFiles?: WorkspaceFileSearch;
     paseoHome?: string;
     worktreesRoot?: string;
     canAccessDaemonState?: () => boolean;
@@ -72,6 +75,7 @@ function makeSubsystem(
       canAccessDaemonState: options.canAccessDaemonState,
     }),
     logger: pino({ level: "silent" }),
+    searchFiles: options.searchFiles,
   });
   return {
     subsystem,
@@ -622,6 +626,95 @@ describe("WorkspaceFilesSession", () => {
     expect(readFileSync(file.path, "utf8")).toBe("hello world");
     await ownership.close();
   });
+  test("searches workspace content and emits grouped matches", async () => {
+    const cwd = makeDir("workspace-files-search-");
+    writeFileSync(join(cwd, "notes.txt"), "hello needle world\n");
+    const { subsystem, emitted } = makeSubsystem();
+
+    await subsystem.handleFileSearchRequest({
+      type: "fs.search.request",
+      cwd,
+      query: "needle",
+      requestId: "req-search",
+    });
+
+    expect(emitted).toEqual([
+      {
+        type: "fs.search.response",
+        payload: {
+          cwd,
+          files: [
+            {
+              path: "notes.txt",
+              matches: [
+                {
+                  line: 1,
+                  column: 7,
+                  matchLength: 6,
+                  lineContent: "hello needle world",
+                },
+              ],
+            },
+          ],
+          totalMatches: 1,
+          truncated: false,
+          requestId: "req-search",
+        },
+      },
+    ]);
+  });
+  test("cancels a stale search when a newer request starts", async () => {
+    let invocation = 0;
+    const searchFiles: WorkspaceFileSearch = async (input) => {
+      invocation += 1;
+      if (invocation === 2) return { files: [], totalMatches: 0, truncated: false };
+      return new Promise((resolve, reject) => {
+        input.signal?.addEventListener(
+          "abort",
+          () => reject(new WorkspaceFileSearchError("cancelled", "Search cancelled")),
+          { once: true },
+        );
+      });
+    };
+    const { subsystem, emitted } = makeSubsystem({ searchFiles });
+    const cwd = makeDir("workspace-files-search-stale-");
+
+    const stale = subsystem.handleFileSearchRequest({
+      type: "fs.search.request",
+      cwd,
+      query: "first",
+      requestId: "req-first",
+    });
+    const current = subsystem.handleFileSearchRequest({
+      type: "fs.search.request",
+      cwd,
+      query: "second",
+      requestId: "req-second",
+    });
+    await Promise.all([stale, current]);
+
+    expect(emitted).toEqual([
+      {
+        type: "fs.search.response",
+        payload: {
+          cwd,
+          files: [],
+          totalMatches: 0,
+          truncated: false,
+          requestId: "req-second",
+        },
+      },
+      {
+        type: "rpc_error",
+        payload: {
+          requestId: "req-first",
+          requestType: "fs.search.request",
+          error: "Search cancelled",
+          code: "search_cancelled",
+        },
+      },
+    ]);
+  });
 });
 
 describe("WorkspaceFilesSession daemon state", () => {
@@ -860,6 +953,50 @@ describe("WorkspaceFilesSession daemon state", () => {
     expect(existsSync(join(machine.home, "planted.json"))).toBe(false);
     expect(existsSync(join(machine.home, "local-credential"))).toBe(true);
     expect(existsSync(join(machine.home, "daemon-keypair.json"))).toBe(true);
+  });
+
+  test("refuses to search the daemon home and drops daemon secrets from results", async () => {
+    const machine = makeMachine();
+    const searchFiles: WorkspaceFileSearch = async () => ({
+      files: [
+        {
+          path: "paseo-home/local-credential",
+          matches: [{ line: 1, column: 1, matchLength: 6, lineContent: "secret-credential" }],
+        },
+        {
+          path: "project/notes.txt",
+          matches: [{ line: 1, column: 1, matchLength: 7, lineContent: "project file" }],
+        },
+      ],
+      totalMatches: 2,
+      truncated: false,
+    });
+    const { subsystem, emitted } = makeSubsystem({ paseoHome: machine.home, searchFiles });
+
+    await subsystem.handleFileSearchRequest({
+      type: "fs.search.request",
+      cwd: machine.home,
+      query: "secret",
+      requestId: "req-search-home",
+    });
+    await subsystem.handleFileSearchRequest({
+      type: "fs.search.request",
+      cwd: machine.root,
+      query: "e",
+      requestId: "req-search-root",
+    });
+
+    expect(emitted).toMatchObject([
+      { type: "rpc_error", payload: { requestId: "req-search-home", error: DENIED } },
+      {
+        type: "fs.search.response",
+        payload: {
+          requestId: "req-search-root",
+          files: [{ path: "project/notes.txt" }],
+          totalMatches: 1,
+        },
+      },
+    ]);
   });
 
   test("keeps files in managed worktrees, uploads, plans, and ordinary projects readable", async () => {

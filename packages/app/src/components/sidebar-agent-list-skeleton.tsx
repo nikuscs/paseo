@@ -50,7 +50,7 @@ export function SidebarAgentListSkeleton() {
   const pulse = useSkeletonPulse();
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} testID="sidebar-agent-list-skeleton">
       {SECTION_OPACITIES.map((sectionOpacity, sectionIdx) => (
         <SkeletonSection
           key={SECTION_KEYS[sectionIdx]}

@@ -16,6 +16,7 @@ vi.mock("../client-runtime", () => ({
     openSurface: () => undefined,
     openPanel: () => undefined,
     addComposerPill: () => ({ update() {}, remove() {} }),
+    addSidebarFooterIcon: () => ({ update() {}, remove() {} }),
     addHeaderButton: () => ({ update() {}, remove() {} }),
   }),
 }));

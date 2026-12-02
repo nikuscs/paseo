@@ -791,6 +791,9 @@ export const fr: TranslationResources = {
         closeLeft: "Fermer les onglets à gauche",
         closeRight: "Fermer les onglets à droite",
         closeOthers: "Fermer les autres onglets",
+        closeEditorTabs: "Fermer les onglets de l’éditeur",
+        pin: "Épingler l’onglet",
+        unpin: "Désépingler l’onglet",
         moveToMain: "Déplacer vers le panneau principal",
         reloadAgent: "Recharger l’agent",
         reloadAgentTooltip:
@@ -858,6 +861,7 @@ export const fr: TranslationResources = {
         closeTabsLeftTitle: "Fermer les onglets à gauche ?",
         closeTabsRightTitle: "Fermer les onglets à droite ?",
         closeOtherTabsTitle: "Fermer les autres onglets ?",
+        closeEditorTabsTitle: "Fermer les onglets de l’éditeur ?",
         bulk: {
           all: "Cette action archivera {{agents}} agent(s), fermera {{terminals}} terminal(s) et fermera {{tabs}} onglet(s). Tout processus en cours dans un terminal fermé sera arrêté immédiatement.",
           agentsAndTerminals:
@@ -1363,6 +1367,8 @@ export const fr: TranslationResources = {
         label: "Tri",
         created: "Création",
         manual: "Manuel",
+        name: "Nom",
+        activity: "Activité récente",
         lastPrompt: "Dernier prompt",
         updateHost: "Mettez les hôtes à jour pour trier les espaces de travail",
       },
@@ -1376,6 +1382,18 @@ export const fr: TranslationResources = {
         label: "Titre",
         title: "Titre",
         branch: "Nom de branche",
+      },
+      density: {
+        label: "Densité",
+        comfortable: "Confortable",
+        compact: "Compacte",
+        dense: "Dense",
+      },
+      recentlyDone: {
+        label: "Terminés récemment",
+        off: "Désactivé",
+        minutes: "{{count}} min",
+        hour: "1 heure",
       },
       show: {
         label: "Afficher",
@@ -1885,6 +1903,16 @@ export const fr: TranslationResources = {
     providerCommandsFailed: "Impossible de charger les commandes {{provider}}",
     filesFailed: "Impossible de rechercher les fichiers",
     skillTag: "Skill",
+    profileTag: "Profil",
+    agentTag: "Agent",
+    runningAgentTag: "En cours",
+    projectTag: "Projet",
+    workspaceTag: "Espace de travail",
+    workspaceCount_one: "{{count}} espace de travail",
+    workspaceCount_other: "{{count}} espaces de travail",
+    wholeProject: "Projet entier",
+    untitledAgent: "Agent sans titre",
+    loadingModels: "Chargement des modèles...",
     chooseProjectForCommands: "Choisissez un projet pour afficher les commandes",
     chooseModelForCommands: "Sélectionnez un modèle pour afficher les commandes",
   },
@@ -3060,8 +3088,12 @@ export const fr: TranslationResources = {
         },
         footer: {
           title: "Pied de page",
+          description: "Choisissez les lignes affichées en bas de la barre latérale et leur ordre",
+        },
+        footerIcons: {
+          title: "Icônes du pied de page",
           description:
-            "Choisissez les lignes affichées en bas de la barre latérale et leur ordre. « Ajouter un projet » et la rangée d’icônes restent toujours visibles",
+            "Choisissez les icônes affichées dans la rangée du bas de la barre latérale et leur ordre. « Aide et assistance » reste à l’extrémité droite et « Paramètres » reste toujours visible",
         },
         moveUp: "Monter",
         moveDown: "Descendre",

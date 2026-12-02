@@ -26,7 +26,10 @@ import {
   type PluginTimelineTransformerContribution,
   type PluginNotificationOpenHandler,
   type PluginButtonRegistration,
+  type PluginButtonTarget,
+  type PluginSidebarViewController,
 } from "@getpaseo/plugin/client";
+import type { SidebarViewSelectionStore } from "./sidebar-view/controller";
 import type {
   EvaluatedPlugin,
   PluginSidebarSection,
@@ -119,7 +122,11 @@ export type PluginClientRuntime = Pick<
   | "subscribe"
   | "addComposerPill"
   | "addHeaderButton"
-> & { hosts: ReturnType<typeof createPluginHosts> };
+  | "addSidebarFooterIcon"
+> & {
+  hosts: ReturnType<typeof createPluginHosts>;
+  sidebarView: SidebarViewSelectionStore;
+};
 
 // COMPAT(pluginReactNativeEntrypoint): added in v0.13.0, remove after 2027-04-20
 // The 0.12 entry exposed the reveal hook as well as UI components.
@@ -195,9 +202,10 @@ export function runPluginClientBundle(
   const removals = new Set<PluginCleanup>();
   let setupComplete = false;
   let stopped = false;
-  function trackButton(
-    registration: PluginButtonRegistration<PluginText>,
-  ): PluginButtonRegistration<PluginText> {
+  /** Stops updates once the plugin stops, and removes the button with the plugin. */
+  function trackButton<Context extends PluginButtonTarget>(
+    registration: PluginButtonRegistration<PluginText, Context>,
+  ): PluginButtonRegistration<PluginText, Context> {
     let active = true;
     const remove = () => {
       if (!active) return;
@@ -277,8 +285,59 @@ export function runPluginClientBundle(
       () => workspacePanelIds.delete(normalizedId),
     );
   }
+  const sidebarView: PluginSidebarViewController = {
+    isActive(viewId: string) {
+      if (typeof viewId !== "string") return false;
+      const normalizedId = viewId.trim();
+      if (!sidebarViewIds.has(normalizedId)) return false;
+      return runtime.sidebarView.getSelection() === `${id}/${normalizedId}`;
+    },
+    async select(viewId: string) {
+      if (stopped) throw new Error("Plugin has stopped");
+      const normalizedId = requireId(viewId, "sidebar view id");
+      if (!sidebarViewIds.has(normalizedId)) {
+        throw new Error(`Sidebar view is unavailable: ${normalizedId}`);
+      }
+      await runtime.sidebarView.setSelection(`${id}/${normalizedId}`);
+    },
+    async selectDefault() {
+      if (stopped) throw new Error("Plugin has stopped");
+      await runtime.sidebarView.setSelection("default");
+    },
+    async toggle(viewId: string) {
+      if (stopped) throw new Error("Plugin has stopped");
+      const normalizedId = requireId(viewId, "sidebar view id");
+      if (!sidebarViewIds.has(normalizedId)) {
+        throw new Error(`Sidebar view is unavailable: ${normalizedId}`);
+      }
+      const target = `${id}/${normalizedId}`;
+      const current = await runtime.sidebarView.readSelection();
+      if (stopped) return;
+      await runtime.sidebarView.setSelection(current === target ? "default" : target);
+    },
+    subscribe(listener: () => void) {
+      if (typeof listener !== "function") {
+        throw new Error("sidebarView.subscribe takes a callback function");
+      }
+      if (stopped) return () => {};
+      let active = true;
+      const unsubscribe = runtime.sidebarView.subscribe(() => {
+        if (!active || stopped) return;
+        listener();
+      });
+      const remove = () => {
+        if (!active) return;
+        active = false;
+        unsubscribe();
+        removals.delete(remove);
+      };
+      removals.add(remove);
+      return remove;
+    },
+  };
   const pluginContext: PluginClientContext = {
     ...runtime,
+    sidebarView,
     addSettingsScreen(contribution) {
       const screenId = requireId(contribution.id, "settings screen id");
       if (settingsScreenIds.has(screenId))
@@ -606,6 +665,10 @@ export function runPluginClientBundle(
     addHeaderButton(contribution) {
       if (stopped) throw new Error("Plugin has stopped");
       return trackButton(runtime.addHeaderButton(contribution));
+    },
+    addSidebarFooterIcon(contribution) {
+      if (stopped) throw new Error("Plugin has stopped");
+      return trackButton(runtime.addSidebarFooterIcon(contribution));
     },
   };
   const runtimeRequire = (name: string): unknown => {

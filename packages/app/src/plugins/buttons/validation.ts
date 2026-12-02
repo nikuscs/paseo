@@ -1,16 +1,23 @@
-import type { PluginText } from "@getpaseo/plugin/client";
 import type {
   PluginButton as SDKPluginButton,
   PluginButtonBehavior as SDKPluginButtonBehavior,
+  PluginButtonContext,
   PluginButtonIcon,
+  PluginButtonTarget,
+  PluginIcon,
+  PluginIconProps,
+  PluginText,
 } from "@getpaseo/plugin/client";
 
-type PluginButton = SDKPluginButton<PluginText>;
-type PluginButtonBehavior = SDKPluginButtonBehavior<PluginText>;
+type PluginButton<Context extends PluginButtonTarget> = SDKPluginButton<PluginText, Context>;
+type PluginButtonBehavior<Context extends PluginButtonTarget> = SDKPluginButtonBehavior<
+  PluginText,
+  Context
+>;
 
 export interface ButtonValidation {
   /** Returns the normalized icon, or throws naming why the icon is unusable. */
-  parseIcon(icon: PluginButtonIcon): PluginButtonIcon;
+  parseIcon<Props extends PluginIconProps>(icon: PluginIcon<Props>): PluginIcon<Props>;
 }
 
 export function requireButtonId(value: string): string {
@@ -43,11 +50,11 @@ function isComponent(value: unknown): boolean {
   );
 }
 
-function validateBehavior(
-  behavior: PluginButtonBehavior,
+function validateBehavior<Context extends PluginButtonTarget>(
+  behavior: PluginButtonBehavior<Context>,
   validation: ButtonValidation,
   resolve: (text: PluginText) => string,
-): ResolvedPluginButtonBehavior {
+): ResolvedPluginButtonBehavior<Context> {
   switch (behavior.kind) {
     case "action":
       if (typeof behavior.onPress !== "function")
@@ -82,33 +89,38 @@ function validateBehavior(
   }
 }
 
-export type ResolvedPluginButtonBehavior =
-  | Exclude<PluginButtonBehavior, { kind: "menu" }>
-  | { kind: "menu"; items: readonly ResolvedPluginButtonMenuEntry[] };
-export type ResolvedPluginButtonMenuEntry =
+export type ResolvedPluginButtonBehavior<Context extends PluginButtonTarget = PluginButtonContext> =
+    | Exclude<PluginButtonBehavior<Context>, { kind: "menu" }>
+    | { kind: "menu"; items: readonly ResolvedPluginButtonMenuEntry<Context>[] };
+export type ResolvedPluginButtonMenuEntry<
+  Context extends PluginButtonTarget = PluginButtonContext,
+> =
   | { kind: "separator"; id: string }
   | {
       kind: "item";
       id: string;
       title: string;
-      icon?: PluginButtonIcon;
+      icon?: PluginButtonIcon<Context>;
       visible?: boolean;
       disabled?: boolean;
-      behavior: ResolvedPluginButtonBehavior;
+      behavior: ResolvedPluginButtonBehavior<Context>;
     };
-export type ResolvedPluginButton = Omit<PluginButton, "title" | "label" | "behavior"> & {
+export type ResolvedPluginButton<Context extends PluginButtonTarget = PluginButtonContext> = Omit<
+  PluginButton<Context>,
+  "title" | "label" | "behavior"
+> & {
   title: string;
   visible: boolean;
   disabled: boolean;
   label: string | undefined;
-  behavior: ResolvedPluginButtonBehavior;
+  behavior: ResolvedPluginButtonBehavior<Context>;
 };
 
-export function validateButton(
-  button: PluginButton,
+export function validateButton<Context extends PluginButtonTarget>(
+  button: PluginButton<Context>,
   validation: ButtonValidation,
   resolve: (text: PluginText) => string,
-): ResolvedPluginButton {
+): ResolvedPluginButton<Context> {
   return {
     ...button,
     icon: validation.parseIcon(button.icon),

@@ -790,6 +790,9 @@ export const ptBR: TranslationResources = {
         closeLeft: "Fechar à esquerda",
         closeRight: "Fechar à direita",
         closeOthers: "Fechar outras abas",
+        closeEditorTabs: "Fechar abas do editor",
+        pin: "Fixar aba",
+        unpin: "Desafixar aba",
         moveToMain: "Mover para o painel principal",
         reloadAgent: "Recarregar agente",
         reloadAgentTooltip: "Recarregue o agente para atualizar skills, MCPs ou status de login.",
@@ -856,6 +859,7 @@ export const ptBR: TranslationResources = {
         closeTabsLeftTitle: "Fechar abas à esquerda?",
         closeTabsRightTitle: "Fechar abas à direita?",
         closeOtherTabsTitle: "Fechar outras abas?",
+        closeEditorTabsTitle: "Fechar abas do editor?",
         bulk: {
           all: "Isso vai arquivar {{agents}} agente(s), fechar {{terminals}} terminal(ais) e fechar {{tabs}} aba(s). Qualquer processo em execução em um terminal fechado será interrompido imediatamente.",
           agentsAndTerminals:
@@ -1361,6 +1365,8 @@ export const ptBR: TranslationResources = {
         label: "Ordenação",
         created: "Criação",
         manual: "Manual",
+        name: "Nome",
+        activity: "Atividade recente",
         lastPrompt: "Último prompt",
         updateHost: "Atualize os hosts para ordenar os espaços de trabalho",
       },
@@ -1374,6 +1380,18 @@ export const ptBR: TranslationResources = {
         label: "Título",
         title: "Título",
         branch: "Nome da branch",
+      },
+      density: {
+        label: "Densidade",
+        comfortable: "Confortável",
+        compact: "Compacta",
+        dense: "Densa",
+      },
+      recentlyDone: {
+        label: "Concluídos há pouco",
+        off: "Desativado",
+        minutes: "{{count}} min",
+        hour: "1 hora",
       },
       show: {
         label: "Mostrar",
@@ -1873,6 +1891,16 @@ export const ptBR: TranslationResources = {
     providerCommandsFailed: "Não foi possível carregar os comandos do {{provider}}",
     filesFailed: "Não foi possível buscar arquivos",
     skillTag: "Skill",
+    profileTag: "Perfil",
+    agentTag: "Agente",
+    runningAgentTag: "Em execução",
+    projectTag: "Projeto",
+    workspaceTag: "Workspace",
+    workspaceCount_one: "{{count}} workspace",
+    workspaceCount_other: "{{count}} workspaces",
+    wholeProject: "Projeto inteiro",
+    untitledAgent: "Agente sem título",
+    loadingModels: "Carregando modelos...",
     chooseProjectForCommands: "Escolha um projeto para ver os comandos",
     chooseModelForCommands: "Selecione um modelo para ver os comandos",
   },
@@ -3040,7 +3068,12 @@ export const ptBR: TranslationResources = {
         footer: {
           title: "Rodapé",
           description:
-            "Escolha quais linhas aparecem na parte inferior da barra lateral e em que ordem. Adicionar projeto e a linha de ícones sempre aparecem",
+            "Escolha quais linhas aparecem na parte inferior da barra lateral e em que ordem",
+        },
+        footerIcons: {
+          title: "Ícones do rodapé",
+          description:
+            "Escolha quais ícones aparecem na linha inferior da barra lateral e em que ordem. Ajuda e suporte fica na ponta direita e Configurações sempre aparece",
         },
         moveUp: "Mover para cima",
         moveDown: "Mover para baixo",
