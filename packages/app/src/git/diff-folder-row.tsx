@@ -5,9 +5,9 @@ import { Folder } from "lucide-react-native";
 import { DiffStat } from "@/components/diff-stat";
 import {
   TreeChevron,
-  TreeIndentGuides,
   treeRowPaddingLeft,
   workspaceTreeRowStyles,
+  WORKSPACE_TREE_CHEVRON_TRAILING_MARGIN,
   WORKSPACE_TREE_FOLDER_ICON_SIZE,
   WORKSPACE_TREE_ICON_LABEL_GAP,
   WORKSPACE_TREE_ICON_SIZE,
@@ -158,7 +158,6 @@ export function DiffFolderRow({
           aria-selected={isSelected}
           testID={testID ? `${testID}-toggle` : undefined}
         >
-          <TreeIndentGuides depth={depth} />
           <View style={leftStyle}>
             <View style={styles.chevronSlot}>
               <TreeChevron expanded={!collapsed} />
@@ -219,6 +218,7 @@ const styles = StyleSheet.create((theme: Theme) => ({
   chevronSlot: {
     width: WORKSPACE_TREE_ICON_SIZE,
     height: WORKSPACE_TREE_ICON_SIZE,
+    marginRight: WORKSPACE_TREE_CHEVRON_TRAILING_MARGIN,
     alignItems: "center",
     justifyContent: "center",
   },

@@ -42,9 +42,9 @@ import {
 import { MaterialFileIcon } from "@/components/material-file-icon";
 import {
   TreeChevron,
-  TreeIndentGuides,
   treeRowPaddingLeft,
   workspaceTreeRowStyles,
+  WORKSPACE_TREE_CHEVRON_TRAILING_MARGIN,
   WORKSPACE_TREE_FOLDER_ICON_SIZE,
   WORKSPACE_TREE_ICON_LABEL_GAP,
   WORKSPACE_TREE_ICON_SIZE,
@@ -265,7 +265,6 @@ function EntryNameInputRow({
 
   return (
     <View style={[workspaceTreeRowStyles.row, { paddingLeft: treeRowPaddingLeft(depth) }]}>
-      <TreeIndentGuides depth={depth} />
       <View style={styles.entryInfo}>
         <View style={styles.entryChevron}>
           {kind === "directory" ? <TreeChevron expanded={false} /> : null}
@@ -435,7 +434,6 @@ function TreeRowItem({
         aria-selected={isSelected}
         testID={testID}
       >
-        <TreeIndentGuides depth={depth} />
         <View ref={dragSourceRef} style={styles.entryInfo}>
           <View style={styles.entryChevron}>
             <EntryChevron
@@ -1946,6 +1944,7 @@ const styles = StyleSheet.create((theme) => ({
   entryChevron: {
     width: WORKSPACE_TREE_ICON_SIZE,
     height: WORKSPACE_TREE_ICON_SIZE,
+    marginRight: WORKSPACE_TREE_CHEVRON_TRAILING_MARGIN,
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
