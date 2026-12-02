@@ -805,6 +805,11 @@ export class VoiceAssistantWebSocketServer {
             { err: error, agentId: recipientId, movedTo },
             "Set aside a corrupt agent message queue file",
           ),
+        onIgnoredFile: ({ filePath, fileName }) =>
+          this.logger.warn(
+            { filePath, fileName },
+            "Ignored stray file in agent message queues directory",
+          ),
       }),
       paseoHome,
       recipientStatus: async (agentId) => {
@@ -3815,15 +3820,13 @@ function defaultPortForOriginProtocol(protocol: string): string | null {
   return null;
 }
 
+const CANONICAL_LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "0:0:0:0:0:0:0:1"]);
+
+// Only canonical loopback hosts are interchangeable; *.localhost subdomains and
+// sibling 127.x.y.z addresses remain distinct origins.
 function isLoopbackAlias(hostname: string): boolean {
   const normalized = stripIpv6Brackets(hostname).toLowerCase();
-  if (normalized === "localhost" || normalized.endsWith(".localhost")) {
-    return true;
-  }
-  if (normalized === "::1" || normalized === "0:0:0:0:0:0:0:1") {
-    return true;
-  }
-  return /^127(?:\.\d{1,3}){3}$/.test(normalized);
+  return CANONICAL_LOOPBACK_HOSTS.has(normalized);
 }
 
 /**
