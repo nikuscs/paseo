@@ -1,10 +1,23 @@
 import type { InstalledPlugin } from "../types";
+import type { SidebarViewSelectionState } from "./selection";
 
 export interface SidebarViewEntry {
   id: string;
   title: string;
   plugin: InstalledPlugin;
   view: InstalledPlugin["sidebarViews"][number];
+}
+
+export type SidebarViewResolution =
+  | { status: "loading" }
+  | { status: "error"; error: Error }
+  | { status: "default" }
+  | { status: "plugin"; entry: SidebarViewEntry };
+
+export interface ResolveSidebarViewInput {
+  selection: SidebarViewSelectionState;
+  installed: readonly InstalledPlugin[];
+  catalogsPending: boolean;
 }
 
 export function sidebarViews(plugins: readonly InstalledPlugin[]): SidebarViewEntry[] {
@@ -22,4 +35,18 @@ export function sidebarViews(plugins: readonly InstalledPlugin[]): SidebarViewEn
     }
   }
   return [...entries.values()];
+}
+
+export function resolveSidebarView({
+  selection,
+  installed,
+  catalogsPending,
+}: ResolveSidebarViewInput): SidebarViewResolution {
+  if (selection.status === "loading") return { status: "loading" };
+  if (selection.status === "error") return { status: "error", error: selection.error };
+  if (selection.selection === "default") return { status: "default" };
+  const entry = sidebarViews(installed).find((view) => view.id === selection.selection);
+  if (entry) return { status: "plugin", entry };
+  if (catalogsPending) return { status: "loading" };
+  return { status: "default" };
 }
