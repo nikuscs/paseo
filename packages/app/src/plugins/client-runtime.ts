@@ -11,6 +11,7 @@ import { createPluginClientStateSource } from "./client-state/source";
 import type { PluginClientRuntime } from "./evaluate";
 import { createPluginNavigation } from "./navigation";
 import { pluginButtonStore, pluginSidebarFooterIconStore } from "./buttons";
+import { sidebarViewSelectionStore } from "./sidebar-view/controller";
 import type { InstalledPlugin } from "./types";
 import { pluginWorkspaceLayoutSource } from "./workspace-layout";
 
@@ -28,6 +29,7 @@ export function createPluginClientRuntime(
     i18n: installation.i18n,
     playAudio: createPlayAudio(audio, installation.lifetime.signal),
     hosts: getPluginClientApi(installation).hosts,
+    sidebarView: sidebarViewSelectionStore,
     addComposerPill(contribution) {
       return pluginButtonStore.addComposerPill(installation, contribution);
     },

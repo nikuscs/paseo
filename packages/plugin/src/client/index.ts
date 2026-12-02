@@ -18,6 +18,7 @@ export type {
   PluginSidebarItemProps,
   PluginSidebarViewProps,
   PluginSidebarViewContribution,
+  PluginSidebarViewController,
   PluginSidebarItemContribution,
   PluginWorkspaceRowBadgeItemProps,
   PluginWorkspaceRowBadgeItemContribution,
