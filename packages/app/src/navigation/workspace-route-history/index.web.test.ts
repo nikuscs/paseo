@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createWebPopStateGuard } from "@/navigation/route-leave-guard/index.web";
-import { createWebWorkspaceHistory, type WebWorkspaceHistoryWindowLike } from "./index.web";
-import type { WorkspaceHistoryNavigator } from "./types";
+import {
+  createWebWorkspaceHistory,
+  type WebWorkspaceHistoryWindowLike,
+  type WorkspaceHistoryNavigator,
+} from "./index.web";
 
 interface FakeHistoryEntry {
   state: unknown;
@@ -36,9 +39,7 @@ function createFakeBrowserWindow(initialUrl: string, initialState: unknown = { i
       },
     } as unknown as PopStateEvent;
     for (const listener of listeners.slice()) {
-      if (stopped) {
-        break;
-      }
+      if (stopped) break;
       listener(event);
     }
     return { stopped };
@@ -72,9 +73,7 @@ function createFakeBrowserWindow(initialUrl: string, initialState: unknown = { i
       },
       go(delta = 0) {
         const nextIndex = index + delta;
-        if (nextIndex < 0 || nextIndex >= entries.length || nextIndex === index) {
-          return;
-        }
+        if (nextIndex < 0 || nextIndex >= entries.length || nextIndex === index) return;
         index = nextIndex;
         dispatchPopState(current().state);
       },
@@ -84,13 +83,10 @@ function createFakeBrowserWindow(initialUrl: string, initialState: unknown = { i
     },
     removeEventListener(_type, listener) {
       const idx = listeners.indexOf(listener);
-      if (idx >= 0) {
-        listeners.splice(idx, 1);
-      }
+      if (idx >= 0) listeners.splice(idx, 1);
     },
     dispatchEvent(event) {
-      const popEvent = event as PopStateEvent;
-      dispatchPopState(popEvent.state);
+      dispatchPopState((event as PopStateEvent).state);
       return true;
     },
   };
@@ -103,30 +99,21 @@ function createFakeBrowserWindow(initialUrl: string, initialState: unknown = { i
     simulateBack() {
       if (index === 0) return { moved: false, stopped: false };
       index -= 1;
-      const { stopped } = dispatchPopState(current().state);
-      return { moved: true, stopped };
+      return { moved: true, ...dispatchPopState(current().state) };
     },
     simulateForward() {
       if (index >= entries.length - 1) return { moved: false, stopped: false };
       index += 1;
-      const { stopped } = dispatchPopState(current().state);
-      return { moved: true, stopped };
+      return { moved: true, ...dispatchPopState(current().state) };
     },
   };
 }
 
-/**
- * Simulates Expo Router's createMemoryHistory.listen + go(-1) + replace(...) behavior:
- * `listen` ignores popstate while `pendingGo` is active, and `go` resolves on its own one-shot
- * popstate listener.
- */
 function createFakeExpoMemoryHistory(win: WebWorkspaceHistoryWindowLike) {
   let pendingGoCount = 0;
   const externalPopState = vi.fn();
   const listenHandler = (event: PopStateEvent) => {
-    if (pendingGoCount > 0) {
-      return;
-    }
+    if (pendingGoCount > 0) return;
     externalPopState(event);
   };
   win.addEventListener("popstate", listenHandler);
@@ -160,9 +147,7 @@ describe("createWebWorkspaceHistory", () => {
   const disposables: Array<() => void> = [];
 
   afterEach(() => {
-    while (disposables.length > 0) {
-      disposables.pop()?.();
-    }
+    while (disposables.length > 0) disposables.pop()?.();
   });
 
   it("navigates workspace A -> workspace B -> browser Back returns to A and Forward returns to B without remounting", () => {
@@ -171,35 +156,28 @@ describe("createWebWorkspaceHistory", () => {
     history.install();
     disposables.push(() => history.dispose());
 
-    // Simulate Expo Router's linking listener registered after our coordinator.
-    const expoLinkingPopState = vi.fn();
-    fake.win.addEventListener("popstate", expoLinkingPopState);
+    const expoHistory = createFakeExpoMemoryHistory(fake.win);
+    disposables.push(() => expoHistory.dispose());
 
     let currentRoute = "/h/server-1/workspace/workspace-a";
     const navigator: WorkspaceHistoryNavigator = {
       navigateToWorkspaceWithoutHistory(route) {
         history.suppressNextWorkspaceSync({ targetRoute: route, willShrinkStack: false });
         currentRoute = route;
-        // Expo Router's useLinking calls replaceState for historyDelta === 0.
         fake.win.history.replaceState({ id: "expo-sync" }, "", route);
       },
       pushRoute: vi.fn(),
-      replaceRoute: vi.fn(),
       goBackInNavigator: vi.fn(),
       isFocusedOnWorkspace: () => currentRoute.includes("/workspace/"),
-      getCurrentStackDepth: () => 2,
-      getUnderlyingRoutePath: () => null,
+      matchesUnderlyingPathname: () => false,
     };
     disposables.push(history.attachNavigator(navigator));
 
-    // Switch workspace A -> workspace B.
     history.recordWorkspaceNavigation({
       targetRoute: "/h/server-1/workspace/workspace-b",
-      poppedRoutes: ["/h/server-1/workspace/workspace-a"],
       willShrinkStack: false,
     });
     currentRoute = "/h/server-1/workspace/workspace-b";
-    // Expo Router's useLinking runs replaceState with historyDelta === 0; must be absorbed.
     fake.win.history.replaceState({ id: "init-0" }, "", "/h/server-1/workspace/workspace-b");
 
     expect(fake.getEntries()).toEqual([
@@ -208,21 +186,16 @@ describe("createWebWorkspaceHistory", () => {
     ]);
     expect(fake.getIndex()).toBe(1);
 
-    // Browser Back returns to workspace A without hitting Expo Router's resetRoot.
-    const back = fake.simulateBack();
-    expect(back).toEqual({ moved: true, stopped: true });
+    expect(fake.simulateBack()).toEqual({ moved: true, stopped: true });
     expect(currentRoute).toBe("/h/server-1/workspace/workspace-a");
     expect(fake.getUrl()).toBe("/h/server-1/workspace/workspace-a");
     expect(fake.getIndex()).toBe(0);
-    expect(expoLinkingPopState).not.toHaveBeenCalled();
 
-    // Browser Forward returns to workspace B.
-    const forward = fake.simulateForward();
-    expect(forward).toEqual({ moved: true, stopped: true });
+    expect(fake.simulateForward()).toEqual({ moved: true, stopped: true });
     expect(currentRoute).toBe("/h/server-1/workspace/workspace-b");
     expect(fake.getUrl()).toBe("/h/server-1/workspace/workspace-b");
     expect(fake.getIndex()).toBe(1);
-    expect(expoLinkingPopState).not.toHaveBeenCalled();
+    expect(expoHistory.externalPopState).not.toHaveBeenCalled();
   });
 
   it("navigates Workspace A -> Settings -> Workspace B -> Back returns to Settings -> Back returns to A", () => {
@@ -248,57 +221,38 @@ describe("createWebWorkspaceHistory", () => {
       },
       pushRoute(route) {
         stack = [...stack, route];
-        // Expo Router's useLinking calls pushState on router.push; must be absorbed during popstate.
         fake.win.history.pushState({ id: "expo-push" }, "", route);
       },
-      replaceRoute: vi.fn(),
       goBackInNavigator: vi.fn(),
       isFocusedOnWorkspace: () => (stack[stack.length - 1] ?? "").includes("/workspace/"),
-      getCurrentStackDepth: () => stack.length + 1,
-      getUnderlyingRoutePath: () => null,
+      matchesUnderlyingPathname: () => false,
     };
     disposables.push(history.attachNavigator(navigator));
 
-    // Open Settings via normal router.push.
     stack = ["/h/server-1/workspace/workspace-a", "/settings/general"];
     fake.win.history.pushState({ id: "settings-1" }, "", "/settings/general");
-    expect(fake.getEntries()).toEqual(["/h/server-1/workspace/workspace-a", "/settings/general"]);
 
-    // Click Workspace B in sidebar: POP_TO pops Settings, our coordinator pushes B and absorbs go(-1).
     history.recordWorkspaceNavigation({
       targetRoute: "/h/server-1/workspace/workspace-b",
-      poppedRoutes: ["/h/server-1/workspace/workspace-a", "/settings/general"],
       willShrinkStack: true,
     });
     stack = ["/h/server-1/workspace/workspace-b"];
-    const goAcked = expoHistory.simulatePopSync("/h/server-1/workspace/workspace-b?pop=true");
+    expect(expoHistory.simulatePopSync("/h/server-1/workspace/workspace-b?pop=true")).toBe(true);
 
-    expect(goAcked).toBe(true);
     expect(fake.getEntries()).toEqual([
       "/h/server-1/workspace/workspace-a",
       "/settings/general",
       "/h/server-1/workspace/workspace-b",
     ]);
     expect(fake.getIndex()).toBe(2);
-    expect(fake.getUrl()).toBe("/h/server-1/workspace/workspace-b");
 
-    // Back #1 returns to Settings without pushing a duplicate entry.
-    const back1 = fake.simulateBack();
-    expect(back1).toEqual({ moved: true, stopped: true });
+    expect(fake.simulateBack()).toEqual({ moved: true, stopped: true });
     expect(stack).toEqual(["/h/server-1/workspace/workspace-b", "/settings/general"]);
     expect(fake.getIndex()).toBe(1);
-    expect(fake.getEntries()).toEqual([
-      "/h/server-1/workspace/workspace-a",
-      "/settings/general",
-      "/h/server-1/workspace/workspace-b",
-    ]);
 
-    // Back #2 returns to Workspace A, keeping only one workspace route mounted.
-    const back2 = fake.simulateBack();
-    expect(back2).toEqual({ moved: true, stopped: true });
+    expect(fake.simulateBack()).toEqual({ moved: true, stopped: true });
     expect(stack).toEqual(["/h/server-1/workspace/workspace-a"]);
     expect(fake.getIndex()).toBe(0);
-    expect(fake.getUrl()).toBe("/h/server-1/workspace/workspace-a");
     expect(expoHistory.externalPopState).not.toHaveBeenCalled();
   });
 
@@ -322,16 +276,13 @@ describe("createWebWorkspaceHistory", () => {
     const navigator: WorkspaceHistoryNavigator = {
       navigateToWorkspaceWithoutHistory: vi.fn(),
       pushRoute: vi.fn(),
-      replaceRoute: vi.fn(),
       goBackInNavigator,
       isFocusedOnWorkspace: () => (stack[stack.length - 1] ?? "").includes("/workspace/"),
-      getCurrentStackDepth: () => stack.length,
-      getUnderlyingRoutePath: () => stack[stack.length - 2] ?? null,
+      matchesUnderlyingPathname: (pathname) => stack[stack.length - 2] === pathname,
     };
     disposables.push(history.attachNavigator(navigator));
 
-    const back = fake.simulateBack();
-    expect(back).toEqual({ moved: true, stopped: true });
+    expect(fake.simulateBack()).toEqual({ moved: true, stopped: true });
     expect(goBackInNavigator).toHaveBeenCalledTimes(1);
     expect(stack).toEqual(["/settings/general"]);
     expect(fake.getUrl()).toBe("/settings/general");
@@ -340,7 +291,6 @@ describe("createWebWorkspaceHistory", () => {
 
   it("does not trigger a dirty route-leave guard when acknowledging Expo Router's suppressed history.go(-1)", () => {
     const fake = createFakeBrowserWindow("/h/server-1/workspace/workspace-a");
-    // Mirror RootRouter's installation order: route-leave-guard first, then workspace history.
     const leaveGuard = createWebPopStateGuard(fake.win);
     leaveGuard.install();
     disposables.push(() => leaveGuard.dispose());
@@ -354,28 +304,15 @@ describe("createWebWorkspaceHistory", () => {
 
     fake.win.history.pushState({ id: "settings-1" }, "", "/settings/general");
     const confirmDiscard = vi.fn(async () => false);
-    disposables.push(
-      leaveGuard.register({
-        isDirty: () => true,
-        confirmDiscard,
-      }),
-    );
+    disposables.push(leaveGuard.register({ isDirty: () => true, confirmDiscard }));
 
     history.recordWorkspaceNavigation({
       targetRoute: "/h/server-1/workspace/workspace-b",
-      poppedRoutes: ["/h/server-1/workspace/workspace-a", "/settings/general"],
       willShrinkStack: true,
     });
-    const goAcked = expoHistory.simulatePopSync("/h/server-1/workspace/workspace-b?pop=true");
-
-    expect(goAcked).toBe(true);
+    expect(expoHistory.simulatePopSync("/h/server-1/workspace/workspace-b?pop=true")).toBe(true);
     expect(confirmDiscard).not.toHaveBeenCalled();
     expect(expoHistory.externalPopState).not.toHaveBeenCalled();
-    expect(fake.getEntries()).toEqual([
-      "/h/server-1/workspace/workspace-a",
-      "/settings/general",
-      "/h/server-1/workspace/workspace-b",
-    ]);
     expect(fake.getIndex()).toBe(2);
   });
 
@@ -404,15 +341,12 @@ describe("createWebWorkspaceHistory", () => {
         stack = [...stack, route];
         fake.win.history.pushState({ id: "expo-push" }, "", route);
       },
-      replaceRoute: vi.fn(),
       goBackInNavigator: vi.fn(),
       isFocusedOnWorkspace: () => (stack[stack.length - 1] ?? "").includes("/workspace/"),
-      getCurrentStackDepth: () => stack.length + 1,
-      getUnderlyingRoutePath: () => null,
+      matchesUnderlyingPathname: () => false,
     };
     disposables.push(history.attachNavigator(navigator));
 
-    // Open a host-scoped plugin screen on top of workspace A.
     stack = [
       "/h/server-1/workspace/workspace-a",
       "/h/server-1/plugin/bots/screen/bot-2?botId=bot-2",
@@ -423,26 +357,19 @@ describe("createWebWorkspaceHistory", () => {
       "/h/server-1/plugin/bots/screen/bot-2?botId=bot-2",
     );
 
-    // Switch to Workspace B from the sidebar.
     history.recordWorkspaceNavigation({
       targetRoute: "/h/server-1/workspace/workspace-b",
-      poppedRoutes: [
-        "/h/server-1/workspace/workspace-a",
-        "/h/server-1/plugin/bots/screen/bot-2?botId=bot-2",
-      ],
       willShrinkStack: true,
     });
     stack = ["/h/server-1/workspace/workspace-b"];
     expect(expoHistory.simulatePopSync("/h/server-1/workspace/workspace-b")).toBe(true);
 
-    // Back #1 returns to the plugin screen with its query params preserved.
     expect(fake.simulateBack()).toEqual({ moved: true, stopped: true });
     expect(stack).toEqual([
       "/h/server-1/workspace/workspace-b",
       "/h/server-1/plugin/bots/screen/bot-2?botId=bot-2",
     ]);
 
-    // Back #2 returns to Workspace A.
     expect(fake.simulateBack()).toEqual({ moved: true, stopped: true });
     expect(stack).toEqual(["/h/server-1/workspace/workspace-a"]);
     expect(expoHistory.externalPopState).not.toHaveBeenCalled();

@@ -4,28 +4,22 @@ import {
 } from "@/utils/host-routes";
 import type {
   WorkspaceHistoryNavigator,
-  WorkspaceHistoryRecordInput,
-  WorkspaceHistoryStateSnapshot,
+  WorkspaceHistoryRecorder,
   WorkspaceHistorySyncInput,
-  WorkspaceRouteHistoryController,
-} from "./types";
+} from "./index";
 
 export type {
   WorkspaceHistoryNavigator,
-  WorkspaceHistoryRecordInput,
-  WorkspaceHistoryStateSnapshot,
+  WorkspaceHistoryRecorder,
   WorkspaceHistorySyncInput,
-  WorkspaceRouteHistoryController,
-} from "./types";
+} from "./index";
+
+export const isWorkspaceRouteHistorySupported = true;
 
 const PENDING_SYNC_TIMEOUT_MS = 500;
 
 export interface WebWorkspaceHistoryWindowLike {
-  location: {
-    readonly pathname: string;
-    readonly search: string;
-    readonly hash: string;
-  };
+  location: { readonly pathname: string; readonly search: string; readonly hash: string };
   history: {
     readonly state: unknown;
     pushState(data: unknown, unused: string, url?: string | URL | null): void;
@@ -37,6 +31,12 @@ export interface WebWorkspaceHistoryWindowLike {
   dispatchEvent(event: Event): boolean;
 }
 
+export interface WebWorkspaceHistoryController extends WorkspaceHistoryRecorder {
+  install(): void;
+  attachNavigator(navigator: WorkspaceHistoryNavigator): () => void;
+  dispose(): void;
+}
+
 interface PendingHistorySync {
   expectGo: boolean;
   expectPush: boolean;
@@ -45,63 +45,36 @@ interface PendingHistorySync {
 }
 
 function createPopStateEvent(state: unknown): PopStateEvent {
-  if (typeof PopStateEvent === "function") {
-    return new PopStateEvent("popstate", { state });
-  }
+  if (typeof PopStateEvent === "function") return new PopStateEvent("popstate", { state });
   const event = new Event("popstate") as PopStateEvent;
   Object.defineProperty(event, "state", { value: state });
   return event;
 }
 
-function normalizePathname(route: string): string {
-  const queryIndex = route.indexOf("?");
-  const hashIndex = route.indexOf("#");
-  let end = route.length;
-  if (queryIndex >= 0 && queryIndex < end) end = queryIndex;
-  if (hashIndex >= 0 && hashIndex < end) end = hashIndex;
-  const pathname = route.slice(0, end);
-  if (pathname.length > 1 && pathname.endsWith("/")) {
-    return pathname.slice(0, -1);
+function normalizePathname(url: string | URL | null | undefined, fallbackPathname = "/"): string {
+  let raw = fallbackPathname;
+  if (url instanceof URL) raw = url.pathname;
+  else if (typeof url === "string" && url.length > 0) raw = url;
+  let pathname = raw;
+  try {
+    pathname = new URL(raw, "http://paseo.local").pathname;
+  } catch {
+    pathname = raw.split(/[?#]/, 1)[0] ?? fallbackPathname;
   }
-  return pathname;
-}
-
-function extractPathnameFromHistoryUrl(
-  url: string | URL | null | undefined,
-  fallbackPathname: string,
-): string {
-  if (url instanceof URL) {
-    return normalizePathname(url.pathname);
-  }
-  if (typeof url !== "string" || url.length === 0) {
-    return normalizePathname(fallbackPathname);
-  }
-  if (url.startsWith("http://") || url.startsWith("https://")) {
-    try {
-      return normalizePathname(new URL(url).pathname);
-    } catch {
-      return normalizePathname(fallbackPathname);
-    }
-  }
-  return normalizePathname(url);
-}
-
-function readWindowRoute(win: WebWorkspaceHistoryWindowLike): string {
-  return `${win.location.pathname}${win.location.search}${win.location.hash}`;
+  return pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
 }
 
 /**
- * Coordinates browser history with Paseo's single-mounted workspace screen on web and Electron.
+ * Coordinates browser history with Paseo's single-mounted WorkspaceDeck on web and Electron.
  *
- * Workspace switches reuse one mounted `WorkspaceDeck` via `POP_TO` / `dismissTo`, which causes
- * Expo Router's `useLinking` to call `history.replaceState` or `history.go(-k)` + `replaceState`
- * instead of pushing a browser history entry. This controller pushes real history entries for
- * workspace navigations, absorbs Expo Router's follow-up sync mutations for those dispatches, and
- * handles `popstate` back/forward transitions without remounting the workspace deck.
+ * Workspace switches reuse one mounted screen via POP_TO / dismissTo, making Expo Router's
+ * useLinking call replaceState or history.go(-k) + replaceState. This controller pushes real
+ * history entries for workspace navigations, absorbs Expo Router's follow-up sync mutations, and
+ * handles popstate back/forward without remounting the workspace deck.
  */
 export function createWebWorkspaceHistory(
   win: WebWorkspaceHistoryWindowLike,
-): WorkspaceRouteHistoryController {
+): WebWorkspaceHistoryController {
   let installed = false;
   let navigator: WorkspaceHistoryNavigator | null = null;
   let pendingSyncs: PendingHistorySync[] = [];
@@ -112,229 +85,137 @@ export function createWebWorkspaceHistory(
   let origReplaceState: WebWorkspaceHistoryWindowLike["history"]["replaceState"] | null = null;
   let origGo: WebWorkspaceHistoryWindowLike["history"]["go"] | null = null;
 
-  function nextEntryId(): string {
-    entrySequence += 1;
-    return `paseo-ws-${entrySequence}`;
-  }
-
-  function clearAllPendingSyncs(): void {
-    for (const entry of pendingSyncs) {
-      clearTimeout(entry.timer);
-    }
-    pendingSyncs = [];
-  }
-
-  function removePendingSync(target: PendingHistorySync): void {
-    const index = pendingSyncs.indexOf(target);
-    if (index >= 0) {
-      clearTimeout(target.timer);
-      pendingSyncs.splice(index, 1);
-    }
-  }
-
-  function enqueuePendingSync(input: {
-    expectGo: boolean;
-    expectPush: boolean;
-    targetRoute: string;
-  }): void {
-    const targetPathname = normalizePathname(input.targetRoute);
+  function enqueueSync(expectGo: boolean, expectPush: boolean, targetRoute: string): void {
     const entry: PendingHistorySync = {
-      expectGo: input.expectGo,
-      expectPush: input.expectPush,
-      targetPathname,
+      expectGo,
+      expectPush,
+      targetPathname: normalizePathname(targetRoute),
       timer: setTimeout(() => {
-        removePendingSync(entry);
+        const index = pendingSyncs.indexOf(entry);
+        if (index >= 0) pendingSyncs.splice(index, 1);
       }, PENDING_SYNC_TIMEOUT_MS),
     };
     pendingSyncs.push(entry);
   }
 
-  function consumeMatchingPendingSync(options: {
-    expectPush: boolean;
-    urlPathname: string;
-  }): boolean {
+  function consumeSync(expectPush: boolean, url: string | URL | null | undefined): boolean {
+    const pathname = normalizePathname(url, win.location.pathname);
     const matchIndex = pendingSyncs.findIndex(
-      (entry) =>
-        entry.expectPush === options.expectPush && entry.targetPathname === options.urlPathname,
+      (entry) => entry.expectPush === expectPush && entry.targetPathname === pathname,
     );
-    if (matchIndex < 0) {
-      return false;
-    }
-    const consumed = pendingSyncs.splice(0, matchIndex + 1);
-    for (const entry of consumed) {
-      clearTimeout(entry.timer);
-    }
+    if (matchIndex < 0) return false;
+    for (const entry of pendingSyncs.splice(0, matchIndex + 1)) clearTimeout(entry.timer);
     return true;
   }
 
   function handlePopState(event: PopStateEvent): void {
-    if (isAcknowledgingSuppressedGo || !navigator) {
-      return;
-    }
+    if (isAcknowledgingSuppressedGo || !navigator) return;
 
-    const destRoute = stripHostWorkspaceRouteEchoSearch(readWindowRoute(win));
+    const destRoute = stripHostWorkspaceRouteEchoSearch(
+      `${win.location.pathname}${win.location.search}${win.location.hash}`,
+    );
     if (parseHostWorkspaceRouteFromPathname(destRoute)) {
       event.stopImmediatePropagation();
       navigator.navigateToWorkspaceWithoutHistory(destRoute);
       return;
     }
 
-    if (!navigator.isFocusedOnWorkspace()) {
-      return;
-    }
+    if (!navigator.isFocusedOnWorkspace()) return;
 
-    const destPathname = normalizePathname(destRoute);
-    const underlying = navigator.getUnderlyingRoutePath();
-    if (underlying !== null && normalizePathname(underlying) === destPathname) {
-      event.stopImmediatePropagation();
-      enqueuePendingSync({ expectGo: true, expectPush: false, targetRoute: destRoute });
+    event.stopImmediatePropagation();
+    if (navigator.matchesUnderlyingPathname(normalizePathname(destRoute))) {
+      enqueueSync(true, false, destRoute);
       navigator.goBackInNavigator();
       return;
     }
-
-    event.stopImmediatePropagation();
-    enqueuePendingSync({ expectGo: false, expectPush: true, targetRoute: destRoute });
+    enqueueSync(false, true, destRoute);
     navigator.pushRoute(destRoute);
   }
 
   return {
     install() {
-      if (installed) {
-        return;
-      }
+      if (installed) return;
       installed = true;
-
       origPushState = win.history.pushState;
       origReplaceState = win.history.replaceState;
       origGo = win.history.go;
 
       win.history.pushState = (data, unused, url) => {
-        const urlPathname = extractPathnameFromHistoryUrl(url, win.location.pathname);
-        if (consumeMatchingPendingSync({ expectPush: true, urlPathname })) {
-          return;
-        }
+        if (consumeSync(true, url)) return;
         origPushState?.call(win.history, data, unused, url);
       };
-
       win.history.replaceState = (data, unused, url) => {
-        const urlPathname = extractPathnameFromHistoryUrl(url, win.location.pathname);
-        if (consumeMatchingPendingSync({ expectPush: false, urlPathname })) {
-          return;
-        }
+        if (consumeSync(false, url)) return;
         origReplaceState?.call(win.history, data, unused, url);
       };
-
       win.history.go = (delta) => {
-        if (typeof delta === "number" && delta < 0) {
-          const goEntry = pendingSyncs.find((entry) => entry.expectGo);
-          if (goEntry) {
-            goEntry.expectGo = false;
-            // Expo Router's createMemoryHistory.go registers a one-shot popstate listener and
-            // waits up to 100ms for it. Acknowledging on the current state settles it immediately
-            // without moving the browser's real history cursor or leaking the listener.
-            isAcknowledgingSuppressedGo = true;
-            try {
-              win.dispatchEvent(createPopStateEvent(win.history.state));
-            } finally {
-              isAcknowledgingSuppressedGo = false;
-            }
-            return;
+        const goEntry =
+          typeof delta === "number" && delta < 0 ? pendingSyncs.find((e) => e.expectGo) : undefined;
+        if (goEntry) {
+          goEntry.expectGo = false;
+          // Settle createMemoryHistory.go's one-shot popstate listener immediately without
+          // moving the browser cursor or waiting for its 100ms fallback timer.
+          isAcknowledgingSuppressedGo = true;
+          try {
+            win.dispatchEvent(createPopStateEvent(win.history.state));
+          } finally {
+            isAcknowledgingSuppressedGo = false;
           }
+          return;
         }
         origGo?.call(win.history, delta);
       };
-
       win.addEventListener("popstate", handlePopState);
     },
 
     attachNavigator(nextNavigator) {
       navigator = nextNavigator;
       return () => {
-        if (navigator === nextNavigator) {
-          navigator = null;
-        }
+        if (navigator === nextNavigator) navigator = null;
       };
     },
 
-    recordWorkspaceNavigation(input: WorkspaceHistoryRecordInput) {
-      if (!installed) {
-        return;
-      }
-      const canonicalRoute = stripHostWorkspaceRouteEchoSearch(input.targetRoute);
+    recordWorkspaceNavigation({ targetRoute, willShrinkStack }: WorkspaceHistorySyncInput) {
+      if (!installed) return;
+      const canonicalRoute = stripHostWorkspaceRouteEchoSearch(targetRoute);
+      entrySequence += 1;
       origPushState?.call(
         win.history,
-        { id: nextEntryId(), __paseoWorkspaceHistory: true },
+        { id: `paseo-ws-${entrySequence}`, __paseoWorkspaceHistory: true },
         "",
         canonicalRoute,
       );
-      enqueuePendingSync({
-        expectGo: input.willShrinkStack,
-        expectPush: false,
-        targetRoute: canonicalRoute,
-      });
+      enqueueSync(willShrinkStack, false, canonicalRoute);
     },
 
-    suppressNextWorkspaceSync(input: WorkspaceHistorySyncInput) {
-      if (!installed) {
-        return;
-      }
-      const canonicalRoute = stripHostWorkspaceRouteEchoSearch(input.targetRoute);
-      enqueuePendingSync({
-        expectGo: input.willShrinkStack,
-        expectPush: false,
-        targetRoute: canonicalRoute,
-      });
-    },
-
-    goBack() {
-      if (!installed) {
-        return false;
-      }
-      origGo?.call(win.history, -1);
-      return true;
-    },
-
-    handleNavigationStateChange(_snapshot: WorkspaceHistoryStateSnapshot) {},
-
-    reset() {
-      clearAllPendingSyncs();
-      isAcknowledgingSuppressedGo = false;
+    suppressNextWorkspaceSync({ targetRoute, willShrinkStack }: WorkspaceHistorySyncInput) {
+      if (!installed) return;
+      enqueueSync(willShrinkStack, false, stripHostWorkspaceRouteEchoSearch(targetRoute));
     },
 
     dispose() {
-      if (!installed) {
-        return;
-      }
+      if (!installed) return;
       installed = false;
       navigator = null;
-      clearAllPendingSyncs();
+      for (const entry of pendingSyncs) clearTimeout(entry.timer);
+      pendingSyncs = [];
       isAcknowledgingSuppressedGo = false;
       win.removeEventListener("popstate", handlePopState);
-      if (origPushState) {
-        win.history.pushState = origPushState;
-        origPushState = null;
-      }
-      if (origReplaceState) {
-        win.history.replaceState = origReplaceState;
-        origReplaceState = null;
-      }
-      if (origGo) {
-        win.history.go = origGo;
-        origGo = null;
-      }
+      if (origPushState) win.history.pushState = origPushState;
+      if (origReplaceState) win.history.replaceState = origReplaceState;
+      if (origGo) win.history.go = origGo;
+      origPushState = null;
+      origReplaceState = null;
+      origGo = null;
     },
   };
 }
 
-let sharedController: WorkspaceRouteHistoryController | null = null;
+let sharedController: WebWorkspaceHistoryController | null = null;
 
-function getSharedController(): WorkspaceRouteHistoryController | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
-  if (!sharedController) {
-    sharedController = createWebWorkspaceHistory(window);
-  }
+function getSharedController(): WebWorkspaceHistoryController | null {
+  if (typeof window === "undefined") return null;
+  if (!sharedController) sharedController = createWebWorkspaceHistory(window);
   return sharedController;
 }
 
@@ -346,29 +227,15 @@ export function attachWorkspaceRouteHistoryNavigator(
   navigator: WorkspaceHistoryNavigator,
 ): () => void {
   const controller = getSharedController();
-  if (!controller) {
-    return () => {};
-  }
+  if (!controller) return () => {};
   controller.install();
   return controller.attachNavigator(navigator);
 }
 
-export function recordWorkspaceRouteHistory(input: WorkspaceHistoryRecordInput): void {
+export function recordWorkspaceRouteHistory(input: WorkspaceHistorySyncInput): void {
   getSharedController()?.recordWorkspaceNavigation(input);
 }
 
 export function suppressNextWorkspaceHistorySync(input: WorkspaceHistorySyncInput): void {
   getSharedController()?.suppressNextWorkspaceSync(input);
-}
-
-export function goBackWorkspaceRouteHistory(): boolean {
-  return getSharedController()?.goBack() ?? false;
-}
-
-export function handleWorkspaceHistoryStateChange(snapshot: WorkspaceHistoryStateSnapshot): void {
-  getSharedController()?.handleNavigationStateChange(snapshot);
-}
-
-export function resetWorkspaceRouteHistory(): void {
-  sharedController?.reset();
 }

@@ -1,60 +1,32 @@
-import { BackHandler, Platform } from "react-native";
-import { createNativeWorkspaceHistory } from "./native-history";
-import type {
-  WorkspaceHistoryNavigator,
-  WorkspaceHistoryRecordInput,
-  WorkspaceHistoryStateSnapshot,
-  WorkspaceHistorySyncInput,
-} from "./types";
-
-export type {
-  WorkspaceHistoryNavigator,
-  WorkspaceHistoryRecordInput,
-  WorkspaceHistoryStateSnapshot,
-  WorkspaceHistorySyncInput,
-  WorkspaceRouteHistoryController,
-} from "./types";
-
-const sharedHistory = createNativeWorkspaceHistory();
-
-export function installWorkspaceRouteHistory(): void {
-  sharedHistory.install();
+export interface WorkspaceHistorySyncInput {
+  targetRoute: string;
+  willShrinkStack: boolean;
 }
+
+export interface WorkspaceHistoryRecorder {
+  recordWorkspaceNavigation(input: WorkspaceHistorySyncInput): void;
+  suppressNextWorkspaceSync(input: WorkspaceHistorySyncInput): void;
+}
+
+export interface WorkspaceHistoryNavigator {
+  navigateToWorkspaceWithoutHistory(route: string): void;
+  pushRoute(route: string): void;
+  goBackInNavigator(): void;
+  isFocusedOnWorkspace(): boolean;
+  matchesUnderlyingPathname(pathname: string): boolean;
+}
+
+/** Native keeps main's POP_TO/dismissTo navigation unchanged; browser history runs on web/Electron. */
+export const isWorkspaceRouteHistorySupported = false;
+
+export function installWorkspaceRouteHistory(): void {}
 
 export function attachWorkspaceRouteHistoryNavigator(
-  navigator: WorkspaceHistoryNavigator,
+  _navigator: WorkspaceHistoryNavigator,
 ): () => void {
-  const detachNavigator = sharedHistory.attachNavigator(navigator);
-  if (Platform.OS !== "android") {
-    return detachNavigator;
-  }
-
-  // Subscribe only on Android; react-native-web logs an error on BackHandler subscriptions.
-  const subscription = BackHandler.addEventListener("hardwareBackPress", () =>
-    sharedHistory.goBack(),
-  );
-  return () => {
-    subscription.remove();
-    detachNavigator();
-  };
+  return () => {};
 }
 
-export function recordWorkspaceRouteHistory(input: WorkspaceHistoryRecordInput): void {
-  sharedHistory.recordWorkspaceNavigation(input);
-}
+export function recordWorkspaceRouteHistory(_input: WorkspaceHistorySyncInput): void {}
 
-export function suppressNextWorkspaceHistorySync(input: WorkspaceHistorySyncInput): void {
-  sharedHistory.suppressNextWorkspaceSync(input);
-}
-
-export function goBackWorkspaceRouteHistory(): boolean {
-  return sharedHistory.goBack();
-}
-
-export function handleWorkspaceHistoryStateChange(snapshot: WorkspaceHistoryStateSnapshot): void {
-  sharedHistory.handleNavigationStateChange(snapshot);
-}
-
-export function resetWorkspaceRouteHistory(): void {
-  sharedHistory.reset();
-}
+export function suppressNextWorkspaceHistorySync(_input: WorkspaceHistorySyncInput): void {}
