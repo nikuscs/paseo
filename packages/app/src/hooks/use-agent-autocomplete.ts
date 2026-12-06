@@ -10,7 +10,6 @@ import {
   buildAgentMentionOptions,
   type AgentMentionOption,
   buildModelAutocompleteOptions,
-  resolveModelAutocompleteMenu,
   type ModelAutocompleteOption,
 } from "@/composer/mention-ui";
 import {
@@ -153,22 +152,7 @@ function resolveAgentAutocompleteSnapshot(input: {
   const cursorIndex = input.input.selection.start;
   return {
     text,
-    slashCommand: excludeOccupiedRange(
-      findActiveSlashCommand({ text, cursorIndex }),
-      input.occupiedRanges,
-    ),
-    fileMention: excludeOccupiedRange(
-      findActiveFileMention({ text, cursorIndex }),
-      input.occupiedRanges,
-    ),
-    modelMention: excludeOccupiedRange(
-      findActiveModelMention({ text, cursorIndex }),
-      input.occupiedRanges,
-    ),
-    agentMention: excludeOccupiedRange(
-      findActiveAgentMention({ text, cursorIndex }),
-      input.occupiedRanges,
-    ),
+    ...resolveActiveTriggers({ text, cursorIndex, occupiedRanges: input.occupiedRanges }),
   };
 }
 
@@ -620,18 +604,12 @@ function resolveActiveQuery(
 }
 
 function resolveIsVisible(input: {
-  canShowAutocomplete: boolean;
-  isCommandMenuOpen: boolean;
-  commandsState: CommandsState;
-  isLoadingRevealed: boolean;
+  baseIsVisible: boolean;
   mode: AutocompleteMode;
   optionsCount: number;
   status: AutocompleteStatus | null;
 }): boolean {
-  const base =
-    input.canShowAutocomplete &&
-    !(input.isCommandMenuOpen && input.commandsState === "loading" && !input.isLoadingRevealed);
-  if (!base) return false;
+  if (!input.baseIsVisible) return false;
   if (input.mode === "model" || input.mode === "agent") {
     return input.optionsCount > 0 || input.status !== null;
   }
@@ -668,7 +646,7 @@ function applyCommandSelection(args: {
     return;
   }
   if (
-    insertBadge?.(
+    !insertBadge?.(
       { start: current.slashCommand.start, end: current.slashCommand.end },
       {
         kind: selected.icon === "skill" ? "skill" : "command",
@@ -679,16 +657,14 @@ function applyCommandSelection(args: {
       true,
     )
   ) {
-    onAutocompleteApplied?.();
-    return;
+    setUserInput(
+      applySlashCommandReplacement({
+        text: current.text,
+        command: current.slashCommand,
+        commandName: selected.id,
+      }),
+    );
   }
-  setUserInput(
-    applySlashCommandReplacement({
-      text: current.text,
-      command: current.slashCommand,
-      commandName: selected.id,
-    }),
-  );
   onAutocompleteApplied?.();
 }
 
@@ -703,7 +679,7 @@ function applyModelSelection(args: {
   const { selected, current, insertBadge, setUserInput, onAutocompleteApplied } = args;
   if (!current.modelMention) return;
   if (
-    insertBadge?.(
+    !insertBadge?.(
       { start: current.modelMention.start, end: current.modelMention.end },
       {
         kind: selected.entry.kind,
@@ -717,16 +693,14 @@ function applyModelSelection(args: {
       true,
     )
   ) {
-    onAutocompleteApplied?.();
-    return;
+    setUserInput(
+      applyModelMentionReplacement({
+        text: current.text,
+        mention: current.modelMention,
+        emitText: selected.entry.emitText,
+      }),
+    );
   }
-  setUserInput(
-    applyModelMentionReplacement({
-      text: current.text,
-      mention: current.modelMention,
-      emitText: selected.entry.emitText,
-    }),
-  );
   onAutocompleteApplied?.();
 }
 
@@ -783,7 +757,7 @@ function applyFileSelection(args: {
   const { selected, current, insertBadge, setUserInput, onAutocompleteApplied } = args;
   if (!current.fileMention) return;
   if (
-    insertBadge?.(
+    !insertBadge?.(
       { start: current.fileMention.start, end: current.fileMention.end },
       {
         kind: selected.icon === "directory" ? "directory" : "file",
@@ -793,16 +767,14 @@ function applyFileSelection(args: {
       true,
     )
   ) {
-    onAutocompleteApplied?.();
-    return;
+    setUserInput(
+      applyFileMentionReplacement({
+        text: current.text,
+        mention: current.fileMention,
+        relativePath: selected.entryPath,
+      }),
+    );
   }
-  setUserInput(
-    applyFileMentionReplacement({
-      text: current.text,
-      mention: current.fileMention,
-      relativePath: selected.entryPath,
-    }),
-  );
   onAutocompleteApplied?.();
 }
 
@@ -830,14 +802,6 @@ function applyAutocompleteSelection(args: {
     return;
   }
   applyCommandSelection({ ...args, selected: args.selected });
-}
-
-function resolveAutocompleteCwd(
-  isDraftContext: boolean,
-  queryDraftConfig: DraftCommandConfig | undefined,
-  agentCwd: string,
-): string {
-  return isDraftContext ? (queryDraftConfig?.cwd ?? "") : agentCwd.trim();
 }
 
 function resolveAutocompleteMenu(input: {
@@ -870,12 +834,14 @@ function resolveAutocompleteMenu(input: {
     return { options: input.buildAgentOptions(), status: null };
   }
   if (input.mode === "model") {
-    return resolveModelAutocompleteMenu({
-      options: input.buildModelOptions,
-      isLoading: input.isProvidersLoading,
-      hasEntries: input.hasModelEntries,
-      t: input.t,
-    });
+    const options = input.buildModelOptions();
+    if (options.length === 0 && input.isProvidersLoading && !input.hasModelEntries) {
+      return {
+        options: [],
+        status: { kind: "loading", message: input.t("agentAutocomplete.loadingModels") },
+      };
+    }
+    return { options, status: null };
   }
   return resolveCommandMenu({
     commandsState: input.commandsState,
@@ -1024,10 +990,12 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
   const agentCwd = useSessionStore(
     (state) => state.sessions[serverId]?.agents?.get(agentId)?.cwd ?? "",
   );
-  const autocompleteCwd = useMemo(
-    () => resolveAutocompleteCwd(isDraftContext, queryDraftConfig, agentCwd),
-    [agentCwd, isDraftContext, queryDraftConfig],
-  );
+  const autocompleteCwd = useMemo(() => {
+    if (isDraftContext) {
+      return queryDraftConfig?.cwd ?? "";
+    }
+    return agentCwd.trim();
+  }, [agentCwd, isDraftContext, queryDraftConfig]);
 
   const client = useHostRuntimeClient(serverId);
   const isConnected = useHostRuntimeIsConnected(serverId);
@@ -1230,10 +1198,7 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
   const isVisible =
     activeTokenKey !== dismissedTokenKey &&
     resolveIsVisible({
-      canShowAutocomplete,
-      isCommandMenuOpen,
-      commandsState,
-      isLoadingRevealed,
+      baseIsVisible,
       mode,
       optionsCount: options.length,
       status,

@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { AgentProfileGlyph } from "@/agent-profiles";
-import type { AutocompleteOption, AutocompleteStatus } from "@/components/ui/autocomplete";
+import type { AutocompleteOption } from "@/components/ui/autocomplete";
 import { orderAutocompleteOptions } from "@/components/ui/autocomplete-utils";
 import { findHighlightRanges } from "@/components/ui/highlighted-text-segments";
 import { ProjectIconView } from "@/components/project-icon-view";
@@ -131,22 +131,6 @@ export function buildModelAutocompleteOptions(input: {
       mention: input.mention,
     };
   });
-}
-
-export function resolveModelAutocompleteMenu(input: {
-  options: () => ModelAutocompleteOption[];
-  isLoading: boolean;
-  hasEntries: boolean;
-  t: TFunction;
-}): { options: ModelAutocompleteOption[]; status: AutocompleteStatus | null } {
-  const options = input.options();
-  if (options.length === 0 && input.isLoading && !input.hasEntries) {
-    return {
-      options: [],
-      status: { kind: "loading", message: input.t("agentAutocomplete.loadingModels") },
-    };
-  }
-  return { options, status: null };
 }
 
 // `$` menu rows
