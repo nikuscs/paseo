@@ -134,9 +134,6 @@ export function buildModelAutocompleteOptions(input: {
 
 // `$` menu rows
 
-/** Hundreds of agents can be open across workspaces; the menu shows the best matches. */
-const MAX_OPTIONS = 100;
-
 export type AgentMentionOption = AutocompleteOption & {
   type: "agent_mention";
   entry: AgentMentionEntry;
@@ -164,6 +161,12 @@ function renderLeading(entry: AgentMentionEntry, serverId: string) {
     );
   }
   return undefined;
+}
+
+function resolveSection(entry: AgentMentionEntry, t: TFunction): string {
+  if (entry.kind === "project") return t("agentAutocomplete.projectsSection");
+  if (entry.kind === "workspace") return t("agentAutocomplete.workspacesSection");
+  return t("agentAutocomplete.agentsSection");
 }
 
 function resolveTag(entry: AgentMentionEntry, t: TFunction): string {
@@ -196,10 +199,7 @@ export function buildAgentMentionOptions(input: {
   const scope = resolveAgentMentionScope(input.entries, input.mention.query);
   const isScoped = scope !== null;
   const highlightQuery = scope ? scope.workspaceQuery : input.mention.query;
-  const matches = filterAndRankAgentMentionEntries(input.entries, input.mention.query).slice(
-    0,
-    MAX_OPTIONS,
-  );
+  const matches = filterAndRankAgentMentionEntries(input.entries, input.mention.query);
   return orderAutocompleteOptions(matches).map((entry) => ({
     type: "agent_mention",
     id: entry.id,
@@ -209,6 +209,7 @@ export function buildAgentMentionOptions(input: {
     labelMatches: findHighlightRanges(highlightQuery, entry.label),
     description: resolveDescription(entry, isScoped, input.t) || undefined,
     tag: resolveTag(entry, input.t),
+    section: resolveSection(entry, input.t),
     entry,
     mention: input.mention,
   }));

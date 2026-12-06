@@ -711,6 +711,9 @@ export function buildAgentMentionEntries(
 
 const EMPTY_QUERY_AGENT_LIMIT = 8;
 
+/** Hundreds of agents can be open across workspaces; the menu shows the best matches. */
+const MAX_AGENT_MENTION_OPTIONS = 100;
+
 /** Latest activity first; the label settles ties so the order is stable. */
 function compareDefault(a: AgentMentionEntry, b: AgentMentionEntry): number {
   const recency = (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0);
@@ -780,10 +783,23 @@ export function opensProjectWorkspaces(entry: AgentMentionEntry, query: string):
 }
 
 /**
+ * The best 100 entries, grouped by kind in the order each kind first appears, so the best entry
+ * stays first and the menu can head each group.
+ */
+export function filterAndRankAgentMentionEntries(
+  entries: readonly AgentMentionEntry[],
+  query: string,
+): AgentMentionEntry[] {
+  const best = rankAgentMentionEntries(entries, query).slice(0, MAX_AGENT_MENTION_OPTIONS);
+  const kinds = new Set(best.map((entry) => entry.kind));
+  return [...kinds].flatMap((kind) => best.filter((entry) => entry.kind === kind));
+}
+
+/**
  * Top level: agents and projects, plus workspaces whose name matches what you typed.
  * Scoped (`paseo/…`): that project's workspaces by latest activity, then the whole project.
  */
-export function filterAndRankAgentMentionEntries(
+function rankAgentMentionEntries(
   entries: readonly AgentMentionEntry[],
   query: string,
 ): AgentMentionEntry[] {

@@ -1,3 +1,4 @@
+import path from "node:path";
 import { expect, test, type Page } from "../support/fixtures";
 import {
   attachFileFromMenu,
@@ -431,6 +432,65 @@ function expectPopoverDoesNotDisappearAfterFirstVisible(frames: PopoverFrame[]):
   ).toBeUndefined();
 }
 
+/**
+ * What the `$` menu shows from top to bottom: each section header's text and each row's name.
+ * Rows carry their name in the accessibility label.
+ */
+async function dollarMenuLayout(page: Page): Promise<string[]> {
+  const popover = page.getByTestId("composer-autocomplete-popover");
+  await expect(popover).toBeVisible({ timeout: 30_000 });
+  return popover.evaluate((element) => {
+    const items: Array<{ top: number; text: string }> = [];
+    for (const node of element.querySelectorAll(
+      '[aria-label], [data-testid="composer-autocomplete-section"]',
+    )) {
+      const label = node.getAttribute("aria-label");
+      items.push({
+        top: node.getBoundingClientRect().top,
+        text: label === null ? (node.textContent ?? "") : label.split(",")[0],
+      });
+    }
+    return items.toSorted((x, y) => x.top - y.top).map((item) => item.text);
+  });
+}
+
+async function seedDollarMenuWorkspaces(): Promise<{
+  alpha: MockAgentWorkspace;
+  helperId: string;
+  beta: MockAgentWorkspace;
+  alphaName: string;
+  betaName: string;
+}> {
+  const alpha = await seedMockAgentWorkspace({
+    repoPrefix: "menu-alpha-",
+    title: "Alpha current",
+  });
+  try {
+    const helper = await alpha.client.createAgent({
+      provider: "mock",
+      cwd: alpha.cwd,
+      workspaceId: alpha.workspaceId,
+      title: "Alpha helper",
+      modeId: "load-test",
+      model: "e2e-fast-stream",
+    });
+    const beta = await seedMockAgentWorkspace({ repoPrefix: "menu-beta-", title: "Beta worker" });
+    // Beta's agent speaks last, so Beta is the project with the latest activity.
+    await beta.client.sendAgentMessage(beta.agentId, "hello");
+    await beta.client.waitForFinish(beta.agentId, 30_000);
+    return {
+      alpha,
+      helperId: helper.id,
+      beta,
+      alphaName: path.basename(alpha.cwd),
+      betaName: path.basename(beta.cwd),
+    };
+  } catch (error) {
+    await alpha.cleanup();
+    throw error;
+  }
+}
+
 test.describe("Composer autocomplete", () => {
   test("inserts suggested commands from assistant messages without sending", async ({ page }) => {
     const requests = recordCommandRequestsByAgentId(page);
@@ -515,6 +575,69 @@ test.describe("Composer autocomplete", () => {
       await expect(message.getByTestId("composer-badge-skill")).toBeVisible();
     } finally {
       await agent.cleanup();
+    }
+  });
+
+  test("groups the $ menu into Agents, Workspaces and Projects, latest activity first", async ({
+    page,
+  }) => {
+    const { alpha, helperId, beta, alphaName, betaName } = await seedDollarMenuWorkspaces();
+    try {
+      await openAgentRoute(page, alpha);
+      await expectComposerVisible(page);
+      await fillComposerDraft(page, "$");
+      const popover = page.getByTestId("composer-autocomplete-popover");
+      await expect(popover.getByText("Agents", { exact: true })).toBeVisible({ timeout: 30_000 });
+
+      // Top to bottom: the nearest group is last, and its best row sits against the composer.
+      expect(await dollarMenuLayout(page)).toEqual([
+        "Projects",
+        alphaName,
+        betaName,
+        "Agents",
+        "Alpha helper",
+        "Beta worker",
+      ]);
+      // Rows hold still while the menu is open, even when another agent becomes the most recent.
+      const openLayout = await dollarMenuLayout(page);
+      await alpha.client.sendAgentMessage(helperId, "hello");
+      await alpha.client.waitForFinish(helperId, 30_000);
+      await page.waitForTimeout(1_000);
+      expect(await dollarMenuLayout(page)).toEqual(openLayout);
+      await fillComposerDraft(page, "");
+      await expect(popover).toHaveCount(0);
+      await fillComposerDraft(page, "$");
+      await expect(popover.getByText("Agents", { exact: true })).toBeVisible({ timeout: 30_000 });
+      expect(await dollarMenuLayout(page)).toEqual([
+        "Projects",
+        betaName,
+        alphaName,
+        "Agents",
+        "Beta worker",
+        "Alpha helper",
+      ]);
+
+      await fillComposerDraft(page, "$alpha");
+      await expect(popover.getByText("Alpha helper", { exact: true })).toBeVisible();
+      expect(await dollarMenuLayout(page)).toEqual([
+        "Projects",
+        alphaName,
+        "Agents",
+        "Alpha helper",
+      ]);
+
+      await fillComposerDraft(page, `$${alphaName.toLowerCase()}/`);
+      await expect(popover.getByText("Workspaces", { exact: true })).toBeVisible();
+      expect(await dollarMenuLayout(page)).toEqual(["Projects", alphaName, "Workspaces", "main"]);
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await fillComposerDraft(page, "$");
+      await expect(popover.getByText("Agents", { exact: true })).toBeVisible({ timeout: 30_000 });
+      await fillComposerDraft(page, "$alpha");
+      await expect(popover.getByText("Alpha helper", { exact: true })).toBeVisible();
+    } finally {
+      await beta.cleanup();
+      await alpha.cleanup();
     }
   });
 

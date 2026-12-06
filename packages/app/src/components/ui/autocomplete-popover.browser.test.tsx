@@ -268,13 +268,14 @@ it("closes while its retained panel is hidden and reopens in place when it shows
 });
 
 /** As many commands as a workspace with skills installed lists; the best match is last. */
-function commandOptions(prefix: string, count: number): AutocompleteOption[] {
+function commandOptions(prefix: string, count: number, section?: string): AutocompleteOption[] {
   return Array.from({ length: count }, (_, index) => ({
     id: `${prefix}-${count - index}`,
     label: `/${prefix}-${count - index}`,
     icon: "skill" as const,
     description: `Description of ${prefix} ${count - index}`,
     tag: "Skill",
+    section,
   }));
 }
 
@@ -633,4 +634,65 @@ it("keeps its top below the status bar when it portals out of a wide layout surf
   expect(popover.getBoundingClientRect().top - screenTop).toBeGreaterThanOrEqual(
     STATUS_BAR_INSETS.top,
   );
+});
+
+/** Projects fill the far end and three agents sit against the composer, each under a header. */
+function sectionedOptions(): AutocompleteOption[] {
+  return [...commandOptions("project", 40, "Projects"), ...commandOptions("agent", 3, "Agents")];
+}
+
+function headerRect(text: string): DOMRect | null {
+  const header = [...document.querySelectorAll("div")].find(
+    (element) => element.childElementCount === 0 && element.textContent === text,
+  );
+  return header?.getBoundingClientRect() ?? null;
+}
+
+function isHeaderInView(text: string): boolean {
+  const popover = rectOf("composer-autocomplete-popover");
+  const header = headerRect(text);
+  if (!popover || !header) return false;
+  return header.top >= popover.top - 0.5 && header.bottom <= popover.bottom + 0.5;
+}
+
+it("heads each section above its first row, with a divider between sections", async () => {
+  await openSettled({ options: sectionedOptions() });
+
+  const agents = headerRect("Agents");
+  const agentRow = document.querySelector('[aria-label^="/agent-3,"]')?.getBoundingClientRect();
+  const lastProjectRow = document
+    .querySelector('[aria-label^="/project-1,"]')
+    ?.getBoundingClientRect();
+  expect(isHeaderInView("Agents")).toBe(true);
+  expect(agents!.bottom).toBeLessThanOrEqual(agentRow!.top + 0.5);
+  expect(agents!.top).toBeGreaterThanOrEqual(lastProjectRow!.bottom - 0.5);
+  // The nearest rows still rest against the popover's bottom edge, under their header.
+  await expect.poll(() => bestMatchAgainstPopoverBottom("/agent-1")).toBe(LIST_PADDING_AND_BORDER);
+});
+
+it("draws no header for options without a section", async () => {
+  await openSettled({ options: commandOptions("agent", 3) });
+
+  expect(headerRect("Agents")).toBeNull();
+  expect(headerRect("Projects")).toBeNull();
+});
+
+it("never selects a header, and reveals the row with its header at both ends", async () => {
+  const options = sectionedOptions();
+  await openSettled({ options });
+
+  for (const selectedFromBest of [2, 3, 42, 0]) {
+    render(<Screen visible options={options} selectedFromBest={selectedFromBest} />);
+    const row = options[options.length - 1 - selectedFromBest];
+    await expect
+      .poll(() => [selectedFromBest, isRowInView(row.label)], { timeout: 3000 })
+      .toEqual([selectedFromBest, true]);
+  }
+  // At the far end the first project row shows with its header.
+  render(<Screen visible options={options} selectedFromBest={42} />);
+  await expect.poll(() => isHeaderInView("Projects"), { timeout: 3000 }).toBe(true);
+  const header = [...document.querySelectorAll("div")].find(
+    (element) => element.childElementCount === 0 && element.textContent === "Projects",
+  );
+  expect(header?.closest("[aria-label]")).toBeNull();
 });

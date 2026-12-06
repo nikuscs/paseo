@@ -26,6 +26,7 @@ import { Button } from "./button";
 import { HighlightedText } from "./highlighted-text";
 import { mutedIconColorMapping } from "./icon-color";
 import { LoadingSpinner } from "./loading-spinner";
+import { MenuLabel, MenuSeparator } from "./menu";
 import { useRevealActiveFlatListRow } from "./scroll-reveal";
 import { StatusBadge } from "./status-badge";
 
@@ -51,6 +52,8 @@ export interface AutocompleteOption {
   description?: string;
   /** Where the option comes from, when that is not the provider itself: `Skill`, `Paseo`, a plugin. */
   tag?: string;
+  /** Group heading. A run of neighbouring options with the same section sits under one header. */
+  section?: string;
 }
 
 /** What the list shows in place of options. */
@@ -248,6 +251,24 @@ function endSelected(
   return null;
 }
 
+interface SectionHead {
+  label: string;
+  hasDividerAbove: boolean;
+}
+
+/** The option that opens each section, keyed by id: the first of its run, as the list reads. */
+function findSectionHeads(
+  options: readonly AutocompleteOption[],
+): ReadonlyMap<string, SectionHead> {
+  const heads = new Map<string, SectionHead>();
+  options.forEach((option, index) => {
+    if (option.section && option.section !== options[index - 1]?.section) {
+      heads.set(option.id, { label: option.section, hasDividerAbove: index > 0 });
+    }
+  });
+  return heads;
+}
+
 function ListPadding() {
   return <View style={styles.listPadding} />;
 }
@@ -262,6 +283,7 @@ interface AutocompleteRowsProps {
   selectedRow: number;
   restsAt: ListEnd;
   maxHeight: number;
+  sectionHeads: ReadonlyMap<string, SectionHead>;
   onSelect: (option: AutocompleteOption) => void;
 }
 
@@ -275,6 +297,7 @@ function AutocompleteRows({
   selectedRow,
   restsAt,
   maxHeight,
+  sectionHeads,
   onSelect,
 }: AutocompleteRowsProps) {
   const isCompact = useIsCompactFormFactor();
@@ -287,15 +310,28 @@ function AutocompleteRows({
   });
 
   const renderRow = useCallback(
-    ({ item, index }: ListRenderItemInfo<AutocompleteOption>) => (
-      <AutocompleteRow
-        option={item}
-        isSelected={index === selectedRow}
-        showArgumentHint={!isCompact}
-        onSelect={onSelect}
-      />
-    ),
-    [isCompact, onSelect, selectedRow],
+    ({ item, index }: ListRenderItemInfo<AutocompleteOption>) => {
+      const row = (
+        <AutocompleteRow
+          option={item}
+          isSelected={index === selectedRow}
+          showArgumentHint={!isCompact}
+          onSelect={onSelect}
+        />
+      );
+      const sectionHead = sectionHeads.get(item.id);
+      if (!sectionHead) return row;
+      // The header rides in its first row's cell, so no index shifts and no header is selectable.
+      // The View keeps the header above the row: an inverted list stacks a cell's children upward.
+      return (
+        <View>
+          {sectionHead.hasDividerAbove ? <MenuSeparator /> : null}
+          <MenuLabel testID="composer-autocomplete-section">{sectionHead.label}</MenuLabel>
+          {row}
+        </View>
+      );
+    },
+    [isCompact, onSelect, sectionHeads, selectedRow],
   );
 
   return (
@@ -339,6 +375,7 @@ export function Autocomplete({
     scroller.restsAt === "composer" && selectedIndex >= 0
       ? options.length - 1 - selectedIndex
       : selectedIndex;
+  const sectionHeads = useMemo(() => findSectionHeads(options), [options]);
   const containerStyle = useMemo(() => [styles.container, { maxHeight }], [maxHeight]);
 
   const noResultsMessage = t("common.empty.noResults");
@@ -363,6 +400,7 @@ export function Autocomplete({
         selectedRow={selectedRow}
         restsAt={scroller.restsAt}
         maxHeight={maxHeight}
+        sectionHeads={sectionHeads}
         onSelect={onSelect}
       />
     </View>

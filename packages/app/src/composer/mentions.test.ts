@@ -12,6 +12,7 @@ import {
   parseMentionSegments,
   projectMentionSlug,
   splitMentionTags,
+  type AgentMentionEntry,
   type ComposerBadgeSpec,
   type MentionableAgent,
   type MentionableProject,
@@ -479,6 +480,64 @@ describe("agent-mention-autocomplete", () => {
       "workspace:w-bot",
       "agent:ally",
     ]);
+  });
+});
+
+describe("agent-mention-grouping", () => {
+  function entry(
+    kind: AgentMentionEntry["kind"],
+    id: string,
+    lastActivityAt: number,
+  ): AgentMentionEntry {
+    return {
+      kind,
+      id: `${kind}:${id}`,
+      label: "Item",
+      description: "",
+      emitText: "",
+      lastActivityAt,
+    };
+  }
+
+  function agentsFrom(prefix: string, count: number, firstActivity: number): AgentMentionEntry[] {
+    const agents: AgentMentionEntry[] = [];
+    for (let i = 0; i < count; i += 1)
+      agents.push(entry("agent", `${prefix}${i}`, firstActivity + i));
+    return agents;
+  }
+
+  it("groups by kind in the order each kind first appears, keeping the top entry", () => {
+    const entries = [
+      entry("project", "p1", 5),
+      entry("agent", "a1", 4),
+      entry("project", "p2", 3),
+      entry("workspace", "w1", 2),
+      entry("agent", "a2", 1),
+    ];
+
+    expect(filterAndRankAgentMentionEntries(entries, "item").map((item) => item.id)).toEqual([
+      "project:p1",
+      "project:p2",
+      "agent:a1",
+      "agent:a2",
+      "workspace:w1",
+    ]);
+  });
+
+  it("cuts the ranking at 100 before grouping", () => {
+    const entries = [
+      ...agentsFrom("a", 90, 2000),
+      entry("project", "p", 1500),
+      ...agentsFrom("late", 30, 100),
+    ];
+
+    const ranked = filterAndRankAgentMentionEntries(entries, "item");
+
+    // Grouping first would push the project past the cap; cutting first keeps it.
+    expect(ranked).toHaveLength(100);
+    expect(ranked[0].id).toBe("agent:a89");
+    expect(ranked.at(-1)?.id).toBe("project:p");
+    expect(ranked.filter((item) => item.kind === "agent")).toHaveLength(99);
   });
 });
 
