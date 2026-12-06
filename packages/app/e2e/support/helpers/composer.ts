@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { buildHostWorkspaceRoute } from "@/utils/host-routes";
 import { createTempGitRepo } from "./workspace";
 import { connectSeedClient, type SeedDaemonClient } from "./seed-client";
@@ -42,8 +42,33 @@ export async function expectComposerDisabled(page: Page): Promise<void> {
   await expect(composerInput(page)).not.toBeEditable({ timeout: 10_000 });
 }
 
+export async function expectComposerLocatorDraft(
+  locator: Locator,
+  text: string,
+  options?: { timeout?: number },
+): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        locator.evaluateAll((elements) => {
+          const element = elements[0];
+          if (!element) return null;
+          if (element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement) {
+            return element.value;
+          }
+          const paragraphs = element.querySelectorAll(":scope > p");
+          if (paragraphs.length === 0) {
+            return element.textContent ?? "";
+          }
+          return Array.from(paragraphs, (paragraph) => paragraph.textContent ?? "").join("\n");
+        }),
+      { timeout: options?.timeout ?? 10_000 },
+    )
+    .toBe(text);
+}
+
 export async function expectComposerDraft(page: Page, text: string): Promise<void> {
-  await expect(composerInput(page)).toHaveValue(text, { timeout: 5_000 });
+  await expectComposerLocatorDraft(composerInput(page), text, { timeout: 5_000 });
 }
 
 export async function expectComposerEditable(page: Page): Promise<void> {
@@ -93,7 +118,7 @@ export async function sendDraftToQueue(page: Page): Promise<void> {
 export async function holdSendButton(page: Page, label: string): Promise<void> {
   await page.getByRole("button", { name: label, exact: true }).hover();
   await page.mouse.down();
-  await expect(composerInput(page)).toHaveValue("", { timeout: 5_000 });
+  await expectComposerLocatorDraft(composerInput(page), "", { timeout: 5_000 });
   await page.mouse.up();
 }
 
@@ -431,9 +456,65 @@ export async function selectComposerDraftRange(
   await composerInput(page).focus();
   await composerInput(page).evaluate(
     (element, selection) => {
-      const input = element as HTMLTextAreaElement;
-      input.setSelectionRange(selection.start, selection.end);
-      input.dispatchEvent(new Event("select", { bubbles: true }));
+      if (element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement) {
+        element.setSelectionRange(selection.start, selection.end);
+        element.dispatchEvent(new Event("select", { bubbles: true }));
+        return;
+      }
+
+      const resolveOffset = (target: number): { node: Node; offset: number } => {
+        const paragraphs = Array.from(element.querySelectorAll(":scope > p"));
+        if (paragraphs.length === 0) {
+          const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+          let offset = 0;
+          let current = walker.nextNode();
+          while (current) {
+            const length = current.textContent?.length ?? 0;
+            if (target <= offset + length) {
+              return { node: current, offset: Math.max(0, target - offset) };
+            }
+            offset += length;
+            current = walker.nextNode();
+          }
+          return { node: element, offset: element.childNodes.length };
+        }
+
+        let offset = 0;
+        for (let i = 0; i < paragraphs.length; i += 1) {
+          if (i > 0) offset += 1;
+          const paragraph = paragraphs[i]!;
+          const walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+          let current = walker.nextNode();
+          let hasText = false;
+          while (current) {
+            hasText = true;
+            const length = current.textContent?.length ?? 0;
+            if (target <= offset + length) {
+              return { node: current, offset: Math.max(0, target - offset) };
+            }
+            offset += length;
+            current = walker.nextNode();
+          }
+          if (!hasText && target <= offset) {
+            return { node: paragraph, offset: 0 };
+          }
+          if (target <= offset) {
+            return { node: paragraph, offset: paragraph.childNodes.length };
+          }
+        }
+        const last = paragraphs[paragraphs.length - 1]!;
+        return { node: last, offset: last.childNodes.length };
+      };
+
+      const range = document.createRange();
+      const anchor = resolveOffset(selection.start);
+      const focus = resolveOffset(selection.end);
+      range.setStart(anchor.node, anchor.offset);
+      range.setEnd(focus.node, focus.offset);
+      const domSelection = window.getSelection();
+      domSelection?.removeAllRanges();
+      domSelection?.addRange(range);
+      document.dispatchEvent(new Event("selectionchange"));
     },
     { start, end },
   );
@@ -446,8 +527,41 @@ export async function expectComposerDraftSelection(
   await expect
     .poll(() =>
       composerInput(page).evaluate((element) => {
-        const input = element as HTMLTextAreaElement;
-        return [input.selectionStart, input.selectionEnd];
+        if (element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement) {
+          return [element.selectionStart, element.selectionEnd];
+        }
+        const domSelection = window.getSelection();
+        if (!domSelection || domSelection.rangeCount === 0) return null;
+        const range = domSelection.getRangeAt(0);
+        if (!element.contains(range.startContainer) || !element.contains(range.endContainer)) {
+          return null;
+        }
+        const pointOffset = (container: Node, containerOffset: number): number => {
+          const paragraphs = Array.from(element.querySelectorAll(":scope > p"));
+          if (paragraphs.length === 0) {
+            const prefix = document.createRange();
+            prefix.setStart(element, 0);
+            prefix.setEnd(container, containerOffset);
+            return prefix.toString().length;
+          }
+          let total = 0;
+          for (let i = 0; i < paragraphs.length; i += 1) {
+            const paragraph = paragraphs[i]!;
+            if (i > 0) total += 1;
+            if (paragraph === container || paragraph.contains(container)) {
+              const prefix = document.createRange();
+              prefix.setStart(paragraph, 0);
+              prefix.setEnd(container, containerOffset);
+              return total + prefix.toString().length;
+            }
+            total += paragraph.textContent?.length ?? 0;
+          }
+          return total;
+        };
+        return [
+          pointOffset(range.startContainer, range.startOffset),
+          pointOffset(range.endContainer, range.endOffset),
+        ];
       }),
     )
     .toEqual([start, end]);
@@ -539,7 +653,7 @@ export async function recordVisibleComposerGeometry(page: Page): Promise<void> {
       if (!running) return;
       for (const root of document.querySelectorAll('[data-testid="message-input-root"]')) {
         if (root.getClientRects().length === 0) continue;
-        const input = root.querySelector("textarea");
+        const input = root.querySelector("textarea, [data-composer-input]");
         if (input)
           frames.push({
             input: input.getBoundingClientRect().height,

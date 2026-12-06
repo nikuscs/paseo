@@ -315,7 +315,7 @@ export interface ComposerToolbarRails {
 export async function readComposerToolbarRails(page: Page): Promise<ComposerToolbarRails> {
   const root = page.locator('[data-testid="message-input-root"]:visible').first();
   return root.evaluate((element) => {
-    const textarea = element.querySelector("textarea");
+    const textarea = element.querySelector("textarea, [data-composer-input]");
     if (!textarea) throw new Error("composer has no text input");
     const composerRect = element.getBoundingClientRect();
     const textLeft =
