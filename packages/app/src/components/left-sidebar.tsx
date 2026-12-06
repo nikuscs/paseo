@@ -35,7 +35,7 @@ import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from "react-nativ
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
-import { TitlebarDragRegion } from "@/components/desktop/titlebar-drag-region";
+import { TitlebarDragSurface } from "@/components/desktop/titlebar-drag-surface";
 import { SidebarCloseButton } from "@/components/headers/sidebar-close-button";
 import {
   resolveDesktopSidebarInsetLeft,
@@ -890,8 +890,7 @@ function DesktopSidebar({
         <View style={desktopSidebarBorderStyle}>
           <View style={styles.sidebarDragArea}>
             {showsChromeRow ? (
-              <View style={styles.desktopChromeRow}>
-                <TitlebarDragRegion />
+              <TitlebarDragSurface style={styles.desktopChromeRow}>
                 {DEV_BUILD_LABEL ? (
                   <View
                     pointerEvents="none"
@@ -905,12 +904,13 @@ function DesktopSidebar({
                     </Text>
                   </View>
                 ) : null}
-              </View>
+              </TitlebarDragSurface>
             ) : null}
             {showsDragStrip ? (
-              <View style={styles.desktopDragStrip} testID="sidebar-nav-drag-strip">
-                <TitlebarDragRegion />
-              </View>
+              <TitlebarDragSurface
+                style={styles.desktopDragStrip}
+                testID="sidebar-nav-drag-strip"
+              />
             ) : null}
           </View>
           {hasNavRows ? (
