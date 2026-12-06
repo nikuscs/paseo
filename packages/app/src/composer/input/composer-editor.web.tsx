@@ -20,19 +20,15 @@ import {
   useEditor,
   type NodeViewProps,
 } from "@tiptap/react";
-import File from "lucide-react-native/icons/file";
-import Folder from "lucide-react-native/icons/folder";
-import Sparkles from "lucide-react-native/icons/sparkles";
-import SquareSlash from "lucide-react-native/icons/square-slash";
 import { withUnistyles } from "react-native-unistyles";
-import { AgentProfileGlyph } from "@/agent-profiles";
-import { ForegroundProviderIcon, MentionProjectIcon } from "@/composer/mention-ui";
 import { extractLinkedClipboardMarkdown } from "@/composer/pasted-text.web";
-import { ICON_SIZE, type Theme } from "@/styles/theme";
+import type { Theme } from "@/styles/theme";
+import { ComposerBadgePill, composerLineHeight } from "@/composer/badge-pill";
 import type { LayoutValue } from "@/components/ui/control-sizing";
 import { isCompactBreakpoint } from "@/constants/layout";
 import { COMPOSER_PADDING_HORIZONTAL, COMPOSER_PADDING_TOP } from "./toolbar-rails";
 import {
+  badgeSpecFromAttrs,
   createBadgeMemory,
   buildBadgeNodeJson,
   buildDocJsonFromPlainText,
@@ -49,7 +45,6 @@ import {
 } from "./composer-editor-model";
 import {
   formatBadgeTooltip,
-  type ComposerBadgeKind,
   type ComposerBadgeSpec,
   type ComposerTextRange,
 } from "@/composer/mentions";
@@ -161,52 +156,14 @@ function ensureComposerEditorStyles(): void {
   vertical-align: top;
   margin-top: 1px;
   margin-inline: 1px;
-}
-
-.paseo-composer-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--paseo-composer-badge-gap);
-  max-width: 100%;
-  height: calc(var(--paseo-composer-line-height) - 2px);
-  padding-inline: var(--paseo-composer-badge-px);
   border-radius: var(--paseo-composer-badge-radius);
-  border: var(--paseo-composer-badge-border-width) solid var(--paseo-composer-badge-border);
-  background: var(--paseo-composer-badge-bg);
-  color: var(--paseo-composer-badge-text);
-  font-size: var(--paseo-composer-badge-font-size);
-  font-weight: var(--paseo-composer-font-weight);
-  line-height: 1;
   user-select: none;
-  white-space: nowrap;
-  box-sizing: border-box;
 }
 
-/* Commands and skills carry a soft accent tint; the label keeps full text contrast. */
-.paseo-composer-badge[data-badge-kind="skill"],
-.paseo-composer-badge[data-badge-kind="command"] {
-  background: color-mix(in srgb, var(--paseo-composer-accent) 16%, var(--paseo-composer-badge-bg));
-  border-color: color-mix(in srgb, var(--paseo-composer-accent) 40%, var(--paseo-composer-badge-border));
-}
-
-.paseo-composer-badge-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  line-height: 0;
-}
-
-.paseo-composer-badge-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 24ch;
-}
-
-.ProseMirror-selectednode .paseo-composer-badge {
-  border-color: var(--paseo-composer-ring);
-  box-shadow: 0 0 0 1px var(--paseo-composer-ring);
+/* Outlines paint above the pill, so the ring covers its border. */
+.ProseMirror-selectednode.paseo-composer-badge-wrapper {
+  outline: 2px solid var(--paseo-composer-ring);
+  outline-offset: -1px;
 }
 `;
   document.head.append(style);
@@ -220,137 +177,23 @@ interface ComposerEditorThemeTokens {
   fontWeight: string;
   uiFontFamily: string;
   monoFontFamily: string;
-  badgeBg: string;
-  badgeBorder: string;
-  badgeText: string;
-  accent: string;
   ring: string;
-  badgeFontSize: number;
   badgeRadius: number;
-  badgeGap: number;
-  badgePaddingX: number;
-  badgeBorderWidth: number;
-  badgeIconSize: number;
   /** The composer padding the host bleeds into; see the host rule. */
   bleedTop: number;
   bleedX: number;
   bleedBottom: number;
 }
 
-const ThemedBadgeSparkles = withUnistyles(Sparkles, (theme: Theme) => ({
-  color: theme.colors.accentBright,
-  size: theme.iconSize.xs,
-}));
-
-const ThemedBadgeCommand = withUnistyles(SquareSlash, (theme: Theme) => ({
-  color: theme.colors.accentBright,
-  size: theme.iconSize.xs,
-}));
-
-const ThemedBadgeFile = withUnistyles(File, (theme: Theme) => ({
-  color: theme.colors.foregroundMuted,
-  size: theme.iconSize.xs,
-}));
-
-const ThemedBadgeFolder = withUnistyles(Folder, (theme: Theme) => ({
-  color: theme.colors.foregroundMuted,
-  size: theme.iconSize.xs,
-}));
-
-const ThemedProfileBadgeIcon = withUnistyles(AgentProfileGlyph, (theme: Theme) => ({
-  size: theme.iconSize.xs,
-}));
-
-function ComposerBadgeIcon({
-  kind,
-  provider,
-  serverId,
-  profileIcon,
-  profileColor,
-  projectRootPath,
-  label,
-}: {
-  kind: ComposerBadgeKind;
-  provider?: string | null;
-  serverId?: string | null;
-  profileIcon?: string | null;
-  profileColor?: string | null;
-  projectRootPath?: string | null;
-  label: string;
-}) {
-  if ((kind === "project" || kind === "workspace") && projectRootPath && serverId) {
-    return (
-      <MentionProjectIcon
-        serverId={serverId}
-        rootPath={projectRootPath}
-        name={label}
-        size={ICON_SIZE.xs}
-      />
-    );
-  }
-  if ((kind === "model" || kind === "agent") && provider) {
-    return (
-      <ForegroundProviderIcon
-        provider={provider}
-        serverId={serverId ?? undefined}
-        size={ICON_SIZE.xs}
-      />
-    );
-  }
-  if (kind === "profile") {
-    return (
-      <ThemedProfileBadgeIcon
-        icon={profileIcon ?? undefined}
-        color={profileColor ?? undefined}
-        provider={provider ?? undefined}
-        serverId={serverId ?? undefined}
-      />
-    );
-  }
-  if (kind === "skill") {
-    return <ThemedBadgeSparkles />;
-  }
-  if (kind === "command") {
-    return <ThemedBadgeCommand />;
-  }
-  if (kind === "directory") {
-    return <ThemedBadgeFolder />;
-  }
-  return <ThemedBadgeFile />;
-}
-
 function ComposerBadgeView({ node }: NodeViewProps) {
-  const kind = (node.attrs.kind as ComposerBadgeKind | undefined) ?? "skill";
-  const label = typeof node.attrs.label === "string" ? node.attrs.label : "";
-  const text = typeof node.attrs.text === "string" ? node.attrs.text : label;
-  const provider = typeof node.attrs.provider === "string" ? node.attrs.provider : null;
-  const serverId = typeof node.attrs.serverId === "string" ? node.attrs.serverId : null;
-  const profileIcon = typeof node.attrs.profileIcon === "string" ? node.attrs.profileIcon : null;
-  const profileColor = typeof node.attrs.profileColor === "string" ? node.attrs.profileColor : null;
-  const projectRootPath =
-    typeof node.attrs.projectRootPath === "string" ? node.attrs.projectRootPath : null;
-
+  const badge = badgeSpecFromAttrs(node.attrs);
   return (
-    <NodeViewWrapper as="span" className="paseo-composer-badge-wrapper">
-      <span
-        className="paseo-composer-badge"
-        data-badge-kind={kind}
-        data-testid={`composer-badge-${kind}`}
-        title={formatBadgeTooltip(text)}
-      >
-        <span className="paseo-composer-badge-icon">
-          <ComposerBadgeIcon
-            kind={kind}
-            provider={provider}
-            serverId={serverId}
-            profileIcon={profileIcon}
-            profileColor={profileColor}
-            projectRootPath={projectRootPath}
-            label={label}
-          />
-        </span>
-        <span className="paseo-composer-badge-label">{label}</span>
-      </span>
+    <NodeViewWrapper
+      as="span"
+      className="paseo-composer-badge-wrapper"
+      title={formatBadgeTooltip(badge.text)}
+    >
+      <ComposerBadgePill badge={badge} />
     </NodeViewWrapper>
   );
 }
@@ -768,16 +611,8 @@ const TiptapEditorInner = forwardRef<ComposerEditorHandle, TiptapEditorInnerProp
           "--paseo-composer-font-family": isMonospace
             ? themeTokens.monoFontFamily
             : themeTokens.uiFontFamily,
-          "--paseo-composer-badge-bg": themeTokens.badgeBg,
-          "--paseo-composer-badge-border": themeTokens.badgeBorder,
-          "--paseo-composer-badge-text": themeTokens.badgeText,
-          "--paseo-composer-accent": themeTokens.accent,
           "--paseo-composer-ring": themeTokens.ring,
-          "--paseo-composer-badge-font-size": `${themeTokens.badgeFontSize}px`,
           "--paseo-composer-badge-radius": `${themeTokens.badgeRadius}px`,
-          "--paseo-composer-badge-gap": `${themeTokens.badgeGap}px`,
-          "--paseo-composer-badge-px": `${themeTokens.badgePaddingX}px`,
-          "--paseo-composer-badge-border-width": `${themeTokens.badgeBorderWidth}px`,
           "--paseo-composer-bleed-top": `${themeTokens.bleedTop}px`,
           "--paseo-composer-bleed-x": `${themeTokens.bleedX}px`,
           "--paseo-composer-bleed-bottom": `${themeTokens.bleedBottom}px`,
@@ -816,21 +651,12 @@ const ThemedTiptapEditor = withUnistyles(TiptapEditorInner, (theme: Theme, rt) =
     color: theme.colors.foreground,
     placeholderColor: theme.colors.foregroundExtraMuted,
     fontSize: theme.fontSize.content,
-    lineHeight: Math.round(theme.fontSize.content * 1.4),
+    lineHeight: composerLineHeight(theme),
     fontWeight: theme.fontWeight.normal,
     uiFontFamily: theme.fontFamily.ui,
     monoFontFamily: theme.fontFamily.mono,
-    badgeBg: theme.colors.surface2,
-    badgeBorder: theme.colors.border,
-    badgeText: theme.colors.foreground,
-    accent: theme.colors.accent,
     ring: theme.colors.ring,
-    badgeFontSize: theme.fontSize.base,
     badgeRadius: theme.borderRadius.md,
-    badgeGap: theme.spacing[1],
-    badgePaddingX: theme.spacing[1.5],
-    badgeBorderWidth: theme.borderWidth[1],
-    badgeIconSize: theme.iconSize.xs,
     bleedTop: layoutValueAt(COMPOSER_PADDING_TOP, rt.breakpoint),
     bleedX: layoutValueAt(COMPOSER_PADDING_HORIZONTAL, rt.breakpoint),
     // The gap between the text surface and the toolbar row in MessageInput's frame.

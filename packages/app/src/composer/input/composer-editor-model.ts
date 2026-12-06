@@ -299,6 +299,28 @@ export function buildBadgeNodeJson(badge: ComposerBadgeSpec): ComposerInlineNode
   };
 }
 
+/** The badge a node's (or the native document's) attributes describe. */
+export function badgeSpecFromAttrs(attrs: Readonly<Record<string, unknown>>): ComposerBadgeSpec {
+  const text = (key: string) => (typeof attrs[key] === "string" ? attrs[key] : undefined);
+  const label = text("label") ?? "";
+  const spec: ComposerBadgeSpec = {
+    kind: (text("kind") as ComposerBadgeSpec["kind"] | undefined) ?? "skill",
+    label,
+    text: text("text") ?? label,
+  };
+  const provider = text("provider");
+  const serverId = text("serverId");
+  const profileIcon = text("profileIcon");
+  const profileColor = text("profileColor");
+  const projectRootPath = text("projectRootPath");
+  if (provider) spec.provider = provider;
+  if (serverId) spec.serverId = serverId;
+  if (profileIcon) spec.profileIcon = profileIcon;
+  if (profileColor) spec.profileColor = profileColor;
+  if (projectRootPath) spec.projectRootPath = projectRootPath;
+  return spec;
+}
+
 const TOKEN_BOUNDARY_BEFORE = /(?:^|[\s([{"'])$/;
 const TOKEN_BOUNDARY_AFTER = /^(?:$|[\s.,;:!?)\]}"'])/;
 
