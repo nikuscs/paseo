@@ -59,14 +59,23 @@ function scoreCommandAutocompleteEntry(
 export function filterAndRankCommandAutocompleteEntries<TEntry extends CommandAutocompleteEntry>(
   entries: readonly TEntry[],
   query: string,
+  pickCounts: Readonly<Record<string, number>> = {},
 ): TEntry[] {
+  // Names come from providers and plugins, so `toString` must not read the inherited function.
+  const pickCount = (entry: TEntry) =>
+    Object.hasOwn(pickCounts, entry.command.name) ? pickCounts[entry.command.name] : 0;
   const normalizedQuery = query.trim().toLowerCase();
   if (normalizedQuery.length === 0) {
     if (entries.every((entry) => entry.source === "client")) return [];
     // Hermes has no `toSorted`.
-    return [...entries].sort(
-      (a, b) => EMPTY_QUERY_SOURCE_ORDER[a.source] - EMPTY_QUERY_SOURCE_ORDER[b.source],
-    );
+    return [...entries].sort((a, b) => {
+      const clientComparison = Number(a.source === "client") - Number(b.source === "client");
+      if (clientComparison !== 0) return clientComparison;
+      return (
+        pickCount(b) - pickCount(a) ||
+        EMPTY_QUERY_SOURCE_ORDER[a.source] - EMPTY_QUERY_SOURCE_ORDER[b.source]
+      );
+    });
   }
 
   const scoredEntries: ScoredCommandAutocompleteEntry<TEntry>[] = [];
@@ -78,6 +87,13 @@ export function filterAndRankCommandAutocompleteEntries<TEntry extends CommandAu
   }
 
   scoredEntries.sort((a, b) => {
+    if (a.score.tier !== b.score.tier) {
+      return a.score.tier - b.score.tier;
+    }
+    const pickComparison = pickCount(b.entry) - pickCount(a.entry);
+    if (pickComparison !== 0) {
+      return pickComparison;
+    }
     const scoreComparison = compareMatchScores(a.score, b.score);
     if (scoreComparison !== 0) {
       return scoreComparison;

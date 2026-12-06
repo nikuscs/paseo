@@ -929,6 +929,39 @@ test.describe("Composer autocomplete", () => {
     }
   });
 
+  test("lists the most picked slash command nearest the composer", async ({ page }) => {
+    await installListCommandsStub(page);
+    const agent = await openReadyMockAgent(page);
+
+    try {
+      await expectComposerVisible(page);
+      const popover = page.getByTestId("composer-autocomplete-popover");
+      for (let pick = 0; pick < 2; pick += 1) {
+        await fillComposerDraft(page, "/history");
+        await popover.getByText("/history", { exact: true }).first().click();
+        await fillComposerDraft(page, "");
+        await expect(popover).toHaveCount(0);
+      }
+
+      await fillComposerDraft(page, "/");
+      await expect(popover.getByText("/history", { exact: true }).first()).toBeVisible({
+        timeout: 30_000,
+      });
+      const layout = await dollarMenuLayout(page);
+      expect(layout.at(-1)).toBe("/history");
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await fillComposerDraft(page, "");
+      await fillComposerDraft(page, "/");
+      await expect(popover.getByText("/history", { exact: true }).first()).toBeVisible({
+        timeout: 30_000,
+      });
+      expect((await dollarMenuLayout(page)).at(-1)).toBe("/history");
+    } finally {
+      await agent.cleanup();
+    }
+  });
+
   test("uses the live input when clicking a slash command", async ({ page }) => {
     await installListCommandsStub(page);
     const agent = await openReadyMockAgent(page);

@@ -33,6 +33,7 @@ import {
 import { orderAutocompleteOptions } from "@/components/ui/autocomplete-utils";
 import { useAutocomplete } from "./use-autocomplete";
 import { useSessionStore } from "@/stores/session-store";
+import { decayedPickScores, useCommandPickCountStore } from "@/stores/command-pick-count-store";
 import { useHostRuntimeClient, useHostRuntimeIsConnected } from "@/runtime/host-runtime";
 import { useProvidersSnapshot } from "@/hooks/use-providers-snapshot";
 import { pluginDisplayName, usePluginList } from "@/plugins/plugin-list";
@@ -278,6 +279,7 @@ interface BuildAutocompleteOptionsInput {
   pluginNames: ReadonlyMap<string, string>;
   isDraftContext: boolean;
   commandFilterQuery: string;
+  commandPickScores: Readonly<Record<string, number>>;
   activeSlashCommand: SlashCommandRange | null;
   activeFileMention: FileMentionRange | null;
   fileSuggestions: DirectorySuggestionEntry[];
@@ -312,6 +314,7 @@ function buildAutocompleteOptions(input: BuildAutocompleteOptionsInput): AgentAu
     const matches = filterAndRankCommandAutocompleteEntries(
       availableCommands,
       input.commandFilterQuery,
+      input.commandPickScores,
     );
     const context = {
       query: input.commandFilterQuery,
@@ -630,6 +633,7 @@ function applyCommandSelection(args: {
 }): void {
   const { selected, current, insertBadge, setUserInput, onAutocompleteApplied } = args;
   if (args.hasExplicitSnapshot && !current.slashCommand) return;
+  useCommandPickCountStore.getState().recordPick(selected.id, Date.now());
   if (
     selected.type === "client_command" &&
     selected.command.execution === "immediate" &&
@@ -1109,6 +1113,12 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
     // Pressing Retry takes focus on web; hand it back so the user keeps typing the command.
     onAutocompleteApplied?.();
   }, [onAutocompleteApplied, retryCommandsQuery]);
+  const commandPicks = useCommandPickCountStore((state) => state.picks);
+  // Scored once as the `/` menu opens, so rows hold still while the user types.
+  const commandPickScores = useMemo(
+    () => (mode === "command" ? decayedPickScores(commandPicks, Date.now()) : {}),
+    [commandPicks, mode],
+  );
   const { options, status } = useMemo<AutocompleteMenu>(
     () =>
       resolveAutocompleteMenu({
@@ -1118,6 +1128,7 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
           buildAutocompleteOptions({
             activeFileMention,
             commandFilterQuery,
+            commandPickScores,
             commands: commandsQuery.commands,
             pluginCommands: pluginClientSlashCommands,
             pluginNames,
@@ -1163,6 +1174,7 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
       agentMentionEntries,
       baseIsVisible,
       commandFilterQuery,
+      commandPickScores,
       commandsEmptyText,
       commandsQuery.commands,
       commandsQuery.error,
