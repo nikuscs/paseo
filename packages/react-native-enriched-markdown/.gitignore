@@ -1,6 +1,7 @@
 # Native assets the postinstall script downloads (see postinstall.mjs).
 /cpp/highlight/vendor/grammars/
 /cpp/highlight/vendor/tree-sitter/
+/cpp/highlight/vendor/generated-*/
 /ios/vendor/
 /ios/vendor.staging/
 /ios/vendor.backup/
