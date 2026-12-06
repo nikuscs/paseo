@@ -1,7 +1,7 @@
 import { Nested } from "../../../../../plugin-examples/sidebar-views/client/nested";
 import { lightTheme } from "@/styles/theme";
 import { toPluginTheme } from "../theme";
-import { createPluginHosts } from "./plugin-hosts";
+import { createPluginHostIds } from "./plugin-hosts";
 import { i18n } from "@/i18n/i18next";
 import { fr } from "@/i18n/resources/fr";
 import React, { act } from "react";
@@ -17,7 +17,7 @@ import {
   type AgentRef,
 } from "@getpaseo/plugin/client";
 import { useSessionStore, type Agent } from "@/stores/session-store";
-import { createPluginClientStateSource, type PluginHostsSource } from "./source";
+import { createPluginClientStateSource, type PluginHostIdsSource } from "./source";
 import { agent, workspace } from "./fixtures";
 
 let root: Root | null = null;
@@ -172,7 +172,7 @@ it("demands every configured host's directory, online or not, and releases it wi
   let hostIds = [hostId];
   let demands = 0;
   const listeners = new Set<() => void>();
-  const hosts = createPluginHosts(() => ({
+  const hosts = createPluginHostIds(() => ({
     getHosts: () => hostIds.map((serverId) => ({ serverId })),
     subscribeHostList: (listener) => {
       listeners.add(listener);
@@ -234,7 +234,7 @@ function waitForInput() {
     return next;
   });
 }
-class TestHosts implements PluginHostsSource {
+class TestHosts implements PluginHostIdsSource {
   private ids: readonly string[] = ["host-1"];
   private listeners = new Set<() => void>();
   getSnapshot = () => this.ids;

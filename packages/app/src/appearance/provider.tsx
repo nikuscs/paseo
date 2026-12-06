@@ -20,8 +20,12 @@ import {
   type PluginThemeOption,
 } from "@/plugins/themes";
 import { useSavedThemeStandIn } from "@/plugins/themes/saved-theme";
-import type { Theme } from "@/styles/theme";
-import { PLUGIN_THEME_NAMES, PLUGIN_THEME_PREFERENCE, THEME_TO_UNISTYLES } from "@/styles/theme";
+import {
+  PLUGIN_THEME_NAMES,
+  PLUGIN_THEME_PREFERENCE,
+  THEME_TO_UNISTYLES,
+  type Theme,
+} from "@/styles/theme";
 import { applyAppearance } from "./apply";
 import { AppearanceSystemBars } from "./system-bars";
 

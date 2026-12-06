@@ -4,7 +4,7 @@ import type { PluginTerminalSnapshot } from "@getpaseo/plugin";
 import { useCreateFlowStore } from "@/stores/create-flow-store";
 import { useSessionStore, type SessionState } from "@/stores/session-store";
 import { normalizeWorkspaceOpaqueId } from "@/utils/workspace-identity";
-import { pluginHosts } from "./plugin-hosts";
+import { pluginHostIds } from "./plugin-hosts";
 import { pluginTerminals } from "./terminals";
 import { entityRefs } from "./refs";
 import {
@@ -14,7 +14,7 @@ import {
 } from "./snapshots";
 
 /** The hosts plugin collections span: every configured host, including offline ones. */
-export interface PluginHostsSource {
+export interface PluginHostIdsSource {
   subscribe(listener: () => void): () => void;
   getSnapshot(): readonly string[];
 }
@@ -136,10 +136,10 @@ function sameSequence<T>(left: readonly T[], right: readonly T[]): boolean {
 /** A host scope only resolves legacy string ids. Ref lookups and collections span hosts. */
 export function createPluginClientStateSource(
   serverId?: string,
-  options: { hosts?: PluginHostsSource; terminals?: PluginTerminalsSource } = {},
+  options: { hosts?: PluginHostIdsSource; terminals?: PluginTerminalsSource } = {},
 ): PluginClientStateSource {
   const terminals = options.terminals ?? pluginTerminals;
-  const hosts = options.hosts ?? pluginHosts;
+  const hosts = options.hosts ?? pluginHostIds;
   const subscribers = new Set<() => void>();
   const terminalSubscribers = new Set<() => void>();
   let releaseTerminals: (() => void) | null = null;

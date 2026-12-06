@@ -27,7 +27,7 @@ import type { ToastApi } from "@/components/toast-host";
 import { ToastApiProvider } from "@/contexts/toast-api-context";
 import { useSessionStore } from "@/stores/session-store";
 import { seedSessionWorkspaces } from "@/test/seed-session";
-import { pluginHosts } from "../client-state/plugin-hosts";
+import { pluginHostIds } from "../client-state/plugin-hosts";
 import { workspace as workspaceFixture } from "../client-state/fixtures";
 import { pluginRegistry } from "../registry";
 import type { InstalledPlugin } from "../types";
@@ -304,7 +304,7 @@ describe("PluginComposerPillItems & ComposerPill", () => {
 
   it("anchors openPopover above the pill on desktop, provides plugin environment, and navigates via openScreen", async () => {
     const pushSpy = vi.spyOn(router, "push").mockImplementation(() => {});
-    vi.spyOn(pluginHosts, "getSnapshot").mockReturnValue(["host-a"]);
+    vi.spyOn(pluginHostIds, "getSnapshot").mockReturnValue(["host-a"]);
     useSessionStore.getState().initializeSession("host-a", null);
     seedSessionWorkspaces(
       "host-a",
@@ -393,7 +393,7 @@ describe("PluginComposerPillItems & ComposerPill", () => {
   });
 
   it("hands the pill's workspaceId and agentId to its popover without a wrapper component", async () => {
-    vi.spyOn(pluginHosts, "getSnapshot").mockReturnValue(["host-a"]);
+    vi.spyOn(pluginHostIds, "getSnapshot").mockReturnValue(["host-a"]);
 
     function ScopedBody({ workspaceId, agentId }: PluginComposerPillPopoverProps) {
       return <Text testID="scoped-popover">{`${workspaceId}:${agentId}`}</Text>;

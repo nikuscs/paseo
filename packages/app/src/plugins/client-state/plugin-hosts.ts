@@ -1,5 +1,5 @@
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
-import type { PluginHostsSource } from "./source";
+import type { PluginHostIdsSource } from "./source";
 
 interface PluginHostsRuntime {
   getHosts(): readonly { serverId: string }[];
@@ -12,12 +12,12 @@ interface PluginHostsRuntime {
  * restores a host's cached directory at once and refreshes it whenever the host is online, so a
  * plugin keeps an offline or reconnecting host's rows instead of losing them until it is back.
  */
-export function createPluginHosts(getRuntime: () => PluginHostsRuntime): PluginHostsSource {
+export function createPluginHostIds(getRuntime: () => PluginHostsRuntime): PluginHostIdsSource {
   let snapshot: readonly string[] = [];
   const listeners = new Set<() => void>();
   let release: (() => void) | null = null;
 
-  const source: PluginHostsSource = {
+  const source: PluginHostIdsSource = {
     getSnapshot() {
       const next = getRuntime()
         .getHosts()
@@ -65,4 +65,4 @@ export function createPluginHosts(getRuntime: () => PluginHostsRuntime): PluginH
   };
   return source;
 }
-export const pluginHosts = createPluginHosts(getHostRuntimeStore);
+export const pluginHostIds = createPluginHostIds(getHostRuntimeStore);
