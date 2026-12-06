@@ -6378,7 +6378,7 @@ export class DaemonClientCore {
   }
 
   async searchFiles(input: FileSearchInput, requestId?: string): Promise<FileSearchResult> {
-    // COMPAT(fileContentSearch): added in v0.3.0, remove gate after 2027-02-10.
+    // COMPAT(fileContentSearch): added in v0.19.4, remove gate after 2027-06-06.
     if (this.lastServerInfoMessage?.features?.fileContentSearch !== true) {
       throw new Error("Workspace content search requires a newer Paseo host");
     }
