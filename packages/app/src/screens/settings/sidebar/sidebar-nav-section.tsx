@@ -85,16 +85,6 @@ function navItemLabel(t: TFunction, item: SidebarNavItem): string {
   return item.kind === "builtin" ? t(builtinSidebarNavLabelKey(item.id)) : item.group.title;
 }
 
-function footerIconIcon(item: SidebarFooterIconItem): NavIconComponent {
-  if (item.kind === "builtin") return FOOTER_ICONS[item.id];
-  const icon = serializablePluginIcon(item.group.targets[0].button.icon);
-  return icon === null ? PLUGIN_ICON : pluginIconComponent(icon);
-}
-
-function footerIconLabel(t: TFunction, item: SidebarFooterIconItem): string {
-  return item.kind === "builtin" ? t(sidebarFooterIconLabelKey(item.id)) : item.group.title;
-}
-
 /** Own component so the row can stay hook-free about which items have a shortcut. */
 function NavItemShortcut({ action }: { action: string | null }): ReactElement | null {
   const chord = useShortcutKeys(action);
@@ -234,12 +224,22 @@ function SidebarItemsCard({ section }: { section: SidebarSection }): ReactElemen
 }
 
 function footerIconRow(t: TFunction, item: SidebarFooterIconItem): SidebarListRowItem {
+  if (item.kind === "builtin") {
+    return {
+      key: item.key,
+      visible: item.visible,
+      label: t(sidebarFooterIconLabelKey(item.id)),
+      Icon: FOOTER_ICONS[item.id],
+      shortcutAction: sidebarFooterIconShortcutAction(item.id),
+    };
+  }
+  const icon = serializablePluginIcon(item.group.targets[0].button.icon);
   return {
     key: item.key,
     visible: item.visible,
-    label: footerIconLabel(t, item),
-    Icon: footerIconIcon(item),
-    shortcutAction: item.kind === "builtin" ? sidebarFooterIconShortcutAction(item.id) : null,
+    label: item.group.title,
+    Icon: icon === null ? PLUGIN_ICON : pluginIconComponent(icon),
+    shortcutAction: null,
   };
 }
 

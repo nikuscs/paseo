@@ -26,7 +26,7 @@ export function resolvePluginSurfacePlaceholder({
   return "unavailable";
 }
 
-export interface PluginCatalogPendingInput {
+interface PluginCatalogPendingInput {
   hostRegistryStatus: HostRegistryStatus;
   connections: ReadonlyMap<string, HostRuntimeConnectionStatus>;
   getCatalogStatus(serverId: string): PluginCatalogStatus;

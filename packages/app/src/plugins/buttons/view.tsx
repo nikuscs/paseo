@@ -331,11 +331,6 @@ const SURFACE_PLACEMENTS: Record<RegisteredPluginButton["placement"], SurfacePla
   "sidebar-footer": { side: "top", align: "start", offset: 8 },
 };
 
-interface ButtonContentsState {
-  hovered: boolean;
-  pressed: boolean;
-}
-
 function ButtonControl<Context extends PluginButtonTarget>({
   view,
   testID,
@@ -380,7 +375,7 @@ function ButtonControl<Context extends PluginButtonTarget>({
     },
     [composer, disabled, entry.open, footer, props.layout.compact],
   );
-  const renderContents = ({ hovered, pressed }: ButtonContentsState) => (
+  const renderContents = ({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => (
     <>
       {footer ? <SidebarFooterIconHighlight visible={pressed || entry.open} /> : null}
       {entry.pending ? (
@@ -388,7 +383,11 @@ function ButtonControl<Context extends PluginButtonTarget>({
           <LoadingSpinner size={14} color={props.theme.colors.foregroundMuted} />
         </View>
       ) : (
-        <ButtonIcon view={view} icon={button.icon} emphasized={footer && hovered && !disabled} />
+        <ButtonIcon
+          view={view}
+          icon={button.icon}
+          emphasized={footer && hovered === true && !disabled}
+        />
       )}
       {label ? (
         <Text numberOfLines={1} style={composer ? styles.composerLabel : styles.label}>
@@ -415,7 +414,7 @@ function ButtonControl<Context extends PluginButtonTarget>({
       style={buttonStyle}
       testID={testID}
     >
-      {({ hovered, pressed }) => renderContents({ hovered: hovered === true, pressed })}
+      {renderContents}
     </MenuTrigger>
   ) : (
     <Pressable
@@ -427,7 +426,7 @@ function ButtonControl<Context extends PluginButtonTarget>({
       style={buttonStyle}
       testID={testID}
     >
-      {({ hovered, pressed }) => renderContents({ hovered: hovered === true, pressed })}
+      {renderContents}
     </Pressable>
   );
   const pages = useMemo(
@@ -780,7 +779,7 @@ export function PluginHeaderButtons({
 }
 
 /** A plugin icon's test ID in the footer row, and on its row in the footer's overflow menu. */
-export function sidebarFooterIconTestID(entry: RegisteredSidebarFooterIcon): string {
+function sidebarFooterIconTestID(entry: RegisteredSidebarFooterIcon): string {
   return `plugin-sidebar-footer-icon-${entry.installation.id}-${entry.id}`;
 }
 

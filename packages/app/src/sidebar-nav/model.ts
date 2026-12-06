@@ -23,7 +23,7 @@ export interface SidebarNavPreference {
 }
 
 /** A built-in entry of a user-ordered sidebar list. */
-export interface BuiltinSidebarListItem<Id extends string> {
+interface BuiltinSidebarListItem<Id extends string> {
   kind: "builtin";
   key: Id;
   id: Id;
@@ -31,7 +31,7 @@ export interface BuiltinSidebarListItem<Id extends string> {
 }
 
 /** A plugin contribution in a user-ordered sidebar list, coalesced across hosts as `group`. */
-export interface PluginSidebarListItem<Group> {
+interface PluginSidebarListItem<Group> {
   kind: "plugin";
   key: string;
   group: Group;
@@ -56,7 +56,7 @@ export type SidebarNavItem<Section extends SidebarSection = SidebarSection> = Si
  * The footer's bottom row of icons in default order. Settings is not listed: it always ends the
  * row, so a phone without the keyboard shortcut can't lose its way into Settings.
  */
-export const SIDEBAR_FOOTER_ICON_IDS = ["add-project", "usage", "hosts", "help"] as const;
+const SIDEBAR_FOOTER_ICON_IDS = ["add-project", "usage", "hosts", "help"] as const;
 
 export type SidebarFooterIconId = (typeof SIDEBAR_FOOTER_ICON_IDS)[number];
 
@@ -133,7 +133,7 @@ function isBuiltinId<Id extends string>(builtinIds: readonly Id[], key: string):
  * A user-ordered list: stored entries first in their stored order, then built-ins and plugin
  * contributions nothing stored yet, visible. Keys that are unknown or not available now are skipped.
  */
-export function resolveSidebarListItems<
+function resolveSidebarListItems<
   Id extends string,
   Group extends { pluginId: string; contributionId: string },
 >(input: {
