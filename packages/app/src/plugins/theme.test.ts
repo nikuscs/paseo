@@ -10,11 +10,7 @@ import {
   parsePluginThemeContribution,
   rememberPluginThemeHost,
 } from "./themes";
-import {
-  parseSavedPluginTheme,
-  savedPluginThemeFor,
-  savedThemeStandIn,
-} from "./themes/saved-theme";
+import { parseSavedPluginTheme, savedThemeStandIn } from "./themes/saved-theme";
 import { toPluginTheme } from "./theme";
 import type { InstalledPlugin } from "./types";
 
@@ -381,7 +377,11 @@ describe("collectPluginThemes", () => {
 
   it("paints the saved theme until its host's catalog loads", () => {
     const option = collectPluginThemes([installed("host-a", [MOCHA])], SUPPORTED)[0];
-    const saved = savedPluginThemeFor(option);
+    const saved = {
+      id: option.id,
+      serverId: option.serverId,
+      contribution: { ...option.contribution, name: option.name },
+    };
     expect(saved).toEqual({ id: option.id, serverId: "host-a", contribution: MOCHA });
     expect(parseSavedPluginTheme(JSON.stringify(saved))).toEqual(saved);
     expect(buildPluginTheme(saved.contribution)).toEqual(option.theme);

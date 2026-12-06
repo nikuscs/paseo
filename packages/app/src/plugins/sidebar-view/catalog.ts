@@ -10,7 +10,7 @@ export interface SidebarViewEntry {
 
 export type SidebarViewResolution =
   | { status: "loading" }
-  | { status: "error"; error: Error }
+  | { status: "error" }
   | { status: "default" }
   | { status: "plugin"; entry: SidebarViewEntry };
 
@@ -43,7 +43,7 @@ export function resolveSidebarView({
   catalogsPending,
 }: ResolveSidebarViewInput): SidebarViewResolution {
   if (selection.status === "loading") return { status: "loading" };
-  if (selection.status === "error") return { status: "error", error: selection.error };
+  if (selection.status === "error") return { status: "error" };
   if (selection.selection === "default") return { status: "default" };
   const entry = sidebarViews(installed).find((view) => view.id === selection.selection);
   if (entry) return { status: "plugin", entry };

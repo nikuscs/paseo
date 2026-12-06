@@ -17,7 +17,7 @@ const savedPluginThemeSchema = z.object({
   serverId: z.string(),
   contribution: pluginThemeContributionSchema,
 });
-export type SavedPluginTheme = z.infer<typeof savedPluginThemeSchema>;
+type SavedPluginTheme = z.infer<typeof savedPluginThemeSchema>;
 
 const SAVED_PLUGIN_THEME_KEY = "@paseo:saved-plugin-theme";
 const SAVED_PLUGIN_THEME_QUERY_KEY = ["saved-plugin-theme"];
@@ -35,36 +35,26 @@ export function parseSavedPluginTheme(raw: string | null): SavedPluginTheme | nu
   return savedPluginThemeSchema.safeParse(value).data ?? null;
 }
 
-export function savedPluginThemeFor(option: PluginThemeOption): SavedPluginTheme {
-  // The resolved name, so the saved copy needs no plugin translations.
-  return {
-    id: option.id,
-    serverId: option.serverId,
-    contribution: { ...option.contribution, name: option.name },
-  };
-}
-
-export interface SavedThemeStandInInput {
-  pluginThemeId: string | null;
-  saved: SavedPluginTheme | null;
-  catalogStatus: PluginCatalogStatus;
-}
-
 /**
  * The saved theme stands in for the selected one until the host that contributed it has loaded
  * its catalog. Once it has, the catalog decides, so a removed or disabled theme falls back.
  */
-export function savedThemeStandIn(input: SavedThemeStandInInput): SavedPluginTheme | null {
-  const { pluginThemeId, saved, catalogStatus } = input;
+export function savedThemeStandIn({
+  pluginThemeId,
+  saved,
+  catalogStatus,
+}: {
+  pluginThemeId: string | null;
+  saved: SavedPluginTheme | null;
+  catalogStatus: PluginCatalogStatus;
+}): SavedPluginTheme | null {
   if (!saved || saved.id !== pluginThemeId) return null;
   return catalogStatus === "ready" ? null : saved;
 }
 
-export type SavedThemeStandInState =
-  | { status: "loading" }
-  | { status: "ready"; theme: Theme | null };
+type SavedThemeStandInState = { status: "loading" } | { status: "ready"; theme: Theme | null };
 
-export interface SavedThemeStandIn {
+interface SavedThemeStandIn {
   state: SavedThemeStandInState;
   /** Saves the theme the catalog resolved, for the next boot. */
   save: (option: PluginThemeOption) => void;
@@ -88,7 +78,12 @@ export function useSavedThemeStandIn(pluginThemeId: string | null): SavedThemeSt
 
   const save = useCallback(
     (option: PluginThemeOption) => {
-      const next = savedPluginThemeFor(option);
+      // The resolved name, so the saved copy needs no plugin translations.
+      const next: SavedPluginTheme = {
+        id: option.id,
+        serverId: option.serverId,
+        contribution: { ...option.contribution, name: option.name },
+      };
       const serialized = JSON.stringify(next);
       const current = queryClient.getQueryData(SAVED_PLUGIN_THEME_QUERY_KEY);
       if (JSON.stringify(current) === serialized) return;

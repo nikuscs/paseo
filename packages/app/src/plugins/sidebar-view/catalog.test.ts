@@ -177,7 +177,6 @@ describe("resolveSidebarView", () => {
   });
 
   it("preserves loading and error states from the selection read", () => {
-    const error = new Error("storage failed");
     expect(
       resolveSidebarView({
         selection: { status: "loading" },
@@ -187,10 +186,10 @@ describe("resolveSidebarView", () => {
     ).toEqual({ status: "loading" });
     expect(
       resolveSidebarView({
-        selection: { status: "error", error },
+        selection: { status: "error", error: new Error("storage failed") },
         installed: [],
         catalogsPending: true,
       }),
-    ).toEqual({ status: "error", error });
+    ).toEqual({ status: "error" });
   });
 });
