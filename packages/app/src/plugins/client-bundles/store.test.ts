@@ -1,11 +1,7 @@
 import { createHash } from "node:crypto";
 import { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { expect, test } from "vitest";
-import {
-  createPluginCatalogCache,
-  createPluginClientBundleStore,
-  type PluginBundleFiles,
-} from "./store";
+import { createPluginClientBundleStore, type PluginBundleFiles } from "./store";
 
 const sha256 = async (contents: string) => createHash("sha256").update(contents).digest("hex");
 
@@ -181,54 +177,3 @@ test.each(["valid", "corrupt", "missing"])(
     }
   },
 );
-
-function catalogEntry(id: string, clientBundle: string, clientBundleHash: string) {
-  return { id, requirements: { paseo: ">=0.0.0" }, clientBundle, clientBundleHash };
-}
-
-test("a cold catalog cache returns each saved entry joined with its verified bundle", async () => {
-  const files = new BundleFiles();
-  const alpha = await bundle("alpha", "alpha code");
-  const beta = await bundle("beta", "beta code");
-  const catalog = [
-    catalogEntry("alpha", alpha.clientBundle, alpha.clientBundleHash),
-    catalogEntry("beta", beta.clientBundle, beta.clientBundleHash),
-  ];
-  await createPluginClientBundleStore(files, sha256).replace([alpha, beta]);
-  await createPluginCatalogCache(files, sha256).save(catalog);
-  // Saved metadata never duplicates the bundle the bundle store already keeps.
-  expect(files.contents.get("catalog.json")).not.toContain("alpha code");
-  expect(await createPluginCatalogCache(files, sha256).load()).toEqual(catalog);
-  // Pruning bundles keeps the catalog.
-  await createPluginClientBundleStore(files, sha256).replace([alpha, beta]);
-  expect(files.contents.has("catalog.json")).toBe(true);
-});
-
-test("a catalog cache leaves out entries whose bundle is missing, changed or tampered with", async () => {
-  const files = new BundleFiles();
-  const kept = await bundle("kept", "kept code");
-  const tampered = await bundle("tampered", "good");
-  const replaced = await bundle("replaced", "new code");
-  await createPluginClientBundleStore(files, sha256).replace([kept, tampered, replaced]);
-  await createPluginCatalogCache(files, sha256).save([
-    catalogEntry("kept", kept.clientBundle, kept.clientBundleHash),
-    catalogEntry("tampered", tampered.clientBundle, tampered.clientBundleHash),
-    catalogEntry("replaced", "old code", await sha256("old code")),
-    catalogEntry("missing", "gone", await sha256("gone")),
-    { id: "legacy", requirements: {}, clientBundle: "no hash" },
-  ]);
-  const tamperedName = [...files.contents.keys()].find((name) => name.startsWith("tampered."))!;
-  files.contents.set(tamperedName, "evil");
-  expect(await createPluginCatalogCache(files, sha256).load()).toEqual([
-    catalogEntry("kept", kept.clientBundle, kept.clientBundleHash),
-  ]);
-});
-
-test("a missing or corrupt catalog cache is empty", async () => {
-  const files = new BundleFiles();
-  expect(await createPluginCatalogCache(files, sha256).load()).toEqual([]);
-  files.contents.set("catalog.json", "{not json");
-  expect(await createPluginCatalogCache(files, sha256).load()).toEqual([]);
-  files.contents.set("catalog.json", JSON.stringify({ id: "not a list" }));
-  expect(await createPluginCatalogCache(files, sha256).load()).toEqual([]);
-});

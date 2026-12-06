@@ -1,13 +1,7 @@
 import type {
-  DaemonClient,
   PluginClientBundle,
   PluginClientBundleStore,
 } from "@getpaseo/client/internal/daemon-client";
-
-type CatalogPlugin = Awaited<ReturnType<DaemonClient["getPluginCatalog"]>>[number];
-
-/** Kept beside the host's bundles; bundle pruning leaves it alone. */
-const CATALOG_FILE = "catalog.json";
 
 /** Each adapter is scoped to one host. Writes publish a complete file/record atomically. */
 export interface PluginBundleFiles {
@@ -53,56 +47,10 @@ export function createPluginClientBundleStore(
         verified.add(name);
       }
       for (const name of await files.list()) {
-        if (retained.has(name) || name === CATALOG_FILE) continue;
+        if (retained.has(name)) continue;
         await files.remove(name);
         verified.delete(name);
       }
-    },
-  };
-}
-
-/** The host's last plugin catalog, so its plugins install before the host connects. */
-export interface PluginCatalogCache {
-  /** Entries whose bundle is still cached and verified; an empty list on any miss. */
-  load(): Promise<CatalogPlugin[]>;
-  save(catalog: readonly CatalogPlugin[]): Promise<void>;
-}
-
-/**
- * Saves each catalog entry without its bundle, which the bundle store already keeps by hash, and
- * joins them again on load. An entry whose bundle is missing, changed or unverified is left out,
- * so a stale or tampered file never becomes executable code.
- */
-export function createPluginCatalogCache(
-  files: PluginBundleFiles,
-  sha256: (contents: string) => Promise<string>,
-): PluginCatalogCache {
-  return {
-    async load() {
-      let saved: unknown;
-      try {
-        saved = JSON.parse(await files.read(CATALOG_FILE));
-      } catch {
-        return [];
-      }
-      if (!Array.isArray(saved)) return [];
-      const bundles = new Map(
-        (await createPluginClientBundleStore(files, sha256).load()).map((bundle) => [
-          bundle.id,
-          bundle,
-        ]),
-      );
-      return saved.flatMap((entry: Partial<CatalogPlugin> | null) => {
-        const bundle = typeof entry?.id === "string" ? bundles.get(entry.id) : undefined;
-        if (!bundle || bundle.clientBundleHash !== entry?.clientBundleHash) return [];
-        return [{ ...entry, clientBundle: bundle.clientBundle } as CatalogPlugin];
-      });
-    },
-    async save(catalog) {
-      const entries = catalog.flatMap(({ clientBundle: _bundle, ...entry }) =>
-        entry.clientBundleHash ? [entry] : [],
-      );
-      await files.writeAtomic(CATALOG_FILE, JSON.stringify(entries));
     },
   };
 }

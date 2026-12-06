@@ -2,7 +2,6 @@ import { CancelledError } from "@tanstack/react-query";
 import type { AudioEngine } from "@/audio";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { fetchProvidersSnapshot } from "@/data/providers-snapshot";
-import type { PluginCatalogCache } from "./client-bundles/store";
 import type { PluginExecutionApprovals } from "./execution-approval/store";
 import type { PluginRegistry } from "./registry";
 import { pluginSettingsKey, pluginSettingsPrefix } from "./settings/query";
@@ -28,8 +27,6 @@ interface CatalogSyncInput {
     "load" | "reconcileHostPlugins" | "clearHostPending" | "subscribe"
   > &
     Partial<Pick<PluginExecutionApprovals, "getDecidedPluginIds" | "pruneHostPlugins">>;
-  /** The host's last catalog on this device, installed before the host connects. */
-  cache?: PluginCatalogCache;
   onCatalogChanged?: () => void;
 }
 
@@ -43,13 +40,12 @@ export function syncPluginCatalog({
   pluginManagementSupported = false,
   registry,
   approvals,
-  cache,
   onCatalogChanged,
 }: CatalogSyncInput): () => void {
   if (supported === null) {
     // Plugin support is unknown until `server_info` arrives; keep status "loading" so cold-launch
     // plugin notification taps wait instead of falling back prematurely.
-    return restoreCachedCatalog({ serverId, client, audio, registry, approvals, cache });
+    return () => {};
   }
   if (!supported || !audio) {
     approvals?.clearHostPending(serverId);
@@ -61,22 +57,11 @@ export function syncPluginCatalog({
   // Keep enforcing local block decisions immediately while disconnected.
   if (!connected) {
     approvals?.clearHostPending(serverId);
-    const stopRestore = restoreCachedCatalog({
-      serverId,
-      client,
-      audio,
-      registry,
-      approvals,
-      cache,
-    });
-    const unsubscribe =
+    return (
       approvals?.subscribe(() => {
         registry.pruneDisallowed?.(serverId);
-      }) ?? (() => {});
-    return () => {
-      stopRestore();
-      unsubscribe();
-    };
+      }) ?? (() => {})
+    );
   }
   registry.setCatalogStatus(serverId, "loading");
   const installationOptions = { client, audio };
@@ -148,11 +133,6 @@ export function syncPluginCatalog({
         }
         latestCatalog = catalog;
         applyCatalog(replacePluginId);
-        cache
-          ?.save(catalog)
-          .catch((error) =>
-            console.warn(`[Plugins] Failed to save catalog for ${serverId}`, error),
-          );
         registry.setCatalogStatus(serverId, "ready");
       } catch (error) {
         if (!cancelled) {
@@ -217,32 +197,5 @@ export function syncPluginCatalog({
     void observation
       .release()
       .catch((error) => console.warn("[Plugins] Failed to release catalog", error));
-  };
-}
-
-/**
- * Installs the host's last catalog from this device while the host is not connected yet, so its
- * plugins (a selected sidebar view included) render from the first frame instead of after the
- * connection and catalog round trip. Only plugins the user already approved evaluate, and nothing
- * prompts. The live catalog replaces it on connect and keeps every unchanged installation.
- */
-function restoreCachedCatalog({
-  serverId,
-  client,
-  audio,
-  registry,
-  approvals,
-  cache,
-}: Pick<CatalogSyncInput, "serverId" | "client" | "audio" | "registry" | "approvals" | "cache">) {
-  const installed = () => registry.getSnapshot().some((plugin) => plugin.serverId === serverId);
-  if (!cache || !audio || installed()) return () => {};
-  let cancelled = false;
-  void (async () => {
-    const [catalog] = await Promise.all([cache.load(), approvals?.load()]);
-    if (cancelled || catalog.length === 0) return;
-    registry.installCatalog(serverId, catalog, { client, audio });
-  })().catch((error) => console.warn(`[Plugins] Failed to restore catalog for ${serverId}`, error));
-  return () => {
-    cancelled = true;
   };
 }
