@@ -87,7 +87,7 @@ const STARTS_WITH_LETTER = /^\p{L}/u;
  * `$5` and `a$b` never open a menu. The query ends at the first space. `allowEmptyQuery`
  * also opens on the bare trigger, for menus worth browsing before typing.
  */
-export function findActiveTriggerMention(input: {
+function findActiveTriggerMention(input: {
   text: string;
   cursorIndex: number;
   trigger: string;

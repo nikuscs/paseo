@@ -20,7 +20,6 @@ import {
   applyModelMentionReplacement,
   buildModelAutocompleteEntries,
   findActiveModelMention,
-  type ModelAutocompleteEntry,
   type ModelMentionRange,
   buildAgentMentionEntries,
   findActiveAgentMention,
@@ -299,10 +298,7 @@ interface BuildAutocompleteOptionsInput {
   commandFilterQuery: string;
   activeSlashCommand: SlashCommandRange | null;
   activeFileMention: FileMentionRange | null;
-  activeModelMention: ModelMentionRange | null;
   fileSuggestions: DirectorySuggestionEntry[];
-  modelEntries: readonly ModelAutocompleteEntry[];
-  serverId: string;
   t: TFunction;
 }
 
@@ -354,16 +350,6 @@ function buildAutocompleteOptions(input: BuildAutocompleteOptionsInput): AgentAu
       entryPath: entry.path,
       mention: activeFileMention,
     }));
-  }
-
-  const activeModelMention = input.activeModelMention;
-  if (input.mode === "model" && activeModelMention) {
-    return buildModelAutocompleteOptions({
-      entries: input.modelEntries,
-      mention: activeModelMention,
-      serverId: input.serverId,
-      t: input.t,
-    });
   }
 
   return [];
@@ -1166,15 +1152,12 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
         buildOptions: () =>
           buildAutocompleteOptions({
             activeFileMention,
-            activeModelMention,
             commandFilterQuery,
             commands: commandsQuery.commands,
             pluginCommands: pluginClientSlashCommands,
             pluginNames,
             activeSlashCommand,
             fileSuggestions: fileSuggestionsQuery.data ?? [],
-            modelEntries,
-            serverId,
             isDraftContext,
             mode,
             t,

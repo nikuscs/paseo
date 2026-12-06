@@ -40,7 +40,7 @@ function ProviderIcon({
 }
 
 /** A provider's brand mark in muted ink, for menu rows. */
-export const MutedProviderIcon = withUnistyles(ProviderIcon, (theme: Theme) => ({
+const MutedProviderIcon = withUnistyles(ProviderIcon, (theme: Theme) => ({
   color: theme.colors.foregroundMuted,
 }));
 
