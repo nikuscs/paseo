@@ -34,15 +34,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { mutedIconColorMapping } from "@/components/ui/icon-color";
 import { SearchField } from "@/components/ui/search-field";
 import { PressHighlight } from "@/components/ui/press-highlight";
-import type { Theme } from "@/styles/theme";
 import { ICON_SIZE } from "@/styles/theme";
 import {
   areAllFileSearchGroupsCollapsed,
   buildFileSearchRows,
   createInitialFileSearchState,
-  DEFAULT_FILE_SEARCH_OPTIONS,
   fileSearchReducer,
   filterCollapsedFileSearchRows,
   splitFileSearchMatchContent,
@@ -53,7 +52,6 @@ import {
 } from "./search-model";
 
 const SEARCH_DEBOUNCE_MS = 300;
-const SEARCH_MAX_RESULTS = 2000;
 
 const ThemedCaseSensitive = withUnistyles(CaseSensitive);
 const ThemedListChevronsDownUp = withUnistyles(ListChevronsDownUp);
@@ -62,18 +60,17 @@ const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 const ThemedRegex = withUnistyles(Regex);
 const ThemedSlidersHorizontal = withUnistyles(SlidersHorizontal);
 const ThemedWholeWord = withUnistyles(WholeWord);
-const mutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 const CASE_SENSITIVE_ICON = (
-  <ThemedCaseSensitive size={ICON_SIZE.sm} uniProps={mutedColorMapping} />
+  <ThemedCaseSensitive size={ICON_SIZE.sm} uniProps={mutedIconColorMapping} />
 );
 const COLLAPSE_ALL_ICON = (
-  <ThemedListChevronsDownUp size={ICON_SIZE.sm} uniProps={mutedColorMapping} />
+  <ThemedListChevronsDownUp size={ICON_SIZE.sm} uniProps={mutedIconColorMapping} />
 );
 const EXPAND_ALL_ICON = (
-  <ThemedListChevronsUpDown size={ICON_SIZE.sm} uniProps={mutedColorMapping} />
+  <ThemedListChevronsUpDown size={ICON_SIZE.sm} uniProps={mutedIconColorMapping} />
 );
-const REGEX_ICON = <ThemedRegex size={ICON_SIZE.sm} uniProps={mutedColorMapping} />;
-const WHOLE_WORD_ICON = <ThemedWholeWord size={ICON_SIZE.sm} uniProps={mutedColorMapping} />;
+const REGEX_ICON = <ThemedRegex size={ICON_SIZE.sm} uniProps={mutedIconColorMapping} />;
+const WHOLE_WORD_ICON = <ThemedWholeWord size={ICON_SIZE.sm} uniProps={mutedIconColorMapping} />;
 
 export interface FileSearchPaneProps {
   client: DaemonClient | null;
@@ -120,7 +117,11 @@ export function FileSearchPane({
 }: FileSearchPaneProps): ReactElement {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
-  const [options, setOptions] = useState<FileSearchOptions>(DEFAULT_FILE_SEARCH_OPTIONS);
+  const [options, setOptions] = useState<FileSearchOptions>({
+    caseSensitive: false,
+    wholeWord: false,
+    useRegex: false,
+  });
   const [state, dispatch] = useReducer(fileSearchReducer, undefined, createInitialFileSearchState);
   const [collapsedPaths, setCollapsedPaths] = useState<ReadonlySet<string>>(() => new Set());
   const requestKeyRef = useRef(0);
@@ -149,7 +150,6 @@ export function FileSearchPane({
           useRegex: options.useRegex,
           includePattern: options.includePattern?.trim() || undefined,
           excludePattern: options.excludePattern?.trim() || undefined,
-          maxResults: SEARCH_MAX_RESULTS,
         })
         .then((result) => dispatch({ type: "success", requestKey, result }))
         .catch((error: unknown) => {
@@ -313,7 +313,7 @@ function SearchOptionsMenu({
         style={searchOptionsTriggerStyle}
         testID="files-search-options"
       >
-        <ThemedSlidersHorizontal size={ICON_SIZE.sm} uniProps={mutedColorMapping} />
+        <ThemedSlidersHorizontal size={ICON_SIZE.sm} uniProps={mutedIconColorMapping} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" width={240} testID="files-search-options-content">
         <DropdownMenuItem
@@ -370,7 +370,7 @@ function FileSearchStateContent({ state, rows, renderRow }: FileSearchStateConte
   if (state.status === "loading") {
     return (
       <View style={styles.centerState}>
-        <ThemedLoadingSpinner size="small" uniProps={mutedColorMapping} />
+        <ThemedLoadingSpinner size="small" uniProps={mutedIconColorMapping} />
         <Text style={styles.stateText}>{t("common.states.loading")}</Text>
       </View>
     );

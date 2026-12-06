@@ -1,17 +1,10 @@
 import type { FileSearchInput, FileSearchResult } from "@getpaseo/client/internal/daemon-client";
+import type { FileSearchMatch } from "@getpaseo/protocol/messages";
 
 export type FileSearchOptions = Pick<
   FileSearchInput,
   "caseSensitive" | "wholeWord" | "useRegex" | "includePattern" | "excludePattern"
 >;
-
-export const DEFAULT_FILE_SEARCH_OPTIONS: FileSearchOptions = {
-  caseSensitive: false,
-  wholeWord: false,
-  useRegex: false,
-  includePattern: undefined,
-  excludePattern: undefined,
-};
 
 export type FileSearchState =
   | { status: "idle"; requestKey: 0 }
@@ -31,7 +24,7 @@ export type FileSearchRow =
       kind: "match";
       key: string;
       path: string;
-      match: FileSearchResult["files"][number]["matches"][number];
+      match: FileSearchMatch;
     };
 
 export interface FileSearchMatchContent {
@@ -57,9 +50,7 @@ export function fileSearchReducer(
   return { status: "error", requestKey: action.requestKey, error: action.error };
 }
 
-export function splitFileSearchMatchContent(
-  match: FileSearchResult["files"][number]["matches"][number],
-): FileSearchMatchContent {
+export function splitFileSearchMatchContent(match: FileSearchMatch): FileSearchMatchContent {
   const snippetStartColumn = match.lineContentStartColumn ?? 1;
   const matchStart = Math.max(0, match.column - snippetStartColumn);
   const matchEnd = Math.min(match.lineContent.length, matchStart + match.matchLength);
