@@ -30,6 +30,7 @@ function installedWithView(serverId: string, pluginId: string, viewId: string): 
     workspaceRowBadgeItems: [],
     filePanels: [],
     composerItems: [],
+    composerPillItems: [],
     newWorkspaceItems: [],
     workspacePanels: [],
     commandCenterItems: [],
@@ -39,6 +40,8 @@ function installedWithView(serverId: string, pluginId: string, viewId: string): 
     timelineTransformers: [],
     timelineRenderers: [],
     notificationOpenHandlers: [],
+    actions: [],
+    keybindings: [],
   };
 }
 
