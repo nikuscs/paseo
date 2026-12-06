@@ -1,10 +1,5 @@
 import { pluginOverviewUrl } from "@getpaseo/protocol/plugin-overview";
-import {
-  isOpenableMentionKind,
-  mentionTagLink,
-  splitMentionTags,
-  type MentionTagSegment,
-} from "@/composer/mentions";
+import { mentionTagLink, splitMentionTags, type MentionTagSegment } from "@/composer/mentions";
 import { classifyAssistantFileLink } from "@/assistant-file-links";
 import { ASSISTANT_FILE_EXTENSIONS } from "@/assistant-file-links/extensions";
 import { normalizeMarkdownHtml } from "./html";
@@ -477,7 +472,10 @@ export function prepareMarkdownSource(
  */
 function renderMentionTag(tag: MentionTagSegment): string {
   const name = escapeMarkdownText(tag.name);
-  return isOpenableMentionKind(tag.kind) ? `[${name}](<${mentionTagLink(tag)}>)` : name;
+  if (tag.kind === "agent" || tag.kind === "workspace" || tag.kind === "project") {
+    return `[${name}](<${mentionTagLink(tag)}>)`;
+  }
+  return name;
 }
 
 function escapeMarkdownText(text: string): string {

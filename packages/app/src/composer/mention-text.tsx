@@ -65,7 +65,7 @@ export const MentionText = memo(function MentionText({
   });
   // Screen readers read each badge by its name, as the message shows it.
   const accessibilityLabel = segments
-    .map((segment) => (segment.type === "text" ? segment.text : sentBadge(segment, serverId).label))
+    .map((segment) => (segment.type === "text" ? segment.text : segment.name))
     .join("");
   return (
     <AppearanceText

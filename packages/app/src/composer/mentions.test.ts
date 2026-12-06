@@ -6,13 +6,8 @@ import {
   filterAndRankModelAutocompleteEntries,
   findActiveAgentMention,
   findActiveModelMention,
-  formatAgentMentionText,
   formatBadgeTooltip,
   formatMentionTag,
-  formatModelMentionText,
-  formatProfileMentionText,
-  formatProjectMentionText,
-  formatWorkspaceMentionText,
   opensProjectWorkspaces,
   parseMentionSegments,
   projectMentionSlug,
@@ -63,10 +58,10 @@ describe("model-mention-autocomplete", () => {
   });
 
   it("wraps models and profiles as [[kind:ref|name]] tags", () => {
-    expect(formatModelMentionText("codex", "gpt-5.4", "GPT-5.4")).toBe(
+    expect(formatMentionTag("model", "codex/gpt-5.4", "GPT-5.4")).toBe(
       "[[model:codex/gpt-5.4|GPT-5.4]]",
     );
-    expect(formatProfileMentionText("p1", "Fast [Reviewer] | 2")).toBe(
+    expect(formatMentionTag("profile", "p1", "Fast [Reviewer] | 2")).toBe(
       "[[profile:p1|Fast (Reviewer) / 2]]",
     );
   });
@@ -230,9 +225,11 @@ describe("agent-mention-autocomplete", () => {
   });
 
   it("formats references with a readable name and the id or folder", () => {
-    expect(formatAgentMentionText("Fix login", "abc-123")).toBe("[[agent:abc-123|Fix login]]");
-    expect(formatProjectMentionText("paseo", "/repo/paseo")).toBe("[[project:/repo/paseo|paseo]]");
-    expect(formatWorkspaceMentionText("feat/login", "/worktrees/login")).toBe(
+    expect(formatMentionTag("agent", "abc-123", "Fix login")).toBe("[[agent:abc-123|Fix login]]");
+    expect(formatMentionTag("project", "/repo/paseo", "paseo")).toBe(
+      "[[project:/repo/paseo|paseo]]",
+    );
+    expect(formatMentionTag("workspace", "/worktrees/login", "feat/login")).toBe(
       "[[workspace:/worktrees/login|feat/login]]",
     );
   });

@@ -50,18 +50,6 @@ export interface ComposerTextRange {
   end: number;
 }
 
-export function isRangeOverlappingAny(
-  range: ComposerTextRange,
-  occupied: readonly ComposerTextRange[],
-): boolean {
-  for (const item of occupied) {
-    if (range.start < item.end && range.end > item.start) {
-      return true;
-    }
-  }
-  return false;
-}
-
 /** Hover text for a badge: what it points at (id, folder, model or path), without the wrapper. */
 export function formatBadgeTooltip(text: string): string {
   const tag = /^\[\[[a-z]+:([^|\]]+)\|[^\]]*\]\]$/.exec(text);
@@ -124,15 +112,13 @@ function compactSearchText(value: string): string {
  * with spaces and punctuation dropped. Only fields that contain the whole compacted query
  * count; a letter-by-letter match across a long title is noise.
  */
-export function scoreCompactFields(query: string, fields: readonly string[]): MatchScore | null {
+function scoreFields(query: string, fields: string[]): MatchScore | null {
+  const direct = scoreTextFields(query, fields);
+  if (direct) return direct;
   const compactQuery = compactSearchText(query);
   if (compactQuery.length === 0) return null;
   const containing = fields.map(compactSearchText).filter((field) => field.includes(compactQuery));
   return containing.length > 0 ? scoreTextFields(compactQuery, containing) : null;
-}
-
-function scoreFields(query: string, fields: string[]): MatchScore | null {
-  return scoreTextFields(query, fields) ?? scoreCompactFields(query, fields);
 }
 
 // The `[[kind:ref|name]]` tag
@@ -248,11 +234,6 @@ export function parseMentionSegments(text: string): MentionSegment[] {
 
 const MENTION_LINK_SCHEME = "paseo-tag:";
 
-/** Kinds that open something when tapped in a reply; models and profiles read as plain names. */
-export function isOpenableMentionKind(kind: MentionTagKind): boolean {
-  return kind === "agent" || kind === "workspace" || kind === "project";
-}
-
 /** The link a reply uses for a tag: `paseo-tag:agent/<id>`. */
 export function mentionTagLink(tag: MentionTagSegment): string {
   return `${MENTION_LINK_SCHEME}${tag.kind}/${encodeURIComponent(tag.ref)}`;
@@ -310,16 +291,6 @@ export function findActiveModelMention(input: {
   cursorIndex: number;
 }): ModelMentionRange | null {
   return findActiveTriggerMention({ ...input, trigger: "#" });
-}
-
-/** `[[model:codex/gpt-5.4|GPT-5.4]]` */
-export function formatModelMentionText(provider: string, modelId: string, label: string): string {
-  return formatMentionTag("model", `${provider}/${modelId.trim()}`, label);
-}
-
-/** `[[profile:<id>|Opus 5.5 Medium]]`: the id resolves through Paseo's profile list. */
-export function formatProfileMentionText(profileId: string, name: string): string {
-  return formatMentionTag("profile", profileId, name);
 }
 
 export function applyModelMentionReplacement(input: ApplyModelMentionReplacementInput): string {
@@ -423,7 +394,8 @@ export function buildModelAutocompleteEntries(input: {
       providerLabel,
       modelId: profile.model ?? undefined,
       description: describeProfileEntry(profile, providerLabel, snapshotList),
-      emitText: formatProfileMentionText(profile.id, profile.name),
+      // `[[profile:<id>|Opus 5.5 Medium]]`: the id resolves through Paseo's profile list.
+      emitText: formatMentionTag("profile", profile.id, profile.name),
       isCurrentProvider: profile.provider === input.currentProvider,
       profileIcon: profile.icon ?? undefined,
       profileColor: profile.color ?? undefined,
@@ -444,7 +416,12 @@ export function buildModelAutocompleteEntries(input: {
         modelId: model.id,
         // The row tag already names the provider; show the id only when the label hides it.
         description: model.label && model.label !== model.id ? model.id : undefined,
-        emitText: formatModelMentionText(snapshot.provider, model.id, model.label || model.id),
+        // `[[model:codex/gpt-5.4|GPT-5.4]]`
+        emitText: formatMentionTag(
+          "model",
+          `${snapshot.provider}/${model.id.trim()}`,
+          model.label || model.id,
+        ),
         isCurrentProvider: snapshot.provider === input.currentProvider,
       });
     }
@@ -520,21 +497,6 @@ export function findActiveAgentMention(input: {
   return findActiveTriggerMention({ ...input, trigger: "$", allowEmptyQuery: true });
 }
 
-/** `[[agent:3c0d8390-…|Fix login]]`: the id lets the receiving agent message it through Paseo. */
-export function formatAgentMentionText(title: string, agentId: string): string {
-  return formatMentionTag("agent", agentId, title);
-}
-
-/** `[[workspace:/Users/me/.paseo/worktrees/…|feat/login]]`: the checkout to work in. */
-export function formatWorkspaceMentionText(name: string, directory: string): string {
-  return formatMentionTag("workspace", directory, name);
-}
-
-/** `[[project:/Users/me/projects/paseo|paseo]]` */
-export function formatProjectMentionText(name: string, rootPath: string): string {
-  return formatMentionTag("project", rootPath, name);
-}
-
 function projectName(project: MentionableProject): string {
   return project.projectCustomName?.trim() || project.projectDisplayName;
 }
@@ -585,7 +547,8 @@ function buildAgentEntries(input: BuildAgentMentionEntriesInput): AgentMentionEn
         workspace ? workspaceName(workspace) : null,
         project ? projectName(project) : null,
       ]),
-      emitText: formatAgentMentionText(label, agent.id),
+      // `[[agent:3c0d8390-…|Fix login]]`: the id lets the receiving agent message it through Paseo.
+      emitText: formatMentionTag("agent", agent.id, label),
       provider: agent.provider,
       isRunning: agent.status === "running",
       isCurrentWorkspace:
@@ -610,7 +573,8 @@ function buildWorkspaceEntries(input: BuildAgentMentionEntriesInput): AgentMenti
         project ? projectName(project) : null,
         shortenPath(workspace.workspaceDirectory),
       ]),
-      emitText: formatWorkspaceMentionText(name, workspace.workspaceDirectory),
+      // `[[workspace:/Users/me/.paseo/worktrees/…|feat/login]]`: the checkout to work in.
+      emitText: formatMentionTag("workspace", workspace.workspaceDirectory, name),
       directory: shortenPath(workspace.workspaceDirectory),
       projectRootPath: project?.projectRootPath ?? workspace.workspaceDirectory,
       projectId: workspace.projectId,
@@ -634,7 +598,8 @@ function buildProjectEntries(input: BuildAgentMentionEntriesInput): AgentMention
       id: `project:${project.projectId}`,
       label: name,
       description: shortenPath(project.projectRootPath),
-      emitText: formatProjectMentionText(name, project.projectRootPath),
+      // `[[project:/Users/me/projects/paseo|paseo]]`
+      emitText: formatMentionTag("project", project.projectRootPath, name),
       projectRootPath: project.projectRootPath,
       projectId: project.projectId,
       projectSlug: projectMentionSlug(project.projectRootPath),

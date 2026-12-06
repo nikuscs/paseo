@@ -14,7 +14,6 @@ import {
   type ModelAutocompleteOption,
 } from "@/composer/mention-ui";
 import {
-  isRangeOverlappingAny,
   type ComposerBadgeSpec,
   type ComposerTextRange,
   applyModelMentionReplacement,
@@ -127,7 +126,7 @@ function excludeOccupiedRange<TRange extends ComposerTextRange>(
   occupied: readonly ComposerTextRange[],
 ): TRange | null {
   if (!range || occupied.length === 0) return range;
-  return isRangeOverlappingAny(range, occupied) ? null : range;
+  return occupied.some((item) => range.start < item.end && range.end > item.start) ? null : range;
 }
 
 function resolveAgentAutocompleteSnapshot(input: {
