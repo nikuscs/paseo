@@ -522,7 +522,7 @@ export interface AgentMentionEntry {
   /** Open workspaces in this project; more than one makes picking the project open them. */
   workspaceCount?: number;
   isRunning?: boolean;
-  isCurrentWorkspace?: boolean;
+  /** Latest activity, in ms: how recently this agent, workspace or project was used. */
   lastActivityAt?: number;
 }
 
@@ -545,6 +545,7 @@ export interface MentionableWorkspace {
   workspaceDirectory: string;
   background?: boolean;
   archivingAt?: string | null;
+  activityAt?: Date | null;
   lastUserMessageAt?: Date | null;
 }
 
@@ -560,7 +561,7 @@ export function findActiveAgentMention(input: {
   text: string;
   cursorIndex: number;
 }): TriggerMentionRange | null {
-  // A bare `$` lists the closest agents and every project.
+  // A bare `$` lists the latest agents and every project.
   return findActiveTriggerMention({ ...input, trigger: "$", allowEmptyQuery: true });
 }
 
@@ -591,7 +592,6 @@ interface BuildAgentMentionEntriesInput {
   workspaces: ReadonlyMap<string, MentionableWorkspace>;
   projects: ReadonlyMap<string, MentionableProject>;
   currentAgentId: string;
-  currentWorkspaceId: string | undefined;
   untitledAgentLabel: string;
 }
 
@@ -599,9 +599,12 @@ function joinParts(parts: ReadonlyArray<string | null>): string {
   return parts.filter((part): part is string => Boolean(part)).join(" · ");
 }
 
-function buildAgentEntries(input: BuildAgentMentionEntriesInput): AgentMentionEntry[] {
+function buildAgentEntries(
+  input: BuildAgentMentionEntriesInput,
+  agents: readonly MentionableAgent[],
+): AgentMentionEntry[] {
   const entries: AgentMentionEntry[] = [];
-  for (const agent of input.agents) {
+  for (const agent of agents) {
     if (agent.id === input.currentAgentId || agent.archivedAt || agent.background) continue;
     const label = agent.title?.trim() || input.untitledAgentLabel;
     const workspace = agent.workspaceId ? input.workspaces.get(agent.workspaceId) : undefined;
@@ -618,15 +621,22 @@ function buildAgentEntries(input: BuildAgentMentionEntriesInput): AgentMentionEn
       emitText: formatMentionTag("agent", agent.id, label),
       provider: agent.provider,
       isRunning: agent.status === "running",
-      isCurrentWorkspace:
-        input.currentWorkspaceId !== undefined && agent.workspaceId === input.currentWorkspaceId,
       lastActivityAt: agent.lastActivityAt.getTime(),
     });
   }
   return entries;
 }
 
-function buildWorkspaceEntries(input: BuildAgentMentionEntriesInput): AgentMentionEntry[] {
+function buildWorkspaceEntries(
+  input: BuildAgentMentionEntriesInput,
+  agents: readonly MentionableAgent[],
+): AgentMentionEntry[] {
+  const agentActivity = new Map<string, number>();
+  for (const agent of agents) {
+    if (!agent.workspaceId || agent.archivedAt || agent.background) continue;
+    const at = agent.lastActivityAt.getTime();
+    agentActivity.set(agent.workspaceId, Math.max(agentActivity.get(agent.workspaceId) ?? 0, at));
+  }
   const entries: AgentMentionEntry[] = [];
   for (const workspace of input.workspaces.values()) {
     if (!isListedWorkspace(workspace)) continue;
@@ -645,18 +655,29 @@ function buildWorkspaceEntries(input: BuildAgentMentionEntriesInput): AgentMenti
       directory: shortenPath(workspace.workspaceDirectory),
       projectRootPath: project?.projectRootPath ?? workspace.workspaceDirectory,
       projectId: workspace.projectId,
-      isCurrentWorkspace: workspace.id === input.currentWorkspaceId,
-      lastActivityAt: workspace.lastUserMessageAt?.getTime(),
+      lastActivityAt: Math.max(
+        workspace.activityAt?.getTime() ?? 0,
+        workspace.lastUserMessageAt?.getTime() ?? 0,
+        agentActivity.get(workspace.id) ?? 0,
+      ),
     });
   }
   return entries;
 }
 
-function buildProjectEntries(input: BuildAgentMentionEntriesInput): AgentMentionEntry[] {
+function buildProjectEntries(
+  input: BuildAgentMentionEntriesInput,
+  workspaceEntries: readonly AgentMentionEntry[],
+): AgentMentionEntry[] {
   const workspaceCounts = new Map<string, number>();
-  for (const workspace of input.workspaces.values()) {
-    if (!isListedWorkspace(workspace)) continue;
+  const activity = new Map<string, number>();
+  for (const workspace of workspaceEntries) {
+    if (!workspace.projectId) continue;
     workspaceCounts.set(workspace.projectId, (workspaceCounts.get(workspace.projectId) ?? 0) + 1);
+    activity.set(
+      workspace.projectId,
+      Math.max(activity.get(workspace.projectId) ?? 0, workspace.lastActivityAt ?? 0),
+    );
   }
   return [...input.projects.values()].map((project) => {
     const name = projectName(project);
@@ -671,6 +692,7 @@ function buildProjectEntries(input: BuildAgentMentionEntriesInput): AgentMention
       projectId: project.projectId,
       projectSlug: projectMentionSlug(project.projectRootPath),
       workspaceCount: workspaceCounts.get(project.projectId) ?? 0,
+      lastActivityAt: activity.get(project.projectId),
     };
   });
 }
@@ -678,27 +700,19 @@ function buildProjectEntries(input: BuildAgentMentionEntriesInput): AgentMention
 export function buildAgentMentionEntries(
   input: BuildAgentMentionEntriesInput,
 ): AgentMentionEntry[] {
+  const agents = [...input.agents];
+  const workspaceEntries = buildWorkspaceEntries(input, agents);
   return [
-    ...buildAgentEntries(input),
-    ...buildWorkspaceEntries(input),
-    ...buildProjectEntries(input),
+    ...buildAgentEntries(input, agents),
+    ...workspaceEntries,
+    ...buildProjectEntries(input, workspaceEntries),
   ];
 }
 
 const EMPTY_QUERY_AGENT_LIMIT = 8;
 
-/** With no query: agents in this workspace, running agents, recent agents, then projects by name. */
-function defaultRank(entry: AgentMentionEntry): number {
-  if (entry.kind === "project") return 4;
-  if (entry.kind === "workspace") return 3;
-  if (entry.isCurrentWorkspace) return 0;
-  if (entry.isRunning) return 1;
-  return 2;
-}
-
+/** Latest activity first; the label settles ties so the order is stable. */
 function compareDefault(a: AgentMentionEntry, b: AgentMentionEntry): number {
-  const rank = defaultRank(a) - defaultRank(b);
-  if (rank !== 0) return rank;
   const recency = (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0);
   if (recency !== 0) return recency;
   return a.label.localeCompare(b.label);
@@ -767,7 +781,7 @@ export function opensProjectWorkspaces(entry: AgentMentionEntry, query: string):
 
 /**
  * Top level: agents and projects, plus workspaces whose name matches what you typed.
- * Scoped (`paseo/…`): that project's workspaces by recent use, then the whole project.
+ * Scoped (`paseo/…`): that project's workspaces by latest activity, then the whole project.
  */
 export function filterAndRankAgentMentionEntries(
   entries: readonly AgentMentionEntry[],
@@ -788,7 +802,7 @@ export function filterAndRankAgentMentionEntries(
 
   const normalizedQuery = query.trim().toLowerCase();
   if (normalizedQuery.length === 0) {
-    // A busy host has dozens of agents; the closest few lead and every project stays in reach.
+    // A busy host has dozens of agents; the latest few lead and every project stays in reach.
     const agents = entries
       .filter((entry) => entry.kind === "agent")
       .sort(compareDefault)

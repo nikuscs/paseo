@@ -908,34 +908,33 @@ function resolveFileQueryEnabled(input: {
 
 const EMPTY_AGENT_MENTION_ENTRIES: AgentMentionEntry[] = [];
 
-/** Every open agent and project on this host, read only while the `$` menu is open. */
+/**
+ * Every open agent and project on this host, read from the store once when the `$` menu opens and
+ * kept until it closes. Rows rank by latest activity, which running agents keep changing: a live
+ * subscription would reorder the menu under the highlighted row. The only thing watched while open
+ * is whether the host has anything to list, so a menu opened before the host loaded fills in.
+ */
 function useAgentMentionEntries(input: {
   enabled: boolean;
   serverId: string;
   agentId: string;
   untitledAgentLabel: string;
 }): AgentMentionEntry[] {
-  // Select the three maps, not the session: the session object changes on every streamed event.
-  const agents = useSessionStore((state) =>
-    input.enabled ? state.sessions[input.serverId]?.agents : undefined,
-  );
-  const workspaces = useSessionStore((state) =>
-    input.enabled ? state.sessions[input.serverId]?.workspaces : undefined,
-  );
-  const projects = useSessionStore((state) =>
-    input.enabled ? state.sessions[input.serverId]?.projects : undefined,
-  );
+  const hasHostData = useSessionStore((state) => {
+    const session = input.enabled ? state.sessions[input.serverId] : undefined;
+    return session !== undefined && (session.agents.size > 0 || session.projects.size > 0);
+  });
   return useMemo(() => {
-    if (!agents || !workspaces || !projects) return EMPTY_AGENT_MENTION_ENTRIES;
+    const session = hasHostData ? useSessionStore.getState().sessions[input.serverId] : undefined;
+    if (!session) return EMPTY_AGENT_MENTION_ENTRIES;
     return buildAgentMentionEntries({
-      agents: agents.values(),
-      workspaces,
-      projects,
+      agents: session.agents.values(),
+      workspaces: session.workspaces,
+      projects: session.projects,
       currentAgentId: input.agentId,
-      currentWorkspaceId: agents.get(input.agentId)?.workspaceId,
       untitledAgentLabel: input.untitledAgentLabel,
     });
-  }, [agents, workspaces, projects, input.agentId, input.untitledAgentLabel]);
+  }, [hasHostData, input.serverId, input.agentId, input.untitledAgentLabel]);
 }
 
 export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAutocompleteResult {

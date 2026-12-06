@@ -247,7 +247,6 @@ describe("agent-mention-autocomplete", () => {
       workspaces,
       projects,
       currentAgentId: "me",
-      currentWorkspaceId: "w-main",
       untitledAgentLabel: "Untitled agent",
     });
 
@@ -282,17 +281,27 @@ describe("agent-mention-autocomplete", () => {
     });
   });
 
-  it("lists agents here, running, recent, then projects; workspaces only when typed", () => {
+  it("lists the latest agents, then projects by latest activity; workspaces only when typed", () => {
     const entries = buildAgentMentionEntries({
       agents: [
-        agent({ id: "old", title: "Old idle", workspaceId: "w-blog" }),
-        agent({ id: "run", title: "Busy", workspaceId: "w-blog", status: "running" }),
-        agent({ id: "here", title: "Sibling", workspaceId: "w-main" }),
+        agent({ id: "old", title: "Old idle", workspaceId: "w-blog", lastActivityAt: new Date(1) }),
+        agent({
+          id: "run",
+          title: "Busy",
+          workspaceId: "w-blog",
+          status: "running",
+          lastActivityAt: new Date(2),
+        }),
+        agent({
+          id: "here",
+          title: "Sibling",
+          workspaceId: "w-main",
+          lastActivityAt: new Date(9),
+        }),
       ],
       workspaces,
       projects,
       currentAgentId: "me",
-      currentWorkspaceId: "w-main",
       untitledAgentLabel: "Untitled agent",
     });
 
@@ -300,8 +309,8 @@ describe("agent-mention-autocomplete", () => {
       "agent:here",
       "agent:run",
       "agent:old",
-      "project:p-blog",
       "project:p-paseo",
+      "project:p-blog",
     ]);
     expect(filterAndRankAgentMentionEntries(entries, "composer").map((entry) => entry.id)).toEqual([
       "workspace:w-feat",
@@ -312,13 +321,93 @@ describe("agent-mention-autocomplete", () => {
     expect(filterAndRankAgentMentionEntries(entries, "zzzz")).toEqual([]);
   });
 
+  it("dates a workspace by its latest signal and a project by its latest workspace", () => {
+    const entries = buildAgentMentionEntries({
+      agents: [
+        agent({ id: "me", workspaceId: "w-main", lastActivityAt: new Date(40) }),
+        agent({ id: "a1", workspaceId: "w-feat", lastActivityAt: new Date(7) }),
+        agent({
+          id: "gone",
+          workspaceId: "w-blog",
+          archivedAt: new Date(1),
+          lastActivityAt: new Date(900),
+        }),
+        agent({
+          id: "bg",
+          workspaceId: "w-blog",
+          background: true,
+          lastActivityAt: new Date(900),
+        }),
+      ],
+      workspaces: new Map([
+        ...workspaces,
+        [
+          "w-blog",
+          {
+            id: "w-blog",
+            name: "main",
+            projectId: "p-blog",
+            workspaceDirectory: "/repo/blog",
+            activityAt: new Date(20),
+            lastUserMessageAt: new Date(30),
+          },
+        ],
+      ]),
+      projects,
+      currentAgentId: "me",
+      untitledAgentLabel: "Untitled agent",
+    });
+    const activity = (id: string) => entries.find((entry) => entry.id === id)?.lastActivityAt;
+
+    // The current agent dates its own workspace.
+    expect(activity("workspace:w-main")).toBe(40);
+    // The agent (7) is newer than the workspace's last user message (5).
+    expect(activity("workspace:w-feat")).toBe(7);
+    // Archived and background agents do not count; the message (30) beats the activity (20).
+    expect(activity("workspace:w-blog")).toBe(30);
+    expect(activity("project:p-paseo")).toBe(40);
+    expect(activity("project:p-blog")).toBe(30);
+    // A closing workspace is not listed.
+    expect(activity("workspace:w-hidden")).toBeUndefined();
+    expect(filterAndRankAgentMentionEntries(entries, "paseo/").map((e) => e.id)).toEqual([
+      "workspace:w-main",
+      "workspace:w-feat",
+      "project:p-paseo",
+    ]);
+  });
+
+  it("orders each kind by latest activity, then label, and ties on a query by activity", () => {
+    const entries = buildAgentMentionEntries({
+      agents: [
+        agent({ id: "x1", title: "Tidy A", lastActivityAt: new Date(1) }),
+        agent({ id: "x2", title: "Tidy B", lastActivityAt: new Date(3) }),
+        agent({ id: "x3", title: "Tidy C", lastActivityAt: new Date(3) }),
+      ],
+      workspaces: new Map(),
+      projects: new Map(),
+      currentAgentId: "me",
+      untitledAgentLabel: "Untitled agent",
+    });
+
+    expect(filterAndRankAgentMentionEntries(entries, "").map((e) => e.id)).toEqual([
+      "agent:x2",
+      "agent:x3",
+      "agent:x1",
+    ]);
+    // Equal match scores fall back to latest activity.
+    expect(filterAndRankAgentMentionEntries(entries, "tidy").map((e) => e.id)).toEqual([
+      "agent:x2",
+      "agent:x3",
+      "agent:x1",
+    ]);
+  });
+
   it("does not match a query spread letter by letter across a long title", () => {
     const entries = buildAgentMentionEntries({
       agents: [agent({ id: "long", title: 'agent said we cant "slop" with the base line?' })],
       workspaces: new Map(),
       projects: new Map(),
       currentAgentId: "me",
-      currentWorkspaceId: undefined,
       untitledAgentLabel: "Untitled agent",
     });
 
@@ -334,7 +423,6 @@ describe("agent-mention-autocomplete", () => {
       workspaces,
       projects,
       currentAgentId: "me",
-      currentWorkspaceId: undefined,
       untitledAgentLabel: "Untitled agent",
     });
     const paseo = entries.find((entry) => entry.id === "project:p-paseo")!;
@@ -366,14 +454,13 @@ describe("agent-mention-autocomplete", () => {
       workspaces,
       projects,
       currentAgentId: "me",
-      currentWorkspaceId: undefined,
       untitledAgentLabel: "Untitled agent",
     });
 
     const ids = filterAndRankAgentMentionEntries(entries, "").map((entry) => entry.id);
     expect(ids.filter((id) => id.startsWith("agent:"))).toHaveLength(8);
     expect(ids[0]).toBe("agent:a11");
-    expect(ids.slice(-2)).toEqual(["project:p-blog", "project:p-paseo"]);
+    expect(ids.slice(-2)).toEqual(["project:p-paseo", "project:p-blog"]);
   });
 
   it("ranks name matches above matches on the second line", () => {
@@ -384,13 +471,12 @@ describe("agent-mention-autocomplete", () => {
       ]),
       projects,
       currentAgentId: "me",
-      currentWorkspaceId: undefined,
       untitledAgentLabel: "Untitled agent",
     });
 
     expect(filterAndRankAgentMentionEntries(entries, "b").map((entry) => entry.id)).toEqual([
-      "workspace:w-bot",
       "project:p-blog",
+      "workspace:w-bot",
       "agent:ally",
     ]);
   });
