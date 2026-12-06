@@ -31,6 +31,8 @@ export interface ResolveThemeCatalogInput {
   theme: ThemePreference;
   pluginThemes: readonly PluginThemeOption[];
   selectedPluginTheme: PluginThemeOption | null;
+  /** A plugin theme is on screen, including a saved one whose host has not loaded yet. */
+  isPluginThemePainted: boolean;
   labelForBuiltIn: (name: BuiltInThemePreference) => string;
   onSelectBuiltIn: (name: BuiltInThemePreference) => void;
   onSelectPlugin: (option: PluginThemeOption) => void;
@@ -53,7 +55,7 @@ export function resolveThemeCatalog(input: ResolveThemeCatalogInput): ThemeCatal
     swatch: "swatch" in option ? option.swatch : null,
     colorScheme: "theme" in option ? option.theme.colorScheme : null,
     previewTheme: "theme" in option ? option.theme : "system",
-    selected: input.selectedPluginTheme === null && builtInValue === option.name,
+    selected: !input.isPluginThemePainted && builtInValue === option.name,
     select: () => input.onSelectBuiltIn(option.name),
   }));
 

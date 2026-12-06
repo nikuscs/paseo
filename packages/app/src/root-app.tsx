@@ -7,6 +7,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { queryClient } from "@/data/query-client";
 import { I18nProvider } from "@/i18n/provider";
 import { installRouteLeavePopStateGuard } from "@/navigation/route-leave-guard";
+import { installWorkspaceRouteHistory } from "@/navigation/workspace-route-history";
 import { RootErrorBoundary } from "@/components/root-error-boundary";
 import { KeyboardRoot } from "@/keyboard";
 
@@ -26,9 +27,11 @@ export function RootApp() {
 }
 
 export function RootRouter({ context: routes }: Pick<ComponentProps<typeof ExpoRoot>, "context">) {
-  // Attach the web popstate guard before ExpoRoot's effect registers its history listener.
+  // Attach the web popstate guard and workspace history coordinator before ExpoRoot's effect
+  // registers its own history listener.
   useState(() => {
     installRouteLeavePopStateGuard();
+    installWorkspaceRouteHistory();
     return true;
   });
   const [generation, setGeneration] = useState(0);

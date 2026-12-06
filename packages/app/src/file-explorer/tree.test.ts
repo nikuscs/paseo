@@ -3,22 +3,27 @@ import type { ExplorerDirectory, ExplorerEntry } from "@/stores/session-store";
 import {
   MAX_AUTO_EXPANDED_DIRECTORY_DEPTH,
   flattenExplorerTree,
+  isListedEntryGitIgnored,
   reconcileRestoredExpandedPaths,
   refreshExplorerDirectories,
   restoreExpandedDirectories,
   revealExplorerDirectory,
   revealExplorerEntry,
   setExpandedDirectoryPath,
-  showHiddenFilesAndRestoreExpandedDirectories,
+  applyVisibilityAndRestoreExpandedDirectories,
 } from "./tree";
 
-function makeDirectoryEntry(name: string, path: string): ExplorerEntry {
+const SHOW_EVERYTHING = { showHiddenFiles: true, showGitIgnoredFiles: true };
+const HIDE_GIT_IGNORED = { showHiddenFiles: true, showGitIgnoredFiles: false };
+
+function makeDirectoryEntry(name: string, path: string, ignored?: boolean): ExplorerEntry {
   return {
     name,
     path,
     kind: "directory",
     size: 0,
     modifiedAt: "2026-01-01T00:00:00.000Z",
+    ...(ignored ? { ignored } : {}),
   };
 }
 
@@ -44,7 +49,7 @@ describe("file explorer tree", () => {
       directories,
       expandedPaths,
       sortOption: "name",
-      showHiddenFiles: true,
+      visibility: SHOW_EVERYTHING,
     });
 
     expect(rows).toHaveLength(depth);
@@ -80,7 +85,7 @@ describe("file explorer tree", () => {
       directories,
       expandedPaths: new Set([".", "generated"]),
       sortOption: "name",
-      showHiddenFiles: true,
+      visibility: SHOW_EVERYTHING,
     });
 
     expect(rows).toHaveLength(fileCount + 1);
@@ -114,7 +119,7 @@ describe("file explorer tree", () => {
     const expandedPaths = await restoreExpandedDirectories({
       rootDirectory,
       persistedExpandedPaths: new Set(paths),
-      showHiddenFiles: true,
+      visibility: SHOW_EVERYTHING,
       requestDirectoryListing: async (path) => {
         requestedPaths.push(path);
         return directories.get(path) ?? null;
@@ -136,7 +141,7 @@ describe("file explorer tree", () => {
     const expandedPaths = await restoreExpandedDirectories({
       rootDirectory,
       persistedExpandedPaths: new Set(["parent/child", "parent/child/grandchild"]),
-      showHiddenFiles: true,
+      visibility: SHOW_EVERYTHING,
       requestDirectoryListing: async (path) => {
         requestedPaths.push(path);
         return null;
@@ -184,10 +189,11 @@ describe("file explorer tree", () => {
     });
     let hiddenFilesAreShown = false;
 
-    const restoration = showHiddenFilesAndRestoreExpandedDirectories({
+    const restoration = applyVisibilityAndRestoreExpandedDirectories({
       rootDirectory,
       persistedExpandedPaths: new Set([".hidden"]),
-      showHiddenFiles: () => {
+      visibility: SHOW_EVERYTHING,
+      applyVisibility: () => {
         hiddenFilesAreShown = true;
       },
       requestDirectoryListing: () => directoryListing,
@@ -196,6 +202,113 @@ describe("file explorer tree", () => {
     expect(hiddenFilesAreShown).toBe(true);
     resolveDirectory({ path: ".hidden", entries: [] });
     await expect(restoration).resolves.toEqual([".", ".hidden"]);
+  });
+
+  it("leaves git-ignored folders out of the tree while they are hidden", () => {
+    const directories = new Map<string, ExplorerDirectory>([
+      [
+        ".",
+        {
+          path: ".",
+          entries: [makeDirectoryEntry("src", "src"), makeDirectoryEntry("dist", "dist", true)],
+        },
+      ],
+    ]);
+    const rowPaths = (visibility: typeof SHOW_EVERYTHING) =>
+      flattenExplorerTree({
+        directories,
+        expandedPaths: new Set(["."]),
+        sortOption: "name",
+        visibility,
+      }).map((row) => row.entry.path);
+
+    expect(rowPaths(HIDE_GIT_IGNORED)).toEqual(["src"]);
+    expect(rowPaths(SHOW_EVERYTHING)).toEqual(["dist", "src"]);
+  });
+
+  it("keeps a hidden git-ignored folder expanded without listing it", async () => {
+    const rootDirectory = {
+      path: ".",
+      entries: [makeDirectoryEntry("src", "src"), makeDirectoryEntry("dist", "dist", true)],
+    };
+    const requestedPaths: string[] = [];
+
+    const expandedPaths = await restoreExpandedDirectories({
+      rootDirectory,
+      persistedExpandedPaths: new Set([".", "src", "dist", "dist/assets"]),
+      visibility: HIDE_GIT_IGNORED,
+      requestDirectoryListing: async (path) => {
+        requestedPaths.push(path);
+        return { path, entries: [] };
+      },
+    });
+
+    expect(requestedPaths).toEqual(["src"]);
+    expect(expandedPaths).toEqual([".", "dist", "dist/assets", "src"]);
+  });
+
+  it("keeps hidden folders expanded wherever they sit while hidden files are off", async () => {
+    const deepParent = "a/b/c/d/e";
+    const rootDirectory = {
+      path: ".",
+      entries: [
+        makeDirectoryEntry(".github", ".github"),
+        makeDirectoryEntry("collapsed", "collapsed"),
+        makeDirectoryEntry("a", "a"),
+      ],
+    };
+    const requestedPaths: string[] = [];
+
+    const expandedPaths = await restoreExpandedDirectories({
+      rootDirectory,
+      persistedExpandedPaths: new Set([
+        ".",
+        ".github",
+        "collapsed/.cache",
+        "a",
+        `${deepParent}/.hidden`,
+      ]),
+      visibility: { showHiddenFiles: false, showGitIgnoredFiles: true },
+      requestDirectoryListing: async (path) => {
+        requestedPaths.push(path);
+        return { path, entries: [] };
+      },
+    });
+
+    expect(requestedPaths).toEqual(["a"]);
+    expect(expandedPaths).toEqual([
+      ".",
+      ".github",
+      "a",
+      "collapsed/.cache",
+      `${deepParent}/.hidden`,
+    ]);
+  });
+
+  it("lists the expanded git-ignored folders once they are shown", async () => {
+    const rootDirectory = {
+      path: ".",
+      entries: [makeDirectoryEntry("dist", "dist", true)],
+    };
+    const requestedPaths: string[] = [];
+    let ignoredFilesAreShown = false;
+
+    const expandedPaths = await applyVisibilityAndRestoreExpandedDirectories({
+      rootDirectory,
+      persistedExpandedPaths: new Set([".", "dist"]),
+      visibility: SHOW_EVERYTHING,
+      applyVisibility: () => {
+        ignoredFilesAreShown = true;
+      },
+      requestDirectoryListing: async (path) => {
+        requestedPaths.push(path);
+        return { path, entries: [] };
+      },
+    });
+
+    expect(ignoredFilesAreShown).toBe(true);
+    expect(requestedPaths).toEqual(["dist"]);
+    expect(expandedPaths).toEqual([".", "dist"]);
   });
 });
 
@@ -241,7 +354,8 @@ describe("refreshExplorerDirectories", () => {
     await refreshExplorerDirectories({
       hasWorkspaceScope: true,
       expandedPaths: new Set(["."]),
-      showHiddenFiles: false,
+      directories: explorer.directories,
+      visibility: { showHiddenFiles: false, showGitIgnoredFiles: true },
       requestDirectoryListing: explorer.requestDirectoryListing,
       invalidateDirectoryListings: explorer.invalidateDirectoryListings,
     });
@@ -260,7 +374,8 @@ describe("refreshExplorerDirectories", () => {
     await refreshExplorerDirectories({
       hasWorkspaceScope: true,
       expandedPaths: new Set([".", "src"]),
-      showHiddenFiles: false,
+      directories: explorer.directories,
+      visibility: { showHiddenFiles: false, showGitIgnoredFiles: true },
       requestDirectoryListing: explorer.requestDirectoryListing,
       invalidateDirectoryListings: explorer.invalidateDirectoryListings,
     });
@@ -272,11 +387,72 @@ describe("refreshExplorerDirectories", () => {
   });
 });
 
+describe("a created or renamed entry with an ignored name", () => {
+  const listing: ExplorerDirectory = {
+    path: ".",
+    entries: [makeDirectoryEntry("tmp", "tmp", true), makeDirectoryEntry("src", "src")],
+  };
+
+  it("is found ignored in its parent's listing", () => {
+    expect(isListedEntryGitIgnored(listing, "tmp")).toBe(true);
+  });
+
+  it("is not ignored when Git does not ignore it or the listing failed", () => {
+    expect(isListedEntryGitIgnored(listing, "src")).toBe(false);
+    expect(isListedEntryGitIgnored(listing, "missing")).toBe(false);
+    expect(isListedEntryGitIgnored(null, "tmp")).toBe(false);
+  });
+});
+
+describe("refreshing with git-ignored folders hidden", () => {
+  async function refreshedPaths(showGitIgnoredFiles: boolean): Promise<string[]> {
+    const directories = new Map<string, ExplorerDirectory>([
+      [
+        ".",
+        {
+          path: ".",
+          entries: [makeDirectoryEntry("src", "src"), makeDirectoryEntry("dist", "dist", true)],
+        },
+      ],
+      ["src", { path: "src", entries: [makeDirectoryEntry("gen", "src/gen", true)] }],
+      ["dist", { path: "dist", entries: [makeDirectoryEntry("assets", "dist/assets", true)] }],
+    ]);
+    const listed: string[] = [];
+    await refreshExplorerDirectories({
+      hasWorkspaceScope: true,
+      expandedPaths: new Set([".", "src", "src/gen", "dist", "dist/assets"]),
+      directories,
+      visibility: { showHiddenFiles: true, showGitIgnoredFiles },
+      requestDirectoryListing: async (path) => {
+        listed.push(path);
+        return null;
+      },
+      invalidateDirectoryListings: () => {},
+    });
+    return listed.sort();
+  }
+
+  it("re-lists only the expanded folders the tree shows", async () => {
+    await expect(refreshedPaths(false)).resolves.toEqual([".", "src"]);
+  });
+
+  it("re-lists every expanded folder once git-ignored files are shown", async () => {
+    await expect(refreshedPaths(true)).resolves.toEqual([
+      ".",
+      "dist",
+      "dist/assets",
+      "src",
+      "src/gen",
+    ]);
+  });
+});
+
 describe("revealing a file in the tree", () => {
-  function createTree(listings: Record<string, string[]>) {
+  function createTree(listings: Record<string, string[]>, ignoredPaths: string[] = []) {
     const listed: string[] = [];
     const expanded: string[] = [];
     let hiddenFilesShown = false;
+    let gitIgnoredFilesShown = false;
     const host = {
       requestDirectoryListing: async (path: string) => {
         listed.push(path);
@@ -284,18 +460,24 @@ describe("revealing a file in the tree", () => {
         if (!children) return null;
         return {
           path,
-          entries: children.map((child) => makeDirectoryEntry(child.split("/").pop()!, child)),
+          entries: children.map((child) =>
+            makeDirectoryEntry(child.split("/").pop()!, child, ignoredPaths.includes(child)),
+          ),
         };
       },
       expandPaths: (paths: string[]) => expanded.push(...paths),
       showHiddenFiles: () => {
         hiddenFilesShown = true;
       },
+      showGitIgnoredFiles: () => {
+        gitIgnoredFilesShown = true;
+      },
     };
     return {
       listed,
       expanded,
       hiddenFilesShown: () => hiddenFilesShown,
+      gitIgnoredFilesShown: () => gitIgnoredFilesShown,
       reveal: (entryPath: string) => revealExplorerEntry({ ...host, entryPath }),
       revealDirectory: (directoryPath: string) =>
         revealExplorerDirectory({ ...host, directoryPath }),
@@ -314,6 +496,31 @@ describe("revealing a file in the tree", () => {
     expect(tree.listed).toEqual([".", "src", "src/data"]);
     expect(tree.expanded).toEqual([".", "src", "src/data"]);
     expect(tree.hiddenFilesShown()).toBe(false);
+  });
+
+  it("turns on git-ignored files to reveal a file inside an ignored folder", async () => {
+    const tree = createTree({ ".": ["dist"], dist: ["dist/app.js"] }, ["dist", "dist/app.js"]);
+
+    await expect(tree.reveal("dist/app.js")).resolves.toBe(true);
+
+    expect(tree.gitIgnoredFilesShown()).toBe(true);
+    expect(tree.expanded).toEqual([".", "dist"]);
+  });
+
+  it("turns on git-ignored files to reveal an ignored file", async () => {
+    const tree = createTree({ ".": ["debug.log"] }, ["debug.log"]);
+
+    await expect(tree.reveal("debug.log")).resolves.toBe(true);
+
+    expect(tree.gitIgnoredFilesShown()).toBe(true);
+  });
+
+  it("leaves git-ignored files alone when revealing a tracked file", async () => {
+    const tree = createTree({ ".": ["src"], src: ["src/a.ts"] });
+
+    await expect(tree.reveal("src/a.ts")).resolves.toBe(true);
+
+    expect(tree.gitIgnoredFilesShown()).toBe(false);
   });
 
   it("turns on hidden files to reveal a dotfile", async () => {

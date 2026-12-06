@@ -62,10 +62,12 @@ import { SidebarFooterIconHighlight } from "@/components/sidebar/sidebar-footer-
 import { SidebarHelpMenu } from "@/components/sidebar/sidebar-help-menu";
 import { SidebarFooterOverflowMenu } from "@/components/sidebar/sidebar-footer-overflow-menu";
 import {
+  isSidebarFooterBuiltinAction,
   resolveSidebarFooterLayout,
-  SIDEBAR_FOOTER_ACTIONS,
   type SidebarFooterAction,
 } from "@/components/sidebar-footer-layout";
+import { useSidebarFooterRow } from "@/components/sidebar/use-sidebar-footer-row";
+import { PluginSidebarFooterIconButton } from "@/plugins/buttons/view";
 import {
   controlSizingForLayout,
   mapLayout,
@@ -454,6 +456,7 @@ function SidebarFooter({
   const newAgentKeys = useShortcutKeys("paseo/project.open");
   const settingsKeys = useShortcutKeys("paseo/settings.toggle");
   const isCompactLayout = useIsCompactFormFactor();
+  const { actions, pluginIcons } = useSidebarFooterRow();
   const [rowWidth, setRowWidth] = useState(0);
   const handleRowLayout = useCallback((event: LayoutChangeEvent) => {
     setRowWidth(event.nativeEvent.layout.width);
@@ -464,14 +467,48 @@ function SidebarFooter({
         rowWidth,
         controlSize: TOOLBAR_CONTROL_SIZES[controlSizingForLayout(isCompactLayout)],
         rowPadding: FOOTER_ROW_PADDING,
-        actions: SIDEBAR_FOOTER_ACTIONS,
+        actions,
       }),
-    [rowWidth, isCompactLayout],
+    [actions, rowWidth, isCompactLayout],
   );
   const isInline = (action: SidebarFooterAction) => inline.includes(action);
+  const leadingActions = inline.filter((action) => action !== "help" && action !== "settings");
 
-  // One line of icons: Add project, Usage, Hosts, then Help and Settings at the end. Actions that
-  // don't fit move behind a caret before Settings.
+  function renderLeadingAction(action: SidebarFooterAction) {
+    if (!isSidebarFooterBuiltinAction(action)) {
+      const entry = pluginIcons.get(action);
+      return entry ? <PluginSidebarFooterIconButton key={action} entry={entry} /> : null;
+    }
+    switch (action) {
+      case "add-project":
+        return (
+          <FooterIconButton
+            key={action}
+            onPress={handleOpenProject}
+            testID="sidebar-add-project"
+            label={labels.addProject}
+            icon={FolderPlus}
+            shortcutKeys={newAgentKeys}
+          />
+        );
+      case "usage":
+        return <SidebarUsageIcon key={action} label={labels.usage} />;
+      case "hosts":
+        return (
+          <SidebarHostPicker
+            key={action}
+            label={labels.hosts}
+            onAddHost={handleAddHost}
+            onOpenHostSettings={handleOpenHostSettings}
+          />
+        );
+      default:
+        return null;
+    }
+  }
+
+  // One line of icons in the user's Settings > Sidebar order, then Help and Settings at the end.
+  // Actions that don't fit move behind a caret before Settings.
   return (
     <UsageSidebarRoot>
       <View style={styles.footerContainer} testID="sidebar-footer">
@@ -481,28 +518,13 @@ function SidebarFooter({
           onLayout={handleRowLayout}
           testID="sidebar-footer-bottom-line"
         >
-          {isInline("add-project") ? (
-            <FooterIconButton
-              onPress={handleOpenProject}
-              testID="sidebar-add-project"
-              label={labels.addProject}
-              icon={FolderPlus}
-              shortcutKeys={newAgentKeys}
-            />
-          ) : null}
-          {isInline("usage") ? <SidebarUsageIcon label={labels.usage} /> : null}
-          {isInline("hosts") ? (
-            <SidebarHostPicker
-              label={labels.hosts}
-              onAddHost={handleAddHost}
-              onOpenHostSettings={handleOpenHostSettings}
-            />
-          ) : null}
+          {leadingActions.map(renderLeadingAction)}
           <View style={styles.footerSpacer} />
           {isInline("help") ? <SidebarHelpMenu /> : null}
           {overflow.length > 0 ? (
             <SidebarFooterOverflowMenu
               actions={overflow}
+              pluginIcons={pluginIcons}
               labels={labels}
               onAddProject={handleOpenProject}
               onSettings={handleSettings}

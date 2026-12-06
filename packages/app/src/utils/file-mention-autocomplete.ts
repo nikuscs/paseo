@@ -50,6 +50,12 @@ export function formatQuotedFileMentionPath(relativePath: string): string {
   return `"${safePath}"`;
 }
 
+export function formatFileBadgeLabel(relativePath: string): string {
+  const trimmed = relativePath.replace(/\/+$/, "");
+  const segments = trimmed.split("/").filter(Boolean);
+  return segments[segments.length - 1] ?? relativePath;
+}
+
 export function applyFileMentionReplacement(input: ApplyFileMentionReplacementInput): string {
   const before = input.text.slice(0, input.mention.start);
   const after = input.text.slice(input.mention.end);

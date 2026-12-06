@@ -28,6 +28,19 @@ describe("panel-store migration", () => {
     expect(state.explorerShowHiddenFiles).toBe(true);
   });
 
+  it("defaults git-ignored visibility to hiding git-ignored files", () => {
+    expect(migratePanelState({}, 16).explorerShowGitIgnoredFiles).toBe(false);
+    expect(
+      migratePanelState({ explorerShowGitIgnoredFiles: "yes" }, 16).explorerShowGitIgnoredFiles,
+    ).toBe(false);
+  });
+
+  it("keeps a persisted git-ignored visibility choice", () => {
+    expect(
+      migratePanelState({ explorerShowGitIgnoredFiles: true }, 16).explorerShowGitIgnoredFiles,
+    ).toBe(true);
+  });
+
   it("initializes diffCollapsedFoldersByWorkspace for pre-v12 state", () => {
     const state = migratePanelState({}, 11);
 

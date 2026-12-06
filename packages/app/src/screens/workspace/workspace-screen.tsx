@@ -201,6 +201,7 @@ import {
   closeWorkspacePane,
   closeWorkspaceTab,
   closeWorkspaceTabs,
+  selectWorkspaceEditorTabs,
   useClosingWorkspaceTabIds,
   type BulkCloseScope,
 } from "@/workspace-tabs/close";
@@ -1773,6 +1774,21 @@ function WorkspaceScreenContent({
       terminalsQueryKey,
     });
 
+  const editorTabs = useMemo(
+    () =>
+      selectWorkspaceEditorTabs(
+        uiTabs.map((tab) => ({
+          key: tab.tabId,
+          tabId: tab.tabId,
+          kind: tab.target.kind,
+          target: tab.target,
+          pinned: tab.pinned,
+        })),
+      ),
+    [uiTabs],
+  );
+  const canCloseEditorTabs = editorTabs.length > 0;
+
   const activeTabKey = useMemo(() => activeTabId ?? "", [activeTabId]);
   const handleCreateDraftTab = useCallback(
     (input?: { paneId?: string }) => {
@@ -2125,6 +2141,9 @@ function WorkspaceScreenContent({
     },
     [handleCloseOtherTabsInPane, tabs],
   );
+  const handleCloseEditorTabs = useCallback(async () => {
+    await handleBulkCloseTabs(editorTabs, "editors");
+  }, [editorTabs, handleBulkCloseTabs]);
 
   const handleClosePane = useCallback(
     async (paneId: string) => {
@@ -3034,6 +3053,8 @@ function WorkspaceScreenContent({
           onCloseTabsAbove={actions.closeAbove}
           onCloseTabsBelow={actions.closeBelow}
           onCloseOtherTabs={actions.closeOthers}
+          onCloseEditorTabs={handleCloseEditorTabs}
+          canCloseEditorTabs={canCloseEditorTabs}
         />
       );
     },
@@ -3050,6 +3071,8 @@ function WorkspaceScreenContent({
       handleReloadAgent,
       handleRenameTab,
       handleCloseTabById,
+      handleCloseEditorTabs,
+      canCloseEditorTabs,
     ],
   );
   // Without a pane's tabs (above a split) the header carries workspace controls only: split panes
@@ -3163,6 +3186,8 @@ function WorkspaceScreenContent({
         onCloseTabsToLeft={handleCloseTabsToLeftInPane}
         onCloseTabsToRight={handleCloseTabsToRightInPane}
         onCloseOtherTabs={handleCloseOtherTabsInPane}
+        onCloseEditorTabs={handleCloseEditorTabs}
+        canCloseEditorTabs={canCloseEditorTabs}
         onCreateNewTab={handleCreateNewTab}
         buildPaneContentModel={buildDesktopPaneContentModel}
         onFocusPane={handleFocusPane}
@@ -3198,6 +3223,8 @@ function WorkspaceScreenContent({
     handleCloseTabsToLeftInPane,
     handleCloseTabsToRightInPane,
     handleCloseOtherTabsInPane,
+    handleCloseEditorTabs,
+    canCloseEditorTabs,
     handleCreateNewTab,
     buildDesktopPaneContentModel,
     handleFocusPane,
@@ -3279,6 +3306,8 @@ function WorkspaceScreenContent({
                 onCloseTabsToLeft={handleCloseTabsToLeft}
                 onCloseTabsToRight={handleCloseTabsToRight}
                 onCloseOtherTabs={handleCloseOtherTabs}
+                onCloseEditorTabs={handleCloseEditorTabs}
+                canCloseEditorTabs={canCloseEditorTabs}
                 onCreateNewTab={handleCreateNewTab}
                 onReorderTabs={handleReorderTabsInFocusedPane}
                 focusModeEnabled={desktopFocusModeEnabled}
@@ -3332,6 +3361,8 @@ function WorkspaceScreenContent({
         onCloseTabsToLeft={handleCloseTabsToLeftInPane}
         onCloseTabsToRight={handleCloseTabsToRightInPane}
         onCloseOtherTabs={handleCloseOtherTabsInPane}
+        onCloseEditorTabs={handleCloseEditorTabs}
+        canCloseEditorTabs={canCloseEditorTabs}
         onExitFocusMode={toggleFocusMode}
         onReorderTabsInPane={handleReorderTabsInPane}
         buildPaneContentModel={buildDesktopPaneContentModel}
@@ -3373,6 +3404,8 @@ function WorkspaceScreenContent({
     handleCloseTabsToLeftInPane,
     handleCloseTabsToRightInPane,
     handleCloseOtherTabsInPane,
+    handleCloseEditorTabs,
+    canCloseEditorTabs,
     toggleFocusMode,
     handleReorderTabsInPane,
     buildDesktopPaneContentModel,

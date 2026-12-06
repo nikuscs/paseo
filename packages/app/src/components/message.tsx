@@ -1,4 +1,3 @@
-import { AppearanceText } from "@/appearance/text";
 import { useDisclosureHold } from "@/agent-stream/disclosure";
 import { MessagePreview, MessageSender } from "@/components/user-message";
 import { useStableEvent } from "@/hooks/use-stable-event";
@@ -14,6 +13,7 @@ import {
   AttachmentThumbnail,
 } from "@/components/attachment-pill";
 import { MarkdownRenderer } from "@/components/markdown/renderer";
+import { MentionText } from "@/composer/mention-text";
 import {
   isRewindableMessage,
   RewindMenu,
@@ -571,13 +571,12 @@ export const UserMessage = memo(function UserMessage({
               </View>
             ) : null}
             {hasText ? (
-              <AppearanceText
-                selectable
+              <MentionText
+                text={message}
+                serverId={serverId}
                 style={userMessageStylesheet.text}
                 dataSet={MESSAGE_TEXT_DATASET}
-              >
-                {message}
-              </AppearanceText>
+              />
             ) : null}
           </MessagePreview>
         </View>

@@ -8,12 +8,17 @@ import ArrowDown from "lucide-react-native/icons/arrow-down";
 import ArrowUp from "lucide-react-native/icons/arrow-up";
 import Blocks from "lucide-react-native/icons/blocks";
 import CalendarClock from "lucide-react-native/icons/calendar-clock";
+import CircleGauge from "lucide-react-native/icons/circle-gauge";
+import CircleHelp from "lucide-react-native/icons/circle-question-mark";
+import FolderPlus from "lucide-react-native/icons/folder-plus";
 import Gauge from "lucide-react-native/icons/gauge";
 import History from "lucide-react-native/icons/rotate-ccw-clock";
 import Plus from "lucide-react-native/icons/plus";
 import Search from "lucide-react-native/icons/search";
+import Server from "lucide-react-native/icons/server";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { Button } from "@/components/ui/button";
+import { CONTROL_HEIGHTS } from "@/components/ui/control-geometry";
 import { Shortcut } from "@/components/ui/shortcut";
 import { Switch } from "@/components/ui/switch";
 import { useShortcutKeys } from "@/keyboard";
@@ -21,12 +26,16 @@ import { SettingsSection } from "@/components/settings/headings/settings-section
 import {
   builtinSidebarNavLabelKey,
   builtinSidebarNavShortcutAction,
+  sidebarFooterIconLabelKey,
+  sidebarFooterIconShortcutAction,
   type BuiltinSidebarItemId,
+  type SidebarFooterIconId,
+  type SidebarFooterIconItem,
   type SidebarNavItem,
   type SidebarSection,
 } from "@/sidebar-nav/model";
-import { pluginIconComponent } from "@/plugins/icons";
-import { useSidebarNavItems } from "@/sidebar-nav/use-sidebar-nav-items";
+import { pluginIconComponent, serializablePluginIcon } from "@/plugins/icons";
+import { useSidebarFooterIcons, useSidebarNavItems } from "@/sidebar-nav/use-sidebar-nav-items";
 import { settingsStyles } from "@/styles/settings";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 
@@ -46,7 +55,17 @@ const BUILTIN_ICONS: Record<BuiltinSidebarItemId, LucideIcon> = {
   usage: Gauge,
 };
 
-/** Plugin items register no icon, so they share this one; a legacy `addSidebarItem` keeps its own. */
+const FOOTER_ICONS: Record<SidebarFooterIconId, LucideIcon> = {
+  "add-project": FolderPlus,
+  usage: CircleGauge,
+  hosts: Server,
+  help: CircleHelp,
+};
+
+/**
+ * Plugin items register no icon, so they share this one; a legacy `addSidebarItem` keeps its own.
+ * So does a footer icon drawn by a plugin component, which only renders inside its plugin's runtime.
+ */
 const PLUGIN_ICON = Blocks;
 
 type NavIconComponent = ComponentType<{ size: number; color: string }>;
@@ -66,18 +85,36 @@ function navItemLabel(t: TFunction, item: SidebarNavItem): string {
   return item.kind === "builtin" ? t(builtinSidebarNavLabelKey(item.id)) : item.group.title;
 }
 
+function footerIconIcon(item: SidebarFooterIconItem): NavIconComponent {
+  if (item.kind === "builtin") return FOOTER_ICONS[item.id];
+  const icon = serializablePluginIcon(item.group.targets[0].button.icon);
+  return icon === null ? PLUGIN_ICON : pluginIconComponent(icon);
+}
+
+function footerIconLabel(t: TFunction, item: SidebarFooterIconItem): string {
+  return item.kind === "builtin" ? t(sidebarFooterIconLabelKey(item.id)) : item.group.title;
+}
+
 /** Own component so the row can stay hook-free about which items have a shortcut. */
-function NavItemShortcut({ item }: { item: SidebarNavItem }): ReactElement | null {
-  const chord = useShortcutKeys(
-    item.kind === "builtin" ? builtinSidebarNavShortcutAction(item.id) : null,
-  );
+function NavItemShortcut({ action }: { action: string | null }): ReactElement | null {
+  const chord = useShortcutKeys(action);
   return chord ? <Shortcut chord={chord} /> : null;
 }
 
+interface SidebarListRowItem {
+  key: string;
+  visible: boolean;
+  label: string;
+  Icon: NavIconComponent;
+  shortcutAction: string | null;
+}
+
 interface SidebarNavRowProps {
-  item: SidebarNavItem;
+  item: SidebarListRowItem;
   isFirst: boolean;
   isLast: boolean;
+  /** Pinned rows can be hidden but not moved, and draw no move buttons. */
+  isMovable?: boolean;
   onMove: (key: string, direction: "up" | "down") => void;
   onSetVisible: (key: string, visible: boolean) => void;
 }
@@ -86,11 +123,12 @@ function SidebarNavRow({
   item,
   isFirst,
   isLast,
+  isMovable = true,
   onMove,
   onSetVisible,
 }: SidebarNavRowProps): ReactElement {
   const { t } = useTranslation();
-  const label = navItemLabel(t, item);
+  const { label } = item;
 
   const handleMoveUp = useCallback(() => onMove(item.key, "up"), [item.key, onMove]);
   const handleMoveDown = useCallback(() => onMove(item.key, "down"), [item.key, onMove]);
@@ -107,29 +145,33 @@ function SidebarNavRow({
   return (
     <View style={rowStyle} testID={`sidebar-nav-item-${item.key}`}>
       <View style={styles.rowMain}>
-        <ThemedNavIcon Icon={navItemIcon(item)} uniProps={mutedColorMapping} />
+        <ThemedNavIcon Icon={item.Icon} uniProps={mutedColorMapping} />
         <Text style={settingsStyles.rowTitle} numberOfLines={1}>
           {label}
         </Text>
-        <NavItemShortcut item={item} />
+        <NavItemShortcut action={item.shortcutAction} />
       </View>
       <View style={styles.rowActions}>
-        <Button
-          variant="ghost"
-          leftIcon={moveUpIcon}
-          onPress={handleMoveUp}
-          disabled={isFirst}
-          accessibilityLabel={t("settings.appearance.sidebar.moveUp")}
-          testID={`sidebar-nav-move-up-${item.key}`}
-        />
-        <Button
-          variant="ghost"
-          leftIcon={moveDownIcon}
-          onPress={handleMoveDown}
-          disabled={isLast}
-          accessibilityLabel={t("settings.appearance.sidebar.moveDown")}
-          testID={`sidebar-nav-move-down-${item.key}`}
-        />
+        {isMovable ? (
+          <>
+            <Button
+              variant="ghost"
+              leftIcon={moveUpIcon}
+              onPress={handleMoveUp}
+              disabled={isFirst}
+              accessibilityLabel={t("settings.appearance.sidebar.moveUp")}
+              testID={`sidebar-nav-move-up-${item.key}`}
+            />
+            <Button
+              variant="ghost"
+              leftIcon={moveDownIcon}
+              onPress={handleMoveDown}
+              disabled={isLast}
+              accessibilityLabel={t("settings.appearance.sidebar.moveDown")}
+              testID={`sidebar-nav-move-down-${item.key}`}
+            />
+          </>
+        ) : null}
         <Switch
           value={item.visible}
           onValueChange={handleVisibleChange}
@@ -155,6 +197,19 @@ const SECTION_COPY = {
 function SidebarItemsCard({ section }: { section: SidebarSection }): ReactElement {
   const { t } = useTranslation();
   const { items, setVisible, move } = useSidebarNavItems(section);
+  const rows = useMemo(
+    () =>
+      items.map(
+        (item): SidebarListRowItem => ({
+          key: item.key,
+          visible: item.visible,
+          label: navItemLabel(t, item),
+          Icon: navItemIcon(item),
+          shortcutAction: item.kind === "builtin" ? builtinSidebarNavShortcutAction(item.id) : null,
+        }),
+      ),
+    [items, t],
+  );
 
   return (
     <SettingsSection
@@ -163,12 +218,12 @@ function SidebarItemsCard({ section }: { section: SidebarSection }): ReactElemen
       testID={`sidebar-nav-section-${section}`}
     >
       <View style={settingsStyles.card}>
-        {items.map((item, index) => (
+        {rows.map((item, index) => (
           <SidebarNavRow
             key={item.key}
             item={item}
             isFirst={index === 0}
-            isLast={index === items.length - 1}
+            isLast={index === rows.length - 1}
             onMove={move}
             onSetVisible={setVisible}
           />
@@ -178,13 +233,67 @@ function SidebarItemsCard({ section }: { section: SidebarSection }): ReactElemen
   );
 }
 
-/** Settings > Sidebar: one card per section. The footer's bottom line is fixed and not listed. */
+function footerIconRow(t: TFunction, item: SidebarFooterIconItem): SidebarListRowItem {
+  return {
+    key: item.key,
+    visible: item.visible,
+    label: footerIconLabel(t, item),
+    Icon: footerIconIcon(item),
+    shortcutAction: item.kind === "builtin" ? sidebarFooterIconShortcutAction(item.id) : null,
+  };
+}
+
+/**
+ * The footer's bottom row of icons. Help and support is listed last without move buttons, since it
+ * stays beside Settings; Settings itself always shows and is not listed.
+ */
+function SidebarFooterIconsCard(): ReactElement {
+  const { t } = useTranslation();
+  const { items, pinned, setVisible, move } = useSidebarFooterIcons();
+  const rows = useMemo(() => items.map((item) => footerIconRow(t, item)), [items, t]);
+  const pinnedRows = useMemo(() => pinned.map((item) => footerIconRow(t, item)), [pinned, t]);
+
+  return (
+    <SettingsSection
+      title={t("settings.appearance.sidebar.footerIcons.title")}
+      info={t("settings.appearance.sidebar.footerIcons.description")}
+      testID="sidebar-nav-section-footer-icons"
+    >
+      <View style={settingsStyles.card}>
+        {rows.map((item, index) => (
+          <SidebarNavRow
+            key={item.key}
+            item={item}
+            isFirst={index === 0}
+            isLast={index === rows.length - 1}
+            onMove={move}
+            onSetVisible={setVisible}
+          />
+        ))}
+        {pinnedRows.map((item, index) => (
+          <SidebarNavRow
+            key={item.key}
+            item={item}
+            isFirst={rows.length === 0 && index === 0}
+            isLast
+            isMovable={false}
+            onMove={move}
+            onSetVisible={setVisible}
+          />
+        ))}
+      </View>
+    </SettingsSection>
+  );
+}
+
+/** Settings > Sidebar: one card per section, then the footer's bottom row of icons. */
 export function SidebarNavSection(): ReactElement {
   return (
     <>
       <SidebarViewPicker />
       <SidebarItemsCard section="header" />
       <SidebarItemsCard section="footer" />
+      <SidebarFooterIconsCard />
     </>
   );
 }
@@ -199,9 +308,11 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     gap: theme.spacing[2],
   },
+  // As tall as the move buttons, so a pinned row without them matches the rows around it.
   rowActions: {
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[2],
+    minHeight: CONTROL_HEIGHTS.md,
   },
 }));

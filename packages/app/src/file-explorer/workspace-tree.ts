@@ -98,6 +98,11 @@ export function showWorkspaceExplorerHiddenFiles(): void {
   if (!panel.explorerShowHiddenFiles) panel.toggleExplorerShowHiddenFiles();
 }
 
+export function showWorkspaceExplorerGitIgnoredFiles(): void {
+  const panel = usePanelStore.getState();
+  if (!panel.explorerShowGitIgnoredFiles) panel.toggleExplorerShowGitIgnoredFiles();
+}
+
 export function expandWorkspaceExplorerPaths(stateKey: string, paths: string[]): void {
   usePanelStore
     .getState()
@@ -125,6 +130,7 @@ export async function revealWorkspaceExplorerEntry(
     requestDirectoryListing: (path) =>
       listWorkspaceExplorerDirectory(tree, path, { recordHistory: false, setCurrentPath: false }),
     showHiddenFiles: showWorkspaceExplorerHiddenFiles,
+    showGitIgnoredFiles: showWorkspaceExplorerGitIgnoredFiles,
     expandPaths: (paths) => expandWorkspaceExplorerPaths(tree.stateKey, paths),
   });
   if (found) {

@@ -140,6 +140,7 @@ export const PanelPersistedStateSchema = z.strictObject({
   explorerWidth: z.number().optional(),
   explorerSortOption: z.enum(["name", "modified", "size"]).optional(),
   explorerShowHiddenFiles: z.boolean().optional(),
+  explorerShowGitIgnoredFiles: z.boolean().optional(),
   explorerFilesSplitRatio: z.number().optional(),
   treeRailWidth: z.number().optional(),
   fileTreeVisible: z.boolean().optional(),
@@ -218,6 +219,9 @@ export function migratePanelState(persistedState: unknown, version: number): Mig
   }
   if (typeof state.explorerShowHiddenFiles !== "boolean") {
     state.explorerShowHiddenFiles = true;
+  }
+  if (typeof state.explorerShowGitIgnoredFiles !== "boolean") {
+    state.explorerShowGitIgnoredFiles = false;
   }
   migrateTreeRailWidth(state, version);
   if (typeof state.fileTreeVisible !== "boolean") {

@@ -10,6 +10,7 @@ import {
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import Archive from "lucide-react-native/icons/archive";
+import Bot from "lucide-react-native/icons/bot";
 import CircleAlert from "lucide-react-native/icons/circle-alert";
 import File from "lucide-react-native/icons/file";
 import Folder from "lucide-react-native/icons/folder";
@@ -35,12 +36,15 @@ export type AutocompleteOptionIcon =
   | "archive"
   | "new-draft"
   | "file"
-  | "directory";
+  | "directory"
+  | "model";
 
 export interface AutocompleteOption {
   id: string;
   label: string;
   icon: AutocompleteOptionIcon;
+  /** Optional custom icon element (e.g., provider brand mark or profile glyph) overriding `icon`. */
+  leading?: React.ReactElement;
   /** Spans of `label` the query matched. */
   labelMatches?: readonly MatchRange[];
   argumentHint?: string;
@@ -71,6 +75,7 @@ const ROW_ICONS = {
   "new-draft": withUnistyles(SquarePen, mutedIconColorMapping),
   file: withUnistyles(File, mutedIconColorMapping),
   directory: withUnistyles(Folder, mutedIconColorMapping),
+  model: withUnistyles(Bot, mutedIconColorMapping),
 } satisfies Record<AutocompleteOptionIcon, unknown>;
 const ErrorIcon = withUnistyles(CircleAlert, mutedIconColorMapping);
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner, mutedIconColorMapping);
@@ -124,9 +129,7 @@ const AutocompleteRow = memo(function AutocompleteRow({
       // Name and description only; the hint and tag repeat what the name implies.
       accessibilityLabel={description ? `${label}, ${description}` : label}
     >
-      <View style={styles.itemIcon}>
-        <Icon size={ROW_ICON_SIZE} />
-      </View>
+      <View style={styles.itemIcon}>{option.leading ?? <Icon size={ROW_ICON_SIZE} />}</View>
       <HighlightedText
         text={label}
         ranges={labelMatches}

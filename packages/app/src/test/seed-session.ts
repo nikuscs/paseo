@@ -62,8 +62,9 @@ export function seedRuntimeWorkspaces(
   workspaces: Map<string, WorkspaceDescriptor>,
 ): void {
   const runtime = getHostRuntimeStore();
-  for (const id of useSessionStore.getState().sessions[serverId]?.workspaces.keys() ?? []) {
-    if (!workspaces.has(id)) runtime.removeWorkspaceSnapshot(serverId, id);
+  // Runtime snapshots only seed missing rows; fixtures also replace existing rows.
+  for (const [id, current] of useSessionStore.getState().sessions[serverId]?.workspaces ?? []) {
+    if (workspaces.get(id) !== current) runtime.removeWorkspaceSnapshot(serverId, id);
   }
   for (const workspace of workspaces.values()) {
     runtime.acceptProjectSnapshot(serverId, projectFromWorkspace(workspace));

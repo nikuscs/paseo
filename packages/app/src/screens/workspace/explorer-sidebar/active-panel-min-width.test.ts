@@ -52,6 +52,13 @@ function createTestPlugin(): InstalledPlugin {
       workspaceLayout: (() => ({})) as never,
       subscribe: (() => ({ close: () => {} })) as never,
       addComposerPill: () => ({ update: () => {}, remove: () => {} }),
+      addSidebarFooterIcon: () => ({ update: () => {}, remove: () => {} }),
+      sidebarView: {
+        getSelection: () => "default",
+        readSelection: async () => "default",
+        setSelection: async () => {},
+        subscribe: () => () => {},
+      },
       addHeaderButton: () => ({ update: () => {}, remove: () => {} }),
       hosts: {} as never,
     },

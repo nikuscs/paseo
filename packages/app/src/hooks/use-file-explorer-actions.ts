@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useSessionStore, type AgentFileExplorerState } from "@/stores/session-store";
-import { revealExplorerDirectory } from "@/file-explorer/tree";
+import { isListedEntryGitIgnored, revealExplorerDirectory } from "@/file-explorer/tree";
 import { clearFileFilter } from "@/file-explorer/filter";
 import {
   type DirectoryListingResult,
@@ -14,6 +14,7 @@ import {
   normalizeWorkspaceValue,
   revealWorkspaceExplorerEntry,
   showWorkspaceExplorerEntry,
+  showWorkspaceExplorerGitIgnoredFiles,
   showWorkspaceExplorerHiddenFiles,
   updateWorkspaceExplorerState,
   type FileExplorerWorkspaceScope,
@@ -82,6 +83,7 @@ export function useFileExplorerActions(params: { serverId: string } & FileExplor
         directoryPath,
         requestDirectoryListing,
         showHiddenFiles: showWorkspaceExplorerHiddenFiles,
+        showGitIgnoredFiles: showWorkspaceExplorerGitIgnoredFiles,
         expandPaths: (paths) => expandWorkspaceExplorerPaths(tree.stateKey, paths),
       });
       clearFileFilter(tree.stateKey);
@@ -139,10 +141,11 @@ export function useFileExplorerActions(params: { serverId: string } & FileExplor
         ...input,
       });
       if (payload.success) {
-        await requestDirectoryListing(input.parentPath, {
+        const listing = await requestDirectoryListing(input.parentPath, {
           recordHistory: false,
           setCurrentPath: false,
         });
+        if (isListedEntryGitIgnored(listing, input.name)) showWorkspaceExplorerGitIgnoredFiles();
       }
       return payload;
     },
@@ -159,10 +162,11 @@ export function useFileExplorerActions(params: { serverId: string } & FileExplor
         ...input,
       });
       if (payload.success) {
-        await requestDirectoryListing(parentExplorerPath(input.path), {
+        const listing = await requestDirectoryListing(parentExplorerPath(input.path), {
           recordHistory: false,
           setCurrentPath: false,
         });
+        if (isListedEntryGitIgnored(listing, input.name)) showWorkspaceExplorerGitIgnoredFiles();
       }
       return payload;
     },

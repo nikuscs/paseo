@@ -623,8 +623,9 @@ export const en = {
         retry: "Retry",
         refresh: "Refresh files",
         refreshing: "Refreshing files",
-        hideHiddenFiles: "Hide hidden files",
         showHiddenFiles: "Show hidden files",
+        showGitIgnoredFiles: "Show git-ignored files",
+        viewOptions: "View options",
       },
       empty: {
         noFiles: "No files",
@@ -794,6 +795,9 @@ export const en = {
         closeLeft: "Close to the left",
         closeRight: "Close to the right",
         closeOthers: "Close other tabs",
+        closeEditorTabs: "Close editor tabs",
+        pin: "Pin tab",
+        unpin: "Unpin tab",
         moveToMain: "Move to main panel",
         reloadAgent: "Reload agent",
         reloadAgentTooltip: "Reload agent to update skills, MCPs or login status.",
@@ -859,6 +863,7 @@ export const en = {
         closeTabsLeftTitle: "Close tabs to the left?",
         closeTabsRightTitle: "Close tabs to the right?",
         closeOtherTabsTitle: "Close other tabs?",
+        closeEditorTabsTitle: "Close editor tabs?",
         bulk: {
           all: "This will archive {{agents}} agent(s), close {{terminals}} terminal(s), and close {{tabs}} tab(s). Any running process in a closed terminal will be stopped immediately.",
           agentsAndTerminals:
@@ -1117,6 +1122,11 @@ export const en = {
         switchToSplit: "Switch to side-by-side diff",
         options: "Diff options",
         inlineDiff: "Inline diff",
+        hideTestFiles: "Hide test files",
+        testFilesHidden: "{{count}} test files hidden",
+        testFilesHidden_one: "{{count}} test file hidden",
+        testFilesHidden_other: "{{count}} test files hidden",
+        showTestFiles: "Show test files",
         hideWhitespace: "Hide whitespace",
         showWhitespace: "Show whitespace",
         scrollLongLines: "Scroll long lines",
@@ -1355,6 +1365,8 @@ export const en = {
         label: "Sort",
         created: "Created",
         manual: "Manual",
+        name: "Name",
+        activity: "Recent activity",
         lastPrompt: "Last prompt",
         updateHost: "Update hosts to sort workspaces",
       },
@@ -1368,6 +1380,18 @@ export const en = {
         label: "Title",
         title: "Title",
         branch: "Branch name",
+      },
+      density: {
+        label: "Density",
+        comfortable: "Comfortable",
+        compact: "Compact",
+        dense: "Dense",
+      },
+      recentlyDone: {
+        label: "Recently done",
+        off: "Off",
+        minutes: "{{count}} min",
+        hour: "1 hour",
       },
       show: {
         label: "Show",
@@ -1878,6 +1902,16 @@ export const en = {
     providerCommandsFailed: "Couldn't load {{provider}} commands",
     filesFailed: "Couldn't search files",
     skillTag: "Skill",
+    profileTag: "Profile",
+    agentTag: "Agent",
+    runningAgentTag: "Running",
+    projectTag: "Project",
+    workspaceTag: "Workspace",
+    workspaceCount_one: "{{count}} workspace",
+    workspaceCount_other: "{{count}} workspaces",
+    wholeProject: "Whole project",
+    untitledAgent: "Untitled agent",
+    loadingModels: "Loading models...",
     chooseProjectForCommands: "Choose a project to see commands",
     chooseModelForCommands: "Select a model to see commands",
   },
@@ -3285,8 +3319,12 @@ export const en = {
         },
         footer: {
           title: "Footer",
+          description: "Choose which rows appear at the bottom of the sidebar and in what order",
+        },
+        footerIcons: {
+          title: "Footer icons",
           description:
-            "Choose which rows appear at the bottom of the sidebar and in what order. Add project and the icon row always show",
+            "Choose which icons appear in the sidebar's bottom row and in what order. Help and support stays at the right end, and Settings always shows",
         },
         moveUp: "Move up",
         moveDown: "Move down",
@@ -4012,6 +4050,7 @@ type TranslationResourcesBase = WidenStringLeaves<typeof en>;
 type PluralCategory = "zero" | "one" | "two" | "few" | "many" | "other";
 type DurationPluralKey = `${"days" | "hours" | "minutes"}_${PluralCategory}`;
 type AgoPluralKey = `${"daysAgo" | "hoursAgo" | "minutesAgo"}_${PluralCategory}`;
+type TestFilesHiddenPluralKey = `testFilesHidden_${PluralCategory}`;
 
 // i18next plural categories differ by locale, so locale catalogs may add the
 // explicit v4 suffixes they need while retaining the canonical fallback keys.
@@ -4021,5 +4060,11 @@ export type TranslationResources = TranslationResourcesBase & {
       Partial<Record<DurationPluralKey, string>>;
     timing: TranslationResourcesBase["providerUsage"]["timing"] &
       Partial<Record<AgoPluralKey, string>>;
+  };
+  workspace: TranslationResourcesBase["workspace"] & {
+    git: TranslationResourcesBase["workspace"]["git"] & {
+      diff: TranslationResourcesBase["workspace"]["git"]["diff"] &
+        Partial<Record<TestFilesHiddenPluralKey, string>>;
+    };
   };
 };

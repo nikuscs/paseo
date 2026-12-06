@@ -1,7 +1,7 @@
 import { Nested } from "../../../../../plugin-examples/sidebar-views/client/nested";
 import { lightTheme } from "@/styles/theme";
 import { toPluginTheme } from "../theme";
-import { createConnectedPluginHosts } from "./connected-hosts";
+import { createPluginHosts } from "./plugin-hosts";
 import { i18n } from "@/i18n/i18next";
 import { fr } from "@/i18n/resources/fr";
 import React, { act } from "react";
@@ -17,7 +17,7 @@ import {
   type AgentRef,
 } from "@getpaseo/plugin/client";
 import { useSessionStore, type Agent } from "@/stores/session-store";
-import { createPluginClientStateSource, type PluginConnectedHostsSource } from "./source";
+import { createPluginClientStateSource, type PluginHostsSource } from "./source";
 import { agent, workspace } from "./fixtures";
 
 let root: Root | null = null;
@@ -148,7 +148,7 @@ function seedHost(hostId: string) {
 }
 it("keeps archived agents readable individually while excluding them from collections", () => {
   seedHost("host-1");
-  const source = createPluginClientStateSource("host-1", { hosts: new ConnectedHosts() });
+  const source = createPluginClientStateSource("host-1", { hosts: new TestHosts() });
   const reference = source.getSnapshot().agents[0]!.ref;
   useSessionStore.getState().setAgents(
     "host-1",
@@ -167,21 +167,19 @@ it("keeps archived agents readable individually while excluding them from collec
   expect(source.getAgent(agent.id)).toBe(source.getAgent(reference));
 });
 
-it("demands directories for connected hosts and releases them with its last reader", () => {
+it("demands every configured host's directory, online or not, and releases it with its last reader", () => {
   const hostId = "plugin-demand-host";
-  let online = true;
+  let hostIds = [hostId];
   let demands = 0;
   const listeners = new Set<() => void>();
-  const hosts = createConnectedPluginHosts(() => ({
-    getHosts: () => [{ serverId: hostId }],
-    getSnapshot: () => ({ connectionStatus: online ? "online" : "offline" }),
-    subscribeAll: (listener) => {
+  const hosts = createPluginHosts(() => ({
+    getHosts: () => hostIds.map((serverId) => ({ serverId })),
+    subscribeHostList: (listener) => {
       listeners.add(listener);
       return () => {
         listeners.delete(listener);
       };
     },
-    subscribeHostList: () => () => {},
     acquireDirectoryDemand: () => {
       demands++;
       seedHost(hostId);
@@ -195,6 +193,7 @@ it("demands directories for connected hosts and releases them with its last read
   const second = source.subscribe(() => {});
   expect(demands).toBe(1);
   expect(source.getSnapshot().workspaces.map((item) => item.hostId)).toEqual([hostId, hostId]);
+  // A host's cached directory stays readable whatever its connection does; live sync updates it.
   useSessionStore
     .getState()
     .setWorkspaces(
@@ -206,11 +205,11 @@ it("demands directories for connected hosts and releases them with its last read
     "Live update",
     "Live update",
   ]);
-  online = false;
+  hostIds = [];
   for (const listener of listeners) listener();
   expect(demands).toBe(0);
   expect(source.getSnapshot().workspaces).toEqual([]);
-  online = true;
+  hostIds = [hostId];
   for (const listener of listeners) listener();
   expect(demands).toBe(1);
   first();
@@ -235,7 +234,7 @@ function waitForInput() {
     return next;
   });
 }
-class ConnectedHosts implements PluginConnectedHostsSource {
+class TestHosts implements PluginHostsSource {
   private ids: readonly string[] = ["host-1"];
   private listeners = new Set<() => void>();
   getSnapshot = () => this.ids;
@@ -245,12 +244,12 @@ class ConnectedHosts implements PluginConnectedHostsSource {
       this.listeners.delete(listener);
     };
   };
-  connect(id: string) {
+  add(id: string) {
     this.ids = [...this.ids, id];
     for (const listener of this.listeners) listener();
   }
 }
-function mount(children: React.ReactNode, hosts = new ConnectedHosts()) {
+function mount(children: React.ReactNode, hosts = new TestHosts()) {
   const source = createPluginClientStateSource("host-1", { hosts });
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -350,7 +349,7 @@ describe("sidebar data hooks through the app store and plugin provider", () => {
   });
   it("uses shallow selected equality and custom equality without a selector", () => {
     seedHost("host-1");
-    const source = createPluginClientStateSource("host-1", { hosts: new ConnectedHosts() });
+    const source = createPluginClientStateSource("host-1", { hosts: new TestHosts() });
     mount(<SelectedWorkspace reference={source.getSnapshot().workspaces[0]!.ref} />);
     act(waitForInput);
     expect(renders.get("selected")).toBe(1);
@@ -400,8 +399,8 @@ describe("sidebar data hooks through the app store and plugin provider", () => {
     const store = useSessionStore.getState();
     store.setWorkspaces("host-1", dispatched("Child here"));
     store.setWorkspaces("host-2", dispatched("Child elsewhere"));
-    const hosts = new ConnectedHosts();
-    act(() => hosts.connect("host-2"));
+    const hosts = new TestHosts();
+    act(() => hosts.add("host-2"));
     const parent = createEntityRefs().workspace("host-1", "workspace-1");
     const source = mount(<DispatchedWorkspaces parent={parent} />, hosts);
     expect(container?.textContent).toBe("Child here:running");
@@ -410,14 +409,14 @@ describe("sidebar data hooks through the app store and plugin provider", () => {
       .workspaces.find((item) => item.ref.key === parent.key);
     expect(parentSnapshot?.parentWorkspace).toBeNull();
   });
-  it("adds a newly connected host and exposes projects with no workspaces", () => {
+  it("adds a newly configured host and exposes projects with no workspaces", () => {
     seedHost("host-1");
     seedHost("host-2");
-    const hosts = new ConnectedHosts();
+    const hosts = new TestHosts();
     const source = mount(<Workspaces />, hosts);
     expect(source.getSnapshot().workspaces).toHaveLength(2);
     expect(source.getSnapshot().projects[0]?.displayName).toBe("Empty project");
-    act(() => hosts.connect("host-2"));
+    act(() => hosts.add("host-2"));
     expect(source.getSnapshot().workspaces).toHaveLength(4);
     expect(source.getSnapshot().projects).toHaveLength(2);
     expect(new Set(source.getSnapshot().workspaces.map((item) => item.ref.key)).size).toBe(4);

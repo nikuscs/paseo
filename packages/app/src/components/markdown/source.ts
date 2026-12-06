@@ -1,4 +1,10 @@
 import { pluginOverviewUrl } from "@getpaseo/protocol/plugin-overview";
+import {
+  isOpenableMentionKind,
+  mentionTagLink,
+  splitMentionTags,
+  type MentionTagSegment,
+} from "@/composer/mentions";
 import { classifyAssistantFileLink } from "@/assistant-file-links";
 import { ASSISTANT_FILE_EXTENSIONS } from "@/assistant-file-links/extensions";
 import { normalizeMarkdownHtml } from "./html";
@@ -264,6 +270,7 @@ export function prepareMarkdownSource(
       source,
     ) &&
     !(!httpsOnly && mayLinkIntoWorkspace(source, workspaceRoot)) &&
+    !(!httpsOnly && source.includes("[[")) &&
     !(httpsOnly && /\]|<[a-z]+:/i.test(source))
   ) {
     return { images, ...metadata, render: () => source };
@@ -373,16 +380,36 @@ export function prepareMarkdownSource(
       edits.push({ start: start + match.index + 1, end: start + match.index + 1, text: " " });
     }
   }
-  function adaptTextNode(start: number, end: number) {
-    const slice = source.slice(start, end);
-    const text = slice.replace(
+  function adaptProse(text: string, offset: number): string {
+    return text.replace(
       /(?<!\\)(?:(&(?:#(?:[xX][\da-fA-F]+|\d+)|[a-zA-Z][a-zA-Z\d]+);)|(\|\|))/g,
-      (match, entity: string | undefined, _bars: string | undefined, offset: number) => {
-        if (isOffsetInRanges(start + offset, mathRanges)) return match;
+      (match, entity: string | undefined, _bars: string | undefined, at: number) => {
+        if (isOffsetInRanges(offset + at, mathRanges)) return match;
         if (entity) return decodeString(entity).replace(/[!-/:-@[-`{-~]/g, "\\$&");
         return "\\|\\|";
       },
     );
+  }
+  // Entities and spoiler bars in prose; composer tags too, unless the Markdown is external.
+  function adaptTextNode(start: number, end: number) {
+    const slice = source.slice(start, end);
+    let text: string;
+    if (httpsOnly) {
+      text = adaptProse(slice, start);
+    } else {
+      let offset = start;
+      text = splitMentionTags(slice)
+        .map((segment) => {
+          const at = offset;
+          if (segment.type === "text") {
+            offset += segment.text.length;
+            return adaptProse(segment.text, at);
+          }
+          offset += segment.raw.length;
+          return isOffsetInRanges(at, mathRanges) ? segment.raw : renderMentionTag(segment);
+        })
+        .join("");
+    }
     if (text !== slice) edits.push({ start, end, text });
   }
   function visit(node: Nodes, previous?: Nodes) {
@@ -442,6 +469,15 @@ export function prepareMarkdownSource(
       return result;
     },
   };
+}
+
+/**
+ * A composer tag an agent wrote back (`[[agent:…|Ally]]`) reads as its name. Agents, workspaces
+ * and projects become links that open them; models and profiles stay plain.
+ */
+function renderMentionTag(tag: MentionTagSegment): string {
+  const name = escapeMarkdownText(tag.name);
+  return isOpenableMentionKind(tag.kind) ? `[${name}](<${mentionTagLink(tag)}>)` : name;
 }
 
 function escapeMarkdownText(text: string): string {

@@ -7,6 +7,7 @@ import type {
   PluginScreenParams,
 } from "@getpaseo/plugin/client";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
+import { usePanelStore } from "@/stores/panel-store";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { pluginScreensHostKey, rememberPluginContributionHost } from "./contribution-host";
 import { buildPluginSurfaceRoute } from "./routes";
@@ -81,9 +82,11 @@ export function createPluginNavigation(input: {
   }
   return {
     openSettings(pluginId, screenId) {
+      usePanelStore.getState().showMobileAgent();
       router.push(buildPluginSettingsRoute(serverId, pluginId, screenId));
     },
     openSurface(pluginId, surfaceId, params) {
+      usePanelStore.getState().showMobileAgent();
       pushPluginScreenRoute({ serverId, pluginId, screenId: surfaceId, params });
     },
     openWorkspacePanel(pluginId, panelId, location, resolved) {

@@ -1254,6 +1254,39 @@ describe("agent chat SDK boundary", () => {
   });
 });
 
+describe("project icon SDK boundary", () => {
+  it("exposes ProjectIcon and its props from client UI", () => {
+    expect(
+      typeErrors(`
+      import type { PluginClientContext, PluginScreenProps } from "@getpaseo/plugin/client";
+      import { useProjects } from "@getpaseo/plugin/client";
+      import { ProjectIcon, type ProjectIconProps } from "@getpaseo/plugin/client/ui";
+
+      function Screen(_props: PluginScreenProps) {
+        const first = useProjects()[0];
+        if (!first) return null;
+        const props: ProjectIconProps = { project: first, size: 24, displayName: "Acme" };
+        return (
+          <>
+            <ProjectIcon {...props} />
+            <ProjectIcon project={first} testID="icon" />
+            {/* @ts-expect-error project is required */}
+            <ProjectIcon size={16} />
+            {/* @ts-expect-error project takes a ProjectRef, not an ID */}
+            <ProjectIcon project={first.id} />
+          </>
+        );
+      }
+
+      export default function contribute(client: PluginClientContext) {
+        client.addScreen({ id: "main", title: "Main", Component: Screen });
+        return () => {};
+      }
+    `),
+    ).toEqual([]);
+  });
+});
+
 describe("composer pill item SDK boundary", () => {
   it("types addComposerPillItem, PluginComposerPillItemProps, and ComposerPill", () => {
     expect(

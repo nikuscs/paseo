@@ -14,16 +14,21 @@ import {
   useActiveWorkspaceSelection,
 } from "@/stores/navigation-active-workspace-store";
 import { useSessionStore } from "@/stores/session-store";
+import {
+  useHostRegistryStatus,
+  useHostRuntimeConnectionStatuses,
+  useHosts,
+} from "@/runtime/host-runtime";
 import { buildNewWorkspaceRoute } from "@/utils/host-routes";
 import type { Theme } from "@/styles/theme";
 import { createPluginClientStateSource } from "../client-state/source";
 import { entityRefs } from "../client-state/refs";
 import { PluginEnvironmentProvider } from "../popover";
 import { resolvePluginPlatform } from "../platform";
-import { useInstalledPlugins } from "../registry";
+import { useHasPendingPluginCatalogs, useInstalledPlugins } from "../registry";
 import { SurfaceErrorBoundary } from "../surface-error-boundary";
 import { toPluginTheme } from "../theme";
-import { sidebarViews, type SidebarViewEntry } from "./catalog";
+import { resolveSidebarView, type SidebarViewEntry } from "./catalog";
 import { useSidebarViewSelection } from "./selection";
 
 const source = createPluginClientStateSource();
@@ -32,6 +37,11 @@ const themeMapping = (theme: Theme) => ({ theme: toPluginTheme(theme) });
 export function SidebarViewSlot({ children, dismiss }: { children: ReactNode; dismiss(): void }) {
   const { t } = useTranslation();
   const installed = useInstalledPlugins();
+  const hosts = useHosts();
+  const hostRegistryStatus = useHostRegistryStatus();
+  const serverIds = useMemo(() => hosts.map((host) => host.serverId), [hosts]);
+  const connections = useHostRuntimeConnectionStatuses(serverIds);
+  const catalogsPending = useHasPendingPluginCatalogs(hostRegistryStatus, connections);
   const { state, reload, setSelection, pending, error } = useSidebarViewSelection();
   const restoreDefault = useCallback(() => setSelection("default"), [setSelection]);
   const renderError = useCallback(
@@ -46,23 +56,21 @@ export function SidebarViewSlot({ children, dismiss }: { children: ReactNode; di
     ),
     [restoreDefault, pending, error, t],
   );
-  const entry =
-    state.status === "ready"
-      ? sidebarViews(installed).find((view) => view.id === state.selection)
-      : undefined;
-  const view = entry ? (
-    <View style={styles.content} testID="plugin-sidebar-view">
-      <SurfaceErrorBoundary
-        installation={entry.plugin}
-        Surface={entry.view.Component}
-        renderError={renderError}
-      >
-        <ThemedSidebarView entry={entry} dismiss={dismiss} uniProps={themeMapping} />
-      </SurfaceErrorBoundary>
-    </View>
-  ) : null;
+  const resolved = resolveSidebarView({ selection: state, installed, catalogsPending });
+  const view =
+    resolved.status === "plugin" ? (
+      <View style={styles.content} testID="plugin-sidebar-view">
+        <SurfaceErrorBoundary
+          installation={resolved.entry.plugin}
+          Surface={resolved.entry.view.Component}
+          renderError={renderError}
+        >
+          <ThemedSidebarView entry={resolved.entry} dismiss={dismiss} uniProps={themeMapping} />
+        </SurfaceErrorBoundary>
+      </View>
+    ) : null;
   return (
-    <SidebarViewFrame state={state} fallback={children} reload={reload}>
+    <SidebarViewFrame status={resolved.status} fallback={children} reload={reload}>
       {view}
     </SidebarViewFrame>
   );

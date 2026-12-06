@@ -264,6 +264,9 @@ plugin surface. `ProviderIcon` resolves a built-in, catalog, or host-scoped plug
 defaulting to the installation's host when `hostId` is omitted; unknown providers render the
 standard provider fallback. `PluginCatalogSync` hydrates the host's provider snapshot before
 installing client contributions so `ProviderIcon` resolves plugin SVGs on initial render.
+`ProjectIcon` renders `ProjectIconView` with the app's own query client, not the plugin's, so
+plugins share the sidebar's icon queries and its persisted `projectIconCache` instead of fetching
+icons through plugin RPCs.
 Its controlled modal keeps presentation metadata on `<Modal title="…" icon={…}>` and body UI in
 `<Modal.Content>`. Body layout, sheet-aware scrolling, and clipboard actions follow the
 [host UI contract](../public-docs/plugins/reference.md#host-ui).
@@ -748,9 +751,8 @@ one section's order from built-ins, plugin groups, and the section's preference
 
 - The item's `Component` renders directly in the section, with no wrapper, so a fragment or array
   of rows lays out like separate items while Settings keeps one entry for the block. Footer items
-  are rows between Add project and the footer's icon row. The icon row (Hosts,
-  Help and support, Settings) is fixed app code, not a contribution slot, so the kit has no icon
-  button.
+  are rows above the footer's icon row. That row takes button descriptors, not components:
+  see [Contribute buttons](#contribute-buttons).
 - `openPopover` opens through the same `PluginPopoverSurface` as header buttons
   (`plugins/popover.tsx`). Any press inside a `SidebarRow`, including its `trailing` content, moves
   the menu anchor to that row: a capture-phase `onStartShouldSetResponderCapture` runs before the
@@ -824,12 +826,27 @@ also bind the frame and block them.
 
 ## Contribute buttons
 
-Header buttons and composer pills share the client-only descriptor and registration lifecycle in
-`packages/app/src/plugins/buttons/`. The [public button reference](../public-docs/plugins/reference.md#header-buttons)
+Header buttons, composer pills, and sidebar footer icons share the client-only descriptor and
+registration lifecycle in `packages/app/src/plugins/buttons/`. The [public button reference](../public-docs/plugins/reference.md#header-buttons)
 owns the author API and placement rules. Keep presentation policy in this module so another
-placement can reuse behavior without copying registration or action state. The header overflow
-and the compact workspace menu share one builder that turns buttons into menu rows and pages; the
-workspace menu reaches it through `usePluginWorkspaceMenu`.
+placement can reuse behavior without copying registration or action state. The header overflow,
+the compact workspace menu, and the sidebar footer's overflow caret share one builder that turns
+buttons into menu rows and pages; the workspace menu reaches it through `usePluginWorkspaceMenu`
+and the footer through `usePluginSidebarFooterMenu`.
+
+The descriptor types are generic over the context their components receive. Footer icons belong
+to no workspace, so they live in their own registry (`PluginSidebarFooterIconStore`) with
+`{ context: "sidebar-footer" }` rather than a new member of `PluginButtonContext`, which would break
+exhaustive switches in plugin code. The view's components stay generic too, so they read the
+plugin theme from a provider instead of a `withUnistyles` wrapper, which would erase the generic.
+
+The footer's icon row is a user-ordered list like the sidebar sections: `resolveSidebarFooterIcons`
+in `packages/app/src/sidebar-nav/model.ts`, stored in `sidebarFooterIcons`, with plugin icons keyed
+`plugin:<pluginId>:<id>` and grouped across hosts in `plugins/sidebar-footer-icons/`. A group draws
+the registration on the host its sidebar items would use. Help and support is pinned beside
+Settings: hideable, not movable. Settings is not in the list, so a phone, which has no Settings
+shortcut, can't lose it. `resolveSidebarFooterLayout` moves icons behind the caret when the row is
+too narrow: Help first, then plugin icons, then built-ins, Settings last.
 
 Native sheets teleport their children. Button surfaces rebuild the installation's SDK, state,
 query, and toast providers inside the surface content. A host menu can hold buttons from several
@@ -1150,6 +1167,11 @@ not repaint the app. Without a preference the sorted registry snapshot decides, 
 stable rather than arrival-ordered. The app resolves that id
 against the installed catalog on every change; an id nothing contributes falls back to the default
 preference instead of painting the reserved slot's placeholder colors.
+
+A plugin theme exists only after its host's catalog loads, so the app saves the last painted plugin
+theme on the device (`packages/app/src/plugins/themes/saved-theme.ts`) and paints it at boot until
+that host's catalog is `ready`. An offline host keeps the saved theme; a loaded catalog that no
+longer contributes it falls back as above.
 
 Existing plugin authors should follow the standalone [v0.8 runtime-entry migration guide](../public-docs/plugins/migration.md).
 

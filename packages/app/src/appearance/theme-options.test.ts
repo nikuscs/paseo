@@ -9,6 +9,20 @@ const PLUGIN_THEME: PluginThemeOption = {
   name: "Catppuccin Mocha",
   swatch: "#1e1e2e",
   theme: darkTheme,
+  contribution: {
+    id: "mocha",
+    name: "Catppuccin Mocha",
+    appearance: "dark",
+    colors: {
+      background: "#1e1e2e",
+      foreground: "#cdd6f4",
+      raised: "#313244",
+      control: "#45475a",
+      border: "#45475a",
+      mutedForeground: "#a6adc8",
+      ring: "#6c7086",
+    },
+  },
 };
 
 describe("resolveThemeCatalog", () => {
@@ -18,6 +32,7 @@ describe("resolveThemeCatalog", () => {
       theme: "dark",
       pluginThemes: [PLUGIN_THEME],
       selectedPluginTheme: null,
+      isPluginThemePainted: false,
       labelForBuiltIn: (name) => `label:${name}`,
       onSelectBuiltIn: (name) => selected.push(`built-in:${name}`),
       onSelectPlugin: (option) => selected.push(`plugin:${option.id}`),
@@ -46,6 +61,7 @@ describe("resolveThemeCatalog", () => {
       theme: "plugin",
       pluginThemes: [PLUGIN_THEME],
       selectedPluginTheme: PLUGIN_THEME,
+      isPluginThemePainted: true,
       labelForBuiltIn: (name) => name,
       onSelectBuiltIn: () => undefined,
       onSelectPlugin: () => undefined,
@@ -58,6 +74,7 @@ describe("resolveThemeCatalog", () => {
       theme: "plugin",
       pluginThemes: [],
       selectedPluginTheme: null,
+      isPluginThemePainted: false,
       labelForBuiltIn: (name) => name,
       onSelectBuiltIn: (name) => selected.push(name),
       onSelectPlugin: () => undefined,
@@ -67,6 +84,19 @@ describe("resolveThemeCatalog", () => {
     ]);
     missingPlugin.find((option) => option.id === "auto")?.select();
     expect(selected).toEqual(["auto"]);
+  });
+
+  it("ticks no theme while a saved plugin theme paints before its host loads", () => {
+    const options = resolveThemeCatalog({
+      theme: "plugin",
+      pluginThemes: [],
+      selectedPluginTheme: null,
+      isPluginThemePainted: true,
+      labelForBuiltIn: (name) => name,
+      onSelectBuiltIn: () => undefined,
+      onSelectPlugin: () => undefined,
+    });
+    expect(options.filter((option) => option.selected)).toEqual([]);
   });
 
   it("maps auto and missing plugin fallback to system chrome appearance across Light -> Dark -> System", () => {

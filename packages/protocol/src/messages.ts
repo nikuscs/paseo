@@ -3315,6 +3315,8 @@ const FileExplorerEntrySchema = z.object({
   kind: z.enum(["file", "directory"]),
   size: z.number(),
   modifiedAt: z.string(),
+  // Present and true only when Git ignores the entry; absent means not ignored or unknown.
+  ignored: z.boolean().optional(),
 });
 
 const FileExplorerFileSchema = z.object({
@@ -3423,6 +3425,19 @@ export const FileEntryDeleteRequestSchema = z.object({
   type: z.literal("fs.entry.delete.request"),
   cwd: z.string(),
   path: z.string(),
+  requestId: z.string(),
+});
+
+export const FileSearchRequestSchema = z.object({
+  type: z.literal("fs.search.request"),
+  cwd: z.string(),
+  query: z.string().min(1).max(1000),
+  caseSensitive: z.boolean().optional(),
+  wholeWord: z.boolean().optional(),
+  useRegex: z.boolean().optional(),
+  includePattern: z.string().max(1000).optional(),
+  excludePattern: z.string().max(1000).optional(),
+  maxResults: z.number().int().min(1).max(2000).optional(),
   requestId: z.string(),
 });
 
@@ -4040,6 +4055,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   FileEntryRenameRequestSchema,
   FileEntryDuplicateRequestSchema,
   FileEntryDeleteRequestSchema,
+  FileSearchRequestSchema,
   ProjectIconRequestSchema,
   ProjectIconGetRequestSchema,
   FileDownloadTokenRequestSchema,
@@ -4534,6 +4550,8 @@ export const ServerInfoStatusPayloadSchema = z
         fsEntryOps: z.boolean().optional(),
         // COMPAT(fsEntryDuplicate): added in v0.3.0, remove gate after 2027-02-09.
         fsEntryDuplicate: z.boolean().optional(),
+        // COMPAT(fsEntryGitIgnored): added in v0.19.4, remove gate after 2027-06-06.
+        fsEntryGitIgnored: z.boolean().optional(),
         // COMPAT(checkoutDiscardChanges): added in v0.3.0, remove gate after 2027-02-08.
         checkoutDiscardChanges: z.boolean().optional(),
         checkoutDiffAll: z.boolean().optional(),
@@ -4544,6 +4562,8 @@ export const ServerInfoStatusPayloadSchema = z
         agentProfiles: z.boolean().optional(),
         // COMPAT(agentConfigApply): added in v0.3.2, remove gate after 2027-02-11.
         agentConfigApply: z.boolean().optional(),
+        // COMPAT(fileContentSearch): added in v0.3.0, remove gate after 2027-02-10.
+        fileContentSearch: z.boolean().optional(),
         // COMPAT(networkTunnel): added in v0.17.6, remove gate after 2027-05-26.
         networkTunnel: z.boolean().optional(),
         // COMPAT(routedNetworkTunnel): added in v0.18.3, remove gate after 2027-06-01.
@@ -7198,6 +7218,32 @@ export const FileEntryDeleteResponseSchema = z.object({
   }),
 });
 
+export const FileSearchMatchSchema = z.object({
+  line: z.number().int().positive(),
+  column: z.number().int().positive(),
+  matchLength: z.number().int().nonnegative(),
+  lineContent: z.string().max(500),
+  lineContentStartColumn: z.number().int().positive().optional(),
+});
+
+export const FileSearchResponseSchema = z.object({
+  type: z.literal("fs.search.response"),
+  payload: z.object({
+    cwd: z.string(),
+    files: z
+      .array(
+        z.object({
+          path: z.string(),
+          matches: z.array(FileSearchMatchSchema).max(100),
+        }),
+      )
+      .max(2000),
+    totalMatches: z.number().int().nonnegative().max(2000),
+    truncated: z.boolean(),
+    requestId: z.string(),
+  }),
+});
+
 export const FileUpdateSchema = z.object({
   type: z.literal("fs.file.update"),
   payload: z.object({
@@ -8454,6 +8500,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   FileEntryRenameResponseSchema,
   FileEntryDuplicateResponseSchema,
   FileEntryDeleteResponseSchema,
+  FileSearchResponseSchema,
   FileUpdateSchema,
   ProjectIconResponseSchema,
   ProjectIconGetResponseSchema,
@@ -8968,6 +9015,9 @@ export type FileEntryDuplicateRequest = z.infer<typeof FileEntryDuplicateRequest
 export type FileEntryDuplicateResponse = z.infer<typeof FileEntryDuplicateResponseSchema>;
 export type FileEntryDeleteRequest = z.infer<typeof FileEntryDeleteRequestSchema>;
 export type FileEntryDeleteResponse = z.infer<typeof FileEntryDeleteResponseSchema>;
+export type FileSearchRequest = z.infer<typeof FileSearchRequestSchema>;
+export type FileSearchResponse = z.infer<typeof FileSearchResponseSchema>;
+export type FileSearchMatch = z.infer<typeof FileSearchMatchSchema>;
 export type FileWriteResult = z.infer<typeof FileWriteResultSchema>;
 export type FileUpdate = z.infer<typeof FileUpdateSchema>;
 export type ProjectIconRequest = z.infer<typeof ProjectIconRequestSchema>;

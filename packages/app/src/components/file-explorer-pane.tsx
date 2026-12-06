@@ -26,21 +26,23 @@ import {
 } from "react-native";
 import { EditingTextInput as TextInput } from "@/components/ui/text-input";
 import { StyleSheet, useUnistyles, withUnistyles } from "react-native-unistyles";
+import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { isWeb } from "@/constants/platform";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
-import Eye from "lucide-react-native/icons/eye";
-import EyeOff from "lucide-react-native/icons/eye-off";
 import FilePlus from "lucide-react-native/icons/file-plus";
 import Folder from "lucide-react-native/icons/folder";
 import FolderPlus from "lucide-react-native/icons/folder-plus";
+import MoreHorizontal from "lucide-react-native/icons/ellipsis";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
+import Search from "lucide-react-native/icons/search";
 import { MaterialFileIcon } from "@/components/material-file-icon";
 import {
   TreeChevron,
-  TreeIndentGuides,
   treeRowPaddingLeft,
   workspaceTreeRowStyles,
+  WORKSPACE_TREE_CHEVRON_TRAILING_MARGIN,
+  WORKSPACE_TREE_FOLDER_ICON_SIZE,
   WORKSPACE_TREE_ICON_LABEL_GAP,
   WORKSPACE_TREE_ICON_SIZE,
   WORKSPACE_TREE_LOADING_ICON_SIZE,
@@ -58,6 +60,7 @@ import {
   type OverlayFlatListScrollbar,
 } from "@/components/ui/overlay-scrollbar/use-overlay-flat-list-scrollbar";
 import type { Theme } from "@/styles/theme";
+import { FileSearchPane } from "@/file-explorer/search-pane";
 import type {
   AgentFileExplorerState,
   ExplorerDirectory,
@@ -67,6 +70,11 @@ import { useSessionStore } from "@/stores/session-store";
 import { useHostRuntimeClient, useHostRuntimeConnectionStatus } from "@/runtime/host-runtime";
 import { FileActionsContextMenuContent } from "@/components/file-actions-menu";
 import { ContextMenu, ContextMenuTrigger, useContextMenu } from "@/components/ui/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+} from "@/components/ui/dropdown-menu";
 import { useFileExplorerActions } from "@/hooks/use-file-explorer-actions";
 import { buildWorkspaceExplorerStateKey } from "@/hooks/use-file-explorer-actions";
 import {
@@ -82,14 +90,16 @@ import {
   DIRECTORY_LISTING_INVALIDATED,
   type DirectoryListingResult,
 } from "@/file-explorer/directory-listings";
-import { isHiddenExplorerPath } from "@/file-explorer/visibility";
+import { selectExplorerVisibility, type ExplorerVisibility } from "@/file-explorer/visibility";
+import { extraMutedIconColorMapping } from "@/components/ui/icon-color";
+import { useShallow } from "zustand/shallow";
 import {
   flattenExplorerTree,
   reconcileRestoredExpandedPaths,
   refreshExplorerDirectories,
   restoreExpandedDirectories,
   setExpandedDirectoryPath,
-  showHiddenFilesAndRestoreExpandedDirectories,
+  applyVisibilityAndRestoreExpandedDirectories,
   type ExplorerTreeRow,
 } from "@/file-explorer/tree";
 import { useWorkspaceFileDragSource } from "@/attachments/use-workspace-file-drag-source";
@@ -108,6 +118,7 @@ const SORT_OPTIONS: { value: SortOption }[] = [
 
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 const ThemedFolder = withUnistyles(Folder);
+const ThemedMoreHorizontal = withUnistyles(MoreHorizontal);
 const foregroundMutedColorMapping = (theme: Theme) => ({
   color: theme.colors.foregroundMuted,
 });
@@ -161,7 +172,7 @@ interface TreeRowItemProps extends EntryRowActions {
   testID?: string;
 }
 
-function EntryIcon({
+function EntryChevron({
   entry,
   loading,
   isExpanded,
@@ -172,14 +183,20 @@ function EntryIcon({
   isExpanded: boolean;
   isMatch: boolean;
 }) {
+  // A match does not expand in place, so it carries no disclosure chevron.
+  if (entry.kind === "file" || isMatch) {
+    return null;
+  }
+  return <DirectoryChevronIcon loading={loading} expanded={isExpanded} />;
+}
+
+function EntryIcon({ entry }: { entry: ExplorerEntryRef }) {
   if (entry.kind === "file") {
     return <MaterialFileIcon fileName={entry.name} size={WORKSPACE_TREE_ICON_SIZE} />;
   }
-  // A match does not expand in place, so it carries no disclosure chevron.
-  if (isMatch) {
-    return <ThemedFolder size={WORKSPACE_TREE_ICON_SIZE} uniProps={foregroundMutedColorMapping} />;
-  }
-  return <DirectoryChevronIcon loading={loading} expanded={isExpanded} />;
+  return (
+    <ThemedFolder size={WORKSPACE_TREE_FOLDER_ICON_SIZE} uniProps={foregroundMutedColorMapping} />
+  );
 }
 
 function sortTriggerStyle({
@@ -254,11 +271,16 @@ function EntryNameInputRow({
 
   return (
     <View style={[workspaceTreeRowStyles.row, { paddingLeft: treeRowPaddingLeft(depth) }]}>
-      <TreeIndentGuides depth={depth} />
       <View style={styles.entryInfo} testID="file-explorer-draft-row">
+        <View style={styles.entryChevron}>
+          {kind === "directory" ? <TreeChevron expanded={false} /> : null}
+        </View>
         <View style={styles.entryIcon}>
           {kind === "directory" ? (
-            <TreeChevron expanded={false} />
+            <ThemedFolder
+              size={WORKSPACE_TREE_FOLDER_ICON_SIZE}
+              uniProps={foregroundMutedColorMapping}
+            />
           ) : (
             <MaterialFileIcon fileName={name || "untitled"} size={WORKSPACE_TREE_ICON_SIZE} />
           )}
@@ -418,10 +440,17 @@ function TreeRowItem({
         aria-selected={isSelected}
         testID={testID}
       >
-        <TreeIndentGuides depth={depth} />
         <View ref={dragSourceRef} style={styles.entryInfo}>
+          <View style={styles.entryChevron}>
+            <EntryChevron
+              entry={entry}
+              loading={loading}
+              isExpanded={isExpanded}
+              isMatch={isMatch}
+            />
+          </View>
           <View style={styles.entryIcon}>
-            <EntryIcon entry={entry} loading={loading} isExpanded={isExpanded} isMatch={isMatch} />
+            <EntryIcon entry={entry} />
           </View>
           <Text
             style={[
@@ -469,7 +498,7 @@ interface FileExplorerPaneProps {
   serverId: string;
   workspaceId?: string | null;
   workspaceRoot: string;
-  onOpenFile?: (filePath: string) => void;
+  onOpenFile?: (filePath: string, lineStart?: number, lineEnd?: number) => void;
   onOpenFileToSide?: (filePath: string) => void;
   onAddToChat?: (path: string) => void;
 }
@@ -539,14 +568,29 @@ export function FileExplorerPane({
   const fsEntryDuplicateEnabled = useSessionStore(
     (state) => state.sessions[serverId]?.serverInfo?.features?.fsEntryDuplicate === true,
   );
+  // COMPAT(fsEntryGitIgnored): added in v0.19.4, remove gate after 2027-06-06.
+  const fsEntryGitIgnoredEnabled = useSessionStore(
+    (state) => state.sessions[serverId]?.serverInfo?.features?.fsEntryGitIgnored === true,
+  );
   const [pendingEdit, setPendingEdit] = useState<ExplorerPendingEdit | null>(null);
   const filterQuery = useFileFilterQuery(workspaceStateKey);
   const refreshFilterResults = useRefreshFileFilterResults(serverId);
   const sortOption = usePanelStore((state) => state.explorerSortOption);
-  const showHiddenFiles = usePanelStore((state) => state.explorerShowHiddenFiles);
+  const storedVisibility = usePanelStore(useShallow(selectExplorerVisibility));
+  // An old daemon marks nothing ignored, so the tree shows everything and the toggle is hidden.
+  const visibility = useMemo<ExplorerVisibility>(
+    () => ({
+      showHiddenFiles: storedVisibility.showHiddenFiles,
+      showGitIgnoredFiles: storedVisibility.showGitIgnoredFiles || !fsEntryGitIgnoredEnabled,
+    }),
+    [fsEntryGitIgnoredEnabled, storedVisibility],
+  );
   const setSortOption = usePanelStore((state) => state.setExplorerSortOption);
   const toggleExplorerShowHiddenFiles = usePanelStore(
     (state) => state.toggleExplorerShowHiddenFiles,
+  );
+  const toggleExplorerShowGitIgnoredFiles = usePanelStore(
+    (state) => state.toggleExplorerShowGitIgnoredFiles,
   );
   const expandedPathsArray = usePanelStore((state) =>
     workspaceStateKey ? state.expandedPathsByWorkspace[workspaceStateKey] : undefined,
@@ -601,7 +645,7 @@ export function FileExplorerPane({
       hasInitializedRef,
       workspaceStateKey,
       persistedExpandedPaths: expandedPaths,
-      showHiddenFiles,
+      visibility,
       requestDirectoryListing,
       setExpandedPathsForWorkspace,
     });
@@ -613,7 +657,7 @@ export function FileExplorerPane({
     requestDirectoryListing,
     serverId,
     setExpandedPathsForWorkspace,
-    showHiddenFiles,
+    visibility,
     workspaceStateKey,
   ]);
 
@@ -919,55 +963,76 @@ export function FileExplorerPane({
     setSortOption(SORT_OPTIONS[nextIndex].value);
   }, [sortOption, setSortOption]);
 
+  /**
+   * Hiding only filters rows; showing also lists the persisted expanded folders it reveals. The
+   * store, not the render, says what is shown: the checkbox menu stays open, so a second press
+   * can land before the first one re-renders.
+   */
+  const toggleVisibility = useCallback(
+    (key: keyof ExplorerVisibility, applyVisibility: () => void) => {
+      const nextVisibility = selectExplorerVisibility(usePanelStore.getState());
+      nextVisibility[key] = !nextVisibility[key];
+      const reveals = nextVisibility[key];
+      const rootDirectory = directories.get(".");
+      if (!reveals || !rootDirectory || !workspaceStateKey) {
+        applyVisibility();
+        return;
+      }
+      void applyVisibilityAndRestoreExpandedDirectories({
+        rootDirectory,
+        persistedExpandedPaths: expandedPaths,
+        visibility: nextVisibility,
+        applyVisibility,
+        requestDirectoryListing: (path) =>
+          requestDirectoryListing(path, {
+            recordHistory: false,
+            setCurrentPath: false,
+          }),
+      }).then((restoredPaths) => {
+        setExpandedPathsForWorkspace(workspaceStateKey, (currentPaths) =>
+          reconcileRestoredExpandedPaths({
+            persistedExpandedPaths: expandedPaths,
+            currentExpandedPaths: new Set(currentPaths),
+            restoredExpandedPaths: restoredPaths,
+          }),
+        );
+        return null;
+      });
+    },
+    [
+      directories,
+      expandedPaths,
+      requestDirectoryListing,
+      setExpandedPathsForWorkspace,
+      workspaceStateKey,
+    ],
+  );
+
   const handleToggleHiddenFiles = useCallback(() => {
-    const willShow = !usePanelStore.getState().explorerShowHiddenFiles;
-    if (!willShow) {
-      toggleExplorerShowHiddenFiles();
-      return;
-    }
-    const rootDirectory = directories.get(".");
-    if (!rootDirectory || !workspaceStateKey) {
-      toggleExplorerShowHiddenFiles();
-      return;
-    }
-    void showHiddenFilesAndRestoreExpandedDirectories({
-      rootDirectory,
-      persistedExpandedPaths: expandedPaths,
-      showHiddenFiles: toggleExplorerShowHiddenFiles,
-      requestDirectoryListing: (path) =>
-        requestDirectoryListing(path, {
-          recordHistory: false,
-          setCurrentPath: false,
-        }),
-    }).then((restoredPaths) => {
-      setExpandedPathsForWorkspace(workspaceStateKey, (currentPaths) =>
-        reconcileRestoredExpandedPaths({
-          persistedExpandedPaths: expandedPaths,
-          currentExpandedPaths: new Set(currentPaths),
-          restoredExpandedPaths: restoredPaths,
-        }),
-      );
-      return null;
-    });
-  }, [
-    directories,
-    expandedPaths,
-    requestDirectoryListing,
-    setExpandedPathsForWorkspace,
-    toggleExplorerShowHiddenFiles,
-    workspaceStateKey,
-  ]);
+    toggleVisibility("showHiddenFiles", toggleExplorerShowHiddenFiles);
+  }, [toggleVisibility, toggleExplorerShowHiddenFiles]);
+
+  const handleToggleGitIgnoredFiles = useCallback(() => {
+    toggleVisibility("showGitIgnoredFiles", toggleExplorerShowGitIgnoredFiles);
+  }, [toggleVisibility, toggleExplorerShowGitIgnoredFiles]);
 
   const refreshExplorer = useCallback(
     () =>
       refreshExplorerDirectories({
         hasWorkspaceScope,
         expandedPaths,
-        showHiddenFiles: usePanelStore.getState().explorerShowHiddenFiles,
+        directories,
+        visibility: selectExplorerVisibility(usePanelStore.getState()),
         requestDirectoryListing,
         invalidateDirectoryListings,
       }),
-    [invalidateDirectoryListings, expandedPaths, hasWorkspaceScope, requestDirectoryListing],
+    [
+      directories,
+      invalidateDirectoryListings,
+      expandedPaths,
+      hasWorkspaceScope,
+      requestDirectoryListing,
+    ],
   );
   const { refetch: refetchExplorer, isFetching: isRefreshFetching } = useQuery({
     queryKey: ["fileExplorerRefresh", serverId, workspaceStateKey],
@@ -991,8 +1056,8 @@ export function FileExplorerPane({
   const currentSortLabel = resolveCurrentSortLabel(sortOption, sortLabels);
 
   const treeRows = useMemo(
-    () => flattenExplorerTree({ directories, expandedPaths, sortOption, showHiddenFiles }),
-    [directories, expandedPaths, showHiddenFiles, sortOption],
+    () => flattenExplorerTree({ directories, expandedPaths, sortOption, visibility }),
+    [directories, expandedPaths, sortOption, visibility],
   );
 
   const listRows = useMemo<ExplorerListRow[]>(() => {
@@ -1230,10 +1295,15 @@ export function FileExplorerPane({
         renderTreeRow={renderTreeRow}
         handleSortCycle={handleSortCycle}
         handleToggleHiddenFiles={handleToggleHiddenFiles}
+        handleToggleGitIgnoredFiles={handleToggleGitIgnoredFiles}
+        visibility={visibility}
+        canFilterGitIgnored={fsEntryGitIgnoredEnabled}
         handleRefresh={handleRefresh}
         handleBackFromError={handleBackFromError}
         handleRetry={handleRetry}
         sortTriggerStyle={sortTriggerStyle}
+        client={client}
+        onOpenFile={onOpenFile}
       />
     </View>
   );
@@ -1290,6 +1360,56 @@ function RootCreationContextTarget({
   );
 }
 
+function FileExplorerViewOptionsMenu({
+  isCompact,
+  visibility,
+  canFilterGitIgnored,
+  onToggleHiddenFiles,
+  onToggleGitIgnoredFiles,
+}: {
+  isCompact: boolean;
+  visibility: ExplorerVisibility;
+  canFilterGitIgnored: boolean;
+  onToggleHiddenFiles: () => void;
+  onToggleGitIgnoredFiles: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <DropdownMenu>
+      <ToolbarButton
+        kind="menu"
+        label={t("workspace.fileExplorer.actions.viewOptions")}
+        compact={isCompact}
+        hitSlop={8}
+        testID="files-view-options"
+      >
+        <ThemedMoreHorizontal
+          size={paneContentToolbarIconSize(isCompact)}
+          uniProps={extraMutedIconColorMapping}
+        />
+      </ToolbarButton>
+      <DropdownMenuContent align="end" width={240} testID="files-view-options-menu">
+        <DropdownMenuCheckboxItem
+          checked={visibility.showHiddenFiles}
+          testID="files-toggle-hidden"
+          onToggle={onToggleHiddenFiles}
+        >
+          {t("workspace.fileExplorer.actions.showHiddenFiles")}
+        </DropdownMenuCheckboxItem>
+        {canFilterGitIgnored ? (
+          <DropdownMenuCheckboxItem
+            checked={visibility.showGitIgnoredFiles}
+            testID="files-toggle-git-ignored"
+            onToggle={onToggleGitIgnoredFiles}
+          >
+            {t("workspace.fileExplorer.actions.showGitIgnoredFiles")}
+          </DropdownMenuCheckboxItem>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 interface FileExplorerPaneContentProps {
   error: string | null;
   isCompact: boolean;
@@ -1312,10 +1432,16 @@ interface FileExplorerPaneContentProps {
   renderTreeRow: (info: ListRenderItemInfo<ExplorerListRow>) => ReactElement;
   handleSortCycle: () => void;
   handleToggleHiddenFiles: () => void;
+  handleToggleGitIgnoredFiles: () => void;
+  visibility: ExplorerVisibility;
+  /** Whether the daemon tells which entries Git ignores. */
+  canFilterGitIgnored: boolean;
   handleRefresh: () => void;
   handleBackFromError: () => void;
   handleRetry: () => void;
   sortTriggerStyle: (state: PressableStateCallbackType) => StyleProp<ViewStyle>;
+  client: DaemonClient | null;
+  onOpenFile?: (filePath: string, lineStart?: number, lineEnd?: number) => void;
 }
 
 function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
@@ -1342,13 +1468,18 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
     renderTreeRow,
     handleSortCycle,
     handleToggleHiddenFiles,
+    handleToggleGitIgnoredFiles,
+    visibility,
+    canFilterGitIgnored,
     handleRefresh,
     handleBackFromError,
     handleRetry,
     sortTriggerStyle: sortTriggerStyleProp,
+    client,
+    onOpenFile,
   } = props;
 
-  const showHiddenFiles = usePanelStore((state) => state.explorerShowHiddenFiles);
+  const [isSearchMode, setIsSearchMode] = useState(false);
 
   const handleNewFileAtRoot = useCallback(() => {
     onNewEntryAtRoot?.(".", "file");
@@ -1356,16 +1487,29 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
   const handleNewFolderAtRoot = useCallback(() => {
     onNewEntryAtRoot?.(".", "directory");
   }, [onNewEntryAtRoot]);
+  const toggleSearchMode = useCallback(() => setIsSearchMode((current) => !current), []);
+  const handleOpenSearchMatch = useCallback(
+    (path: string, line: number) => onOpenFile?.(path, line, line),
+    [onOpenFile],
+  );
 
-  const hiddenFilesToggleAccessibilityLabel = showHiddenFiles
-    ? t("workspace.fileExplorer.actions.hideHiddenFiles")
-    : t("workspace.fileExplorer.actions.showHiddenFiles");
-  const emptyLabel = showHiddenFiles
+  const showsEverything = visibility.showHiddenFiles && visibility.showGitIgnoredFiles;
+  const emptyLabel = showsEverything
     ? t("workspace.fileExplorer.empty.noFiles")
     : t("workspace.fileExplorer.empty.noVisibleFiles");
 
-  if (error) {
-    return (
+  const showFilterField = shouldShowFileFilterField({ isSearchMode, error, showInitialLoading });
+  let stateContent: ReactNode = null;
+  if (isSearchMode) {
+    stateContent = (
+      <FileSearchPane
+        client={client}
+        workspaceRoot={workspaceRoot}
+        onOpenMatch={handleOpenSearchMatch}
+      />
+    );
+  } else if (error) {
+    stateContent = (
       <View style={styles.centerState}>
         <Text style={styles.errorText}>{error}</Text>
         <View style={styles.errorActions}>
@@ -1380,14 +1524,24 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
         </View>
       </View>
     );
-  }
-
-  if (showInitialLoading) {
-    return (
+  } else if (showInitialLoading) {
+    stateContent = (
       <View style={styles.centerState}>
         <ThemedLoadingSpinner size="small" uniProps={foregroundMutedColorMapping} />
         <Text style={styles.loadingText}>{t("workspace.fileExplorer.states.loading")}</Text>
       </View>
+    );
+  } else if (filterQuery) {
+    stateContent = (
+      <FileFilterResults
+        key={filterStateKey}
+        serverId={serverId}
+        workspaceRoot={workspaceRoot}
+        query={filterQuery}
+        showHiddenFiles={visibility.showHiddenFiles}
+        isCompact={isCompact}
+        renderMatch={renderMatch}
+      />
     );
   }
 
@@ -1400,16 +1554,18 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
         ]}
         testID="files-pane-header"
       >
-        <Pressable
-          onPress={handleSortCycle}
-          style={sortTriggerStyleProp}
-          testID="files-sort-trigger"
-        >
-          <Text style={styles.sortTriggerText} testID="files-sort-label">
-            {currentSortLabel}
-          </Text>
-          <ChevronDown size={12} color={theme.colors.foregroundMuted} />
-        </Pressable>
+        {isSearchMode ? null : (
+          <Pressable
+            onPress={handleSortCycle}
+            style={sortTriggerStyleProp}
+            testID="files-sort-trigger"
+          >
+            <Text style={styles.sortTriggerText} testID="files-sort-label">
+              {currentSortLabel}
+            </Text>
+            <ChevronDown size={12} color={theme.colors.foregroundMuted} />
+          </Pressable>
+        )}
         <ToolbarControls style={styles.headerActions}>
           {onNewEntryAtRoot ? (
             <>
@@ -1440,20 +1596,20 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
             </>
           ) : null}
           <ToolbarButton
-            label={hiddenFilesToggleAccessibilityLabel}
-            selected={!showHiddenFiles}
+            label={isSearchMode ? "Show files" : t("common.actions.search")}
+            selected={isSearchMode}
             compact={isCompact}
             hitSlop={8}
-            testID="files-hidden-toggle"
-            onPress={handleToggleHiddenFiles}
+            testID="files-search-toggle"
+            onPress={toggleSearchMode}
           >
-            {showHiddenFiles ? (
-              <Eye
+            {isSearchMode ? (
+              <Folder
                 size={paneContentToolbarIconSize(isCompact)}
                 color={theme.colors.foregroundExtraMuted}
               />
             ) : (
-              <EyeOff
+              <Search
                 size={paneContentToolbarIconSize(isCompact)}
                 color={theme.colors.foregroundExtraMuted}
               />
@@ -1485,22 +1641,21 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
               )}
             </View>
           </ToolbarButton>
+          <FileExplorerViewOptionsMenu
+            isCompact={isCompact}
+            visibility={visibility}
+            canFilterGitIgnored={canFilterGitIgnored}
+            onToggleHiddenFiles={handleToggleHiddenFiles}
+            onToggleGitIgnoredFiles={handleToggleGitIgnoredFiles}
+          />
         </ToolbarControls>
       </PaneContentToolbar>
-      <View {...{ onContextMenu: keepBrowserContextMenu }} style={styles.filterRow}>
-        <FileFilterField key={filterStateKey} stateKey={filterStateKey} />
-      </View>
-      {filterQuery ? (
-        <FileFilterResults
-          key={filterStateKey}
-          serverId={serverId}
-          workspaceRoot={workspaceRoot}
-          query={filterQuery}
-          showHiddenFiles={showHiddenFiles}
-          isCompact={isCompact}
-          renderMatch={renderMatch}
-        />
-      ) : (
+      {showFilterField ? (
+        <View {...{ onContextMenu: keepBrowserContextMenu }} style={styles.filterRow}>
+          <FileFilterField key={filterStateKey} stateKey={filterStateKey} />
+        </View>
+      ) : null}
+      {stateContent ?? (
         <ContextMenu>
           <RootCreationContextTarget enabled={Boolean(onNewEntryAtRoot)}>
             {listRows.length === 0 ? (
@@ -1541,6 +1696,15 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
       )}
     </View>
   );
+}
+
+// Content search replaces the tree and its name filter; error and loading states hide the filter too.
+function shouldShowFileFilterField(input: {
+  isSearchMode: boolean;
+  error: string | null;
+  showInitialLoading: boolean;
+}): boolean {
+  return !input.isSearchMode && !input.error && !input.showInitialLoading;
 }
 
 // The pane suppresses the browser menu; the filter input wants it back for paste.
@@ -1606,7 +1770,6 @@ function toggleDirectory({
   entry,
   workspaceStateKey,
   expandedPaths,
-  directories,
   requestDirectoryListing,
   setExpandedPathsForWorkspace,
 }: {
@@ -1631,7 +1794,8 @@ function toggleDirectory({
       expanded: !isExpanded,
     }),
   );
-  if (!isExpanded && !directories.has(entry.path)) {
+  // Always re-list on expand; a cached listing can be stale.
+  if (!isExpanded) {
     void requestDirectoryListing(entry.path, {
       recordHistory: false,
       setCurrentPath: false,
@@ -1696,7 +1860,7 @@ async function initializeExplorer({
   hasInitializedRef,
   workspaceStateKey,
   persistedExpandedPaths,
-  showHiddenFiles,
+  visibility,
   requestDirectoryListing,
   setExpandedPathsForWorkspace,
 }: {
@@ -1704,7 +1868,7 @@ async function initializeExplorer({
   hasInitializedRef: RefObject<boolean>;
   workspaceStateKey: string | null;
   persistedExpandedPaths: ReadonlySet<string>;
-  showHiddenFiles: boolean;
+  visibility: ExplorerVisibility;
   requestDirectoryListing: (
     path: string,
     opts?: { recordHistory?: boolean; setCurrentPath?: boolean },
@@ -1731,25 +1895,18 @@ async function initializeExplorer({
   const restoredPaths = await restoreExpandedDirectories({
     rootDirectory,
     persistedExpandedPaths,
-    showHiddenFiles,
+    visibility,
     requestDirectoryListing: (path) =>
       requestDirectoryListing(path, {
         recordHistory: false,
         setCurrentPath: false,
       }),
   });
-  const hiddenPersistedPaths = showHiddenFiles
-    ? []
-    : Array.from(persistedExpandedPaths).filter(isHiddenExplorerPath);
-  const restoredPathsWithHidden =
-    restoredPaths === DIRECTORY_LISTING_INVALIDATED
-      ? DIRECTORY_LISTING_INVALIDATED
-      : [...restoredPaths, ...hiddenPersistedPaths];
   setExpandedPathsForWorkspace(workspaceStateKey, (currentPaths) =>
     reconcileRestoredExpandedPaths({
       persistedExpandedPaths,
       currentExpandedPaths: new Set(currentPaths),
-      restoredExpandedPaths: restoredPathsWithHidden,
+      restoredExpandedPaths: restoredPaths,
     }),
   );
 }
@@ -1828,6 +1985,7 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foregroundMuted,
   },
   headerActions: {
+    marginLeft: "auto",
     flexDirection: "row",
     alignItems: "center",
   },
@@ -1892,6 +2050,14 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     gap: WORKSPACE_TREE_ICON_LABEL_GAP,
     minWidth: 0,
+  },
+  entryChevron: {
+    width: WORKSPACE_TREE_ICON_SIZE,
+    height: WORKSPACE_TREE_ICON_SIZE,
+    marginRight: WORKSPACE_TREE_CHEVRON_TRAILING_MARGIN,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
   },
   entryIcon: {
     width: WORKSPACE_TREE_ICON_SIZE,

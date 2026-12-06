@@ -645,11 +645,15 @@ function SidebarChrome({
     overlay,
     isMobileActive,
   );
+  const {
+    settings: { workspaceTitleSource },
+  } = useAppSettings();
   const hardwareKeyboardPresent = useHardwareKeyboardPresent();
   return (
     <SidebarModelProvider
       active={active}
       keyboardNavigationActive={keyboardShortcutsEnabled && hardwareKeyboardPresent}
+      workspaceTitleSource={workspaceTitleSource}
     >
       {mounted || presentation === "suspended" ? (
         <LeftSidebar active={active} desktopOverlay={overlay && !isCompactLayout} />
@@ -698,12 +702,12 @@ function ProvidersWrapper({ children }: { children: ReactNode }) {
 
 function DesktopWindowControlsSync() {
   const { settings, isLoading } = useAppSettings();
-  const { selected: selectedPluginTheme } = useContributedThemes();
+  const { isPluginThemePainted } = useContributedThemes();
   const { theme } = useUnistyles();
   const surface0 = theme.colors.surface0;
   const appearance = resolveWindowChromeAppearance({
     theme: settings.theme,
-    hasContributedTheme: selectedPluginTheme !== null,
+    hasContributedTheme: isPluginThemePainted,
     colorScheme: theme.colorScheme,
   });
 

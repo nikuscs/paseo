@@ -23,6 +23,7 @@ import ArrowRight from "lucide-react-native/icons/arrow-right";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import Columns2 from "lucide-react-native/icons/columns-2";
 import ExternalLink from "lucide-react-native/icons/external-link";
+import FlaskConical from "lucide-react-native/icons/flask-conical";
 import ListChevronsDownUp from "lucide-react-native/icons/list-chevrons-down-up";
 import ListChevronsUpDown from "lucide-react-native/icons/list-chevrons-up-down";
 import Maximize from "lucide-react-native/icons/maximize";
@@ -44,7 +45,8 @@ import {
 } from "@/git/use-pr-status-query";
 import { CommitsSection } from "@/git/commits-section/commits-section";
 import { useAppSettings } from "@/hooks/use-settings";
-import { useChangesPreferences } from "@/hooks/use-changes-preferences";
+import { useChangesPreferences, type ChangesPreferences } from "@/hooks/use-changes-preferences";
+import { withoutTestFiles } from "@/git/test-files";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -202,6 +204,7 @@ const ThemedArrowRight = withUnistyles(ArrowRight);
 const ThemedColumns2 = withUnistyles(Columns2);
 const ThemedPilcrow = withUnistyles(Pilcrow);
 const ThemedWrapText = withUnistyles(WrapText);
+const ThemedFlaskConical = withUnistyles(FlaskConical);
 const ThemedListChevronsDownUp = withUnistyles(ListChevronsDownUp);
 const ThemedListChevronsUpDown = withUnistyles(ListChevronsUpDown);
 const ThemedMaximize = withUnistyles(Maximize);
@@ -211,6 +214,9 @@ const ThemedMoreHorizontal = withUnistyles(MoreHorizontal);
 const ThemedExternalLink = withUnistyles(ExternalLink);
 const DIFF_OPTIONS_WHITESPACE_ICON = (
   <ThemedPilcrow size={14} uniProps={foregroundMutedIconColorMapping} />
+);
+const DIFF_OPTIONS_TEST_FILES_ICON = (
+  <ThemedFlaskConical size={14} uniProps={foregroundMutedIconColorMapping} />
 );
 const DIFF_OPTIONS_WRAP_ICON = (
   <ThemedWrapText size={14} uniProps={foregroundMutedIconColorMapping} />
@@ -358,7 +364,7 @@ interface ChangesToolbarRefreshAction {
   onRefresh: () => void;
 }
 
-interface ChangesToolbarInlineDiffToggle {
+interface ChangesToolbarToggle {
   value: boolean;
   onToggle: () => void;
 }
@@ -383,20 +389,23 @@ type ChangesToolbarMode =
   | {
       kind: "tree";
       onOpenDiff: () => void;
-      inlineDiff: ChangesToolbarInlineDiffToggle | null;
+      inlineDiff: ChangesToolbarToggle | null;
+      hideTestFiles: ChangesToolbarToggle;
       refresh: ChangesToolbarRefreshAction | null;
     }
   | {
       kind: "diff";
       options: ChangesToolbarDiffOptions;
       refresh: ChangesToolbarRefreshAction | null;
+      hideTestFiles: ChangesToolbarToggle;
     }
   | {
       kind: "combined";
       options: ChangesToolbarDiffOptions;
       refresh: ChangesToolbarRefreshAction | null;
       treeToggle: { visible: boolean; onToggle: () => void } | null;
-      inlineDiff: ChangesToolbarInlineDiffToggle | null;
+      inlineDiff: ChangesToolbarToggle | null;
+      hideTestFiles: ChangesToolbarToggle;
     };
 
 function buildChangesToolbarMode(input: {
@@ -411,7 +420,8 @@ function buildChangesToolbarMode(input: {
   wrapLines: boolean;
   treeVisible: boolean;
   onOpenDiff: () => void;
-  inlineDiff: ChangesToolbarInlineDiffToggle | null;
+  inlineDiff: ChangesToolbarToggle | null;
+  hideTestFiles: ChangesToolbarToggle;
   onRefresh: () => void;
   onCollapseAll: () => void;
   onExpandAll: () => void;
@@ -429,6 +439,7 @@ function buildChangesToolbarMode(input: {
       kind: "tree",
       onOpenDiff: input.onOpenDiff,
       inlineDiff: input.inlineDiff,
+      hideTestFiles: input.hideTestFiles,
       refresh,
     };
   }
@@ -449,7 +460,7 @@ function buildChangesToolbarMode(input: {
     onToggleWrapLines: input.onToggleWrapLines,
   };
   if (input.presentation === "diff") {
-    return { kind: "diff", options, refresh };
+    return { kind: "diff", options, refresh, hideTestFiles: input.hideTestFiles };
   }
   return {
     kind: "combined",
@@ -460,6 +471,7 @@ function buildChangesToolbarMode(input: {
         ? { visible: input.treeVisible, onToggle: input.onToggleTree }
         : null,
     inlineDiff: input.inlineDiff,
+    hideTestFiles: input.hideTestFiles,
   };
 }
 
@@ -805,6 +817,7 @@ function ChangesToolbarActions({ mode, compact }: { mode: ChangesToolbarMode; co
       <>
         {mode.refresh ? <ChangesRefreshButton refresh={mode.refresh} compact={compact} /> : null}
         <ChangesDiffToolbar options={mode.options} compact={compact} />
+        <ChangesHideTestFilesButton toggle={mode.hideTestFiles} compact={compact} />
       </>
     );
   }
@@ -820,6 +833,34 @@ function ChangesToolbarActions({ mode, compact }: { mode: ChangesToolbarMode; co
       {mode.refresh ? <ChangesRefreshButton refresh={mode.refresh} compact={compact} /> : null}
       <ChangesOptionsMenu mode={mode} compact={compact} />
     </>
+  );
+}
+
+/** The Diff tab has no options menu, so its test file filter is a toolbar toggle. */
+function ChangesHideTestFilesButton({
+  toggle,
+  compact,
+}: {
+  toggle: ChangesToolbarToggle;
+  compact: boolean;
+}) {
+  const { t } = useTranslation();
+  const label = toggle.value
+    ? t("workspace.git.diff.showTestFiles")
+    : t("workspace.git.diff.hideTestFiles");
+  return (
+    <ToolbarButton
+      compact={compact}
+      label={label}
+      selected={toggle.value}
+      testID="changes-toggle-hide-test-files"
+      onPress={toggle.onToggle}
+    >
+      <ThemedFlaskConical
+        size={paneContentToolbarIconSize(compact)}
+        uniProps={extraMutedIconColorMapping}
+      />
+    </ToolbarButton>
   );
 }
 
@@ -969,6 +1010,15 @@ function ChangesOptionsMenu({ mode, compact }: { mode: ChangesOptionsMenuMode; c
       </ToolbarButton>
       <DropdownMenuContent align="end" width={240} testID="changes-options-menu-content">
         {content}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          leading={DIFF_OPTIONS_TEST_FILES_ICON}
+          selected={mode.hideTestFiles.value}
+          testID="changes-toggle-hide-test-files"
+          onSelect={mode.hideTestFiles.onToggle}
+        >
+          {t("workspace.git.diff.hideTestFiles")}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -979,7 +1029,7 @@ function ChangesTreeOptions({
   inlineDiff,
 }: {
   onOpenDiff: () => void;
-  inlineDiff: ChangesToolbarInlineDiffToggle | null;
+  inlineDiff: ChangesToolbarToggle | null;
 }) {
   const { t } = useTranslation();
   return (
@@ -1001,7 +1051,7 @@ function ChangesTreeOptions({
   );
 }
 
-function ChangesInlineDiffOption({ toggle }: { toggle: ChangesToolbarInlineDiffToggle }) {
+function ChangesInlineDiffOption({ toggle }: { toggle: ChangesToolbarToggle }) {
   const { t } = useTranslation();
   return (
     <DropdownMenuItem
@@ -1220,6 +1270,99 @@ function computeChangesEmptyAction(input: {
     return { label: input.seeCommittedLabel, onPress: input.selectBase };
   }
   return null;
+}
+
+function useTestFileFilter<DiffFile extends { path: string }, TreeFile extends { path: string }>({
+  diffFiles,
+  treeFiles,
+  hideTestFiles,
+  updatePreferences,
+}: {
+  diffFiles: DiffFile[];
+  treeFiles: TreeFile[];
+  hideTestFiles: boolean;
+  updatePreferences: (updates: Pick<ChangesPreferences, "hideTestFiles">) => Promise<void>;
+}) {
+  const files = useMemo(
+    () => withoutTestFiles({ files: diffFiles, hideTestFiles }).files,
+    [diffFiles, hideTestFiles],
+  );
+  const visibleTree = useMemo(
+    () => withoutTestFiles({ files: treeFiles, hideTestFiles }),
+    [treeFiles, hideTestFiles],
+  );
+  const onToggle = useCallback(() => {
+    void updatePreferences({ hideTestFiles: !hideTestFiles });
+  }, [hideTestFiles, updatePreferences]);
+  return { files, treeFiles: visibleTree.files, hiddenCount: visibleTree.hiddenCount, onToggle };
+}
+
+interface ChangesEmptyState {
+  emptyMessage: string;
+  emptyAction: ChangesEmptyAction | null;
+}
+
+/** With test files hidden, an empty list says so and offers them back instead of "No changes". */
+function resolveChangesEmptyState(input: {
+  hiddenTestFileCount: number;
+  testFilesHiddenLabel: string;
+  showTestFilesLabel: string;
+  noChangesLabel: string;
+  onShowTestFiles: () => void;
+  changesEmptyAction: ChangesEmptyAction | null;
+}): ChangesEmptyState {
+  if (input.hiddenTestFileCount === 0) {
+    return { emptyMessage: input.noChangesLabel, emptyAction: input.changesEmptyAction };
+  }
+  return {
+    emptyMessage: input.testFilesHiddenLabel,
+    emptyAction: { label: input.showTestFilesLabel, onPress: input.onShowTestFiles },
+  };
+}
+
+/**
+ * How many files the body is listing right now. The tree presentation lists the tree whatever the
+ * diff is doing; the others list the diff once it has loaded. Loading, error and not-a-repository
+ * states list nothing.
+ */
+function shownFileCount(input: {
+  presentation: ChangesPresentation;
+  isStatusLoading: boolean;
+  statusErrorMessage: string | null;
+  notGit: boolean;
+  isDiffLoading: boolean;
+  diffErrorMessage: string | null;
+  diffFileCount: number;
+  treeFileCount: number;
+}): number {
+  if (input.presentation === "tree") return input.treeFileCount;
+  if (input.isStatusLoading || input.statusErrorMessage || input.notGit) return 0;
+  if (input.isDiffLoading || input.diffErrorMessage) return 0;
+  return input.diffFileCount;
+}
+
+/** Sits above a list that still has files; an emptied list says the same in its empty state. */
+function HiddenTestFilesHint({
+  hiddenCount,
+  shownCount,
+  onShow,
+}: {
+  hiddenCount: number;
+  shownCount: number;
+  onShow: () => void;
+}) {
+  const { t } = useTranslation();
+  if (hiddenCount === 0 || shownCount === 0) return null;
+  return (
+    <View style={styles.hiddenTestFilesHint} testID="changes-hidden-test-files-hint">
+      <Text style={styles.hiddenTestFilesHintText} numberOfLines={1}>
+        {t("workspace.git.diff.testFilesHidden", { count: hiddenCount })}
+      </Text>
+      <Button variant="ghost" size="sm" testID="changes-show-test-files" onPress={onShow}>
+        {t("workspace.git.diff.showTestFiles")}
+      </Button>
+    </View>
+  );
 }
 
 function computePrErrorMessage(
@@ -1589,8 +1732,8 @@ export function ChangesSurface({
     selectUncommitted: handleSelectUncommitted,
     selectBase: handleSelectBase,
     selectAll: handleSelectAll,
-    files,
-    treeFiles,
+    files: diffFiles,
+    treeFiles: allTreeFiles,
     diffPayloadError,
     diffTooLarge,
     isDiffLoading,
@@ -1605,6 +1748,13 @@ export function ChangesSurface({
     ignoreWhitespace: preferences.hideWhitespace,
     enabled: enabled !== false,
   });
+  const hideTestFiles = preferences.hideTestFiles;
+  const {
+    files,
+    treeFiles,
+    hiddenCount: hiddenTestFileCount,
+    onToggle: handleToggleHideTestFiles,
+  } = useTestFileFilter({ diffFiles, treeFiles: allTreeFiles, hideTestFiles, updatePreferences });
   usePublishWorkingDiffAttachment({
     serverId,
     workspaceId: workspaceId ?? undefined,
@@ -1777,8 +1927,7 @@ export function ChangesSurface({
     () => computeCommittedDiffDescription(branchLabel, baseRefLabel),
     [baseRefLabel, branchLabel],
   );
-  const emptyMessage = t("diffViewer.empty");
-  const emptyAction = computeChangesEmptyAction({
+  const changesEmptyAction = computeChangesEmptyAction({
     hideWhitespace: preferences.hideWhitespace,
     diffMode,
     status,
@@ -1786,6 +1935,27 @@ export function ChangesSurface({
     seeCommittedLabel: t("workspace.git.diff.seeCommittedChanges"),
     selectUncommitted: handleSelectUncommitted,
     selectBase: handleSelectBase,
+  });
+  const testFilesHiddenLabel = t("workspace.git.diff.testFilesHidden", {
+    count: hiddenTestFileCount,
+  });
+  const { emptyMessage, emptyAction } = resolveChangesEmptyState({
+    hiddenTestFileCount,
+    testFilesHiddenLabel,
+    showTestFilesLabel: t("workspace.git.diff.showTestFiles"),
+    noChangesLabel: t("diffViewer.empty"),
+    onShowTestFiles: handleToggleHideTestFiles,
+    changesEmptyAction,
+  });
+  const shownCount = shownFileCount({
+    presentation,
+    isStatusLoading,
+    statusErrorMessage,
+    notGit,
+    isDiffLoading,
+    diffErrorMessage,
+    diffFileCount: files.length,
+    treeFileCount: treeFiles.length,
   });
 
   const diffContent: ReactElement = (
@@ -1859,6 +2029,7 @@ export function ChangesSurface({
         inlineDiff: !isMobile
           ? { value: preferences.inlineDiff, onToggle: handleToggleInlineDiff }
           : null,
+        hideTestFiles: { value: hideTestFiles, onToggle: handleToggleHideTestFiles },
         onRefresh: handleRefresh,
         onCollapseAll: handleCollapseAllFiles,
         onExpandAll: handleExpandAllFiles,
@@ -1876,12 +2047,14 @@ export function ChangesSurface({
       handleExpandAllFiles,
       handleOpenDiff,
       handleToggleInlineDiff,
+      handleToggleHideTestFiles,
       handleRefresh,
       handleToggleDesktopTree,
       handleToggleHideWhitespace,
       handleToggleLayout,
       handleToggleWrapLines,
       hasChanges,
+      hideTestFiles,
       preferences.hideWhitespace,
       preferences.inlineDiff,
       preferences.layout,
@@ -1960,6 +2133,12 @@ export function ChangesSurface({
 
       {prErrorMessage ? <Text style={styles.actionErrorText}>{prErrorMessage}</Text> : null}
 
+      <HiddenTestFilesHint
+        hiddenCount={hiddenTestFileCount}
+        shownCount={shownCount}
+        onShow={handleToggleHideTestFiles}
+      />
+
       <View style={styles.diffContainer}>
         {bodyContent}
         {showJumpToFile ? (
@@ -2033,6 +2212,21 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.surface1,
   },
   forgeSetupCalloutText: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.foregroundMuted,
+  },
+  hiddenTestFilesHint: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: theme.spacing[2],
+    paddingLeft: theme.spacing[3],
+    paddingRight: theme.spacing[1],
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  hiddenTestFilesHintText: {
+    flexShrink: 1,
     fontSize: theme.fontSize.sm,
     color: theme.colors.foregroundMuted,
   },

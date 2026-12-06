@@ -248,21 +248,21 @@ async function readSettledFrameBorder(page: Page): Promise<string> {
   });
 }
 
-// `borderAccent` at rest, `borderFocus` while focused: greys in both themes, never the accent.
-const FRAME_BORDERS = {
-  dark: { rest: "rgb(47, 53, 52)", focus: "rgb(66, 70, 69)" },
-  light: { rest: "rgb(236, 236, 241)", focus: "rgb(208, 208, 213)" },
+// `borderAccent` in both themes: the frame keeps its rest border on focus and hover.
+const FRAME_REST_BORDERS = {
+  dark: "rgb(47, 53, 52)",
+  light: "rgb(236, 236, 241)",
 } as const;
 
 for (const colorScheme of ["dark", "light"] as const) {
-  test(`the composer frame takes a neutral border on focus in the ${colorScheme} theme`, async ({
+  test(`the composer frame keeps its rest border on focus in the ${colorScheme} theme`, async ({
     page,
   }) => {
     const agent = await seedMockAgentWorkspace({
       repoPrefix: "composer-frame-focus-",
       title: "Composer frame focus",
     });
-    const borders = FRAME_BORDERS[colorScheme];
+    const rest = FRAME_REST_BORDERS[colorScheme];
 
     try {
       await page.emulateMedia({ colorScheme });
@@ -271,19 +271,19 @@ for (const colorScheme of ["dark", "light"] as const) {
       await expectComposerVisible(page);
       await page.mouse.move(0, 0);
       await blurComposerInput(page);
-      expect(await readSettledFrameBorder(page)).toBe(borders.rest);
+      expect(await readSettledFrameBorder(page)).toBe(rest);
 
       await composer.click();
       await page.mouse.move(0, 0);
       await expectComposerFocused(page);
-      expect(await readSettledFrameBorder(page)).toBe(borders.focus);
+      expect(await readSettledFrameBorder(page)).toBe(rest);
 
-      await blurComposerInput(page);
-      expect(await readSettledFrameBorder(page)).toBe(borders.rest);
-
-      // Hover alone leaves the frame at rest, so the border only ever means focus.
       await composer.hover();
-      expect(await readSettledFrameBorder(page)).toBe(borders.rest);
+      expect(await readSettledFrameBorder(page)).toBe(rest);
+
+      await page.mouse.move(0, 0);
+      await blurComposerInput(page);
+      expect(await readSettledFrameBorder(page)).toBe(rest);
     } finally {
       await agent.cleanup();
     }

@@ -13,7 +13,12 @@ export type { BuiltInThemePreference, ThemeCatalogOption };
 export function useThemeOptions(): readonly ThemeCatalogOption[] {
   const { t } = useTranslation();
   const { settings, updateSettings } = useAppSettings();
-  const { options: pluginThemes, selected: selectedPluginTheme, select } = useContributedThemes();
+  const {
+    options: pluginThemes,
+    selected: selectedPluginTheme,
+    isPluginThemePainted,
+    select,
+  } = useContributedThemes();
 
   const onSelectBuiltIn = useCallback(
     (theme: BuiltInThemePreference) => {
@@ -33,10 +38,19 @@ export function useThemeOptions(): readonly ThemeCatalogOption[] {
         theme: settings.theme,
         pluginThemes,
         selectedPluginTheme,
+        isPluginThemePainted,
         labelForBuiltIn,
         onSelectBuiltIn,
         onSelectPlugin: select,
       }),
-    [labelForBuiltIn, onSelectBuiltIn, pluginThemes, select, selectedPluginTheme, settings.theme],
+    [
+      isPluginThemePainted,
+      labelForBuiltIn,
+      onSelectBuiltIn,
+      pluginThemes,
+      select,
+      selectedPluginTheme,
+      settings.theme,
+    ],
   );
 }

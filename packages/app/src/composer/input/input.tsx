@@ -6,16 +6,7 @@ import {
   type ComposerEditingSession,
 } from "@/composer/editing-session";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
-import {
-  View,
-  Platform,
-  Text,
-  useWindowDimensions,
-  NativeSyntheticEvent,
-  TextInputKeyPressEventData,
-  TextInputSelectionChangeEventData,
-  type LayoutChangeEvent,
-} from "react-native";
+import { View, Platform, Text, useWindowDimensions, type LayoutChangeEvent } from "react-native";
 import {
   useState,
   useRef,
@@ -95,15 +86,20 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { useComposerKeyboardScope } from "@/composer/keyboard-scope";
 import { RenderProfile } from "@/utils/render-profiler";
 import { useComposerHeight } from "./height";
+import type { ComposerHeightResult } from "./height.types";
 import { ComposerInputPresentation } from "./presentation";
 import { resolveComposerInputMode, type ComposerInputMode } from "@/composer/input-mode";
 import { pasteLinkedClipboardText } from "@/composer/pasted-text";
 import type { NativePastedFile } from "@/composer/native-pasted-image";
 import {
-  EditingTextInput,
-  type EditingTextInputHandle as ComposerTextInputHandle,
-  type EditingTextInputProps,
-} from "@/components/ui/text-input";
+  ComposerEditor,
+  composerLayoutText,
+  type ComposerEditorHandle as ComposerTextInputHandle,
+  type ComposerEditorKeyDownEvent,
+  type ComposerEditorProps,
+  type ComposerEditorSelection,
+} from "./composer-editor";
+import type { ComposerBadgeSpec, ComposerTextRange } from "@/composer/mentions";
 import {
   resolveSendTooltipLabel,
   resolveSubmitAccessibilityHint,
@@ -239,6 +235,14 @@ export interface MessageInputRef {
   replaceText: (text: string, selection?: { start: number; end: number }) => void;
   /** Clamped to the text the input holds. */
   setSelection: (selection: { start: number; end: number }) => void;
+  /** Replaces a plain-text range with an inline badge when supported; returns false otherwise. */
+  insertBadge: (
+    range: ComposerTextRange,
+    badge: ComposerBadgeSpec,
+    appendSpace?: boolean,
+  ) => boolean;
+  /** Plain-text character ranges currently occupied by inline badges. */
+  getBadgeRanges: () => readonly ComposerTextRange[];
   runKeyboardAction: (action: MessageInputKeyboardActionKind) => boolean;
   /**
    * Web-only: return the underlying DOM element for focus assertions/retries.
@@ -250,17 +254,6 @@ export interface MessageInputRef {
 const DEFAULT_MAX_INPUT_HEIGHT = 160;
 const MAX_INPUT_VIEWPORT_RATIO = 0.5;
 const MIN_INPUT_HEIGHT = composerMinInputHeight;
-type WebTextInputKeyPressEvent = NativeSyntheticEvent<
-  TextInputKeyPressEventData & {
-    metaKey?: boolean;
-    ctrlKey?: boolean;
-    shiftKey?: boolean;
-    altKey?: boolean;
-    // Web-only: present on DOM KeyboardEvent during IME composition (CJK input).
-    isComposing?: boolean;
-    keyCode?: number;
-  }
->;
 
 interface TextAreaHandle {
   value?: string;
@@ -478,16 +471,16 @@ interface DesktopKeyPressContext {
 }
 
 function handleDesktopKeyPressImpl(
-  event: WebTextInputKeyPressEvent,
+  event: ComposerEditorKeyDownEvent,
   ctx: DesktopKeyPressContext,
 ): void {
-  if (isImeComposingKeyboardEvent(event.nativeEvent)) return;
+  if (isImeComposingKeyboardEvent(event)) return;
 
-  const { shiftKey, metaKey, ctrlKey, altKey } = event.nativeEvent;
+  const { shiftKey, metaKey, ctrlKey, altKey } = event;
 
   if (ctx.onKeyPressCallback) {
     const handled = ctx.onKeyPressCallback({
-      key: event.nativeEvent.key,
+      key: event.key,
       hasModifier: Boolean(shiftKey || metaKey || ctrlKey || altKey),
       preventDefault: () => event.preventDefault(),
       input: ctx.input,
@@ -495,14 +488,14 @@ function handleDesktopKeyPressImpl(
     if (handled) return;
   }
 
-  if (event.nativeEvent.key !== "Enter") return;
+  if (event.key !== "Enter") return;
 
   const action = resolveMessageInputEnterAction({
     submitOnEnter: ctx.submitOnEnter,
     sendShortcut: ctx.sendShortcut,
-    shiftKey: shiftKey ?? false,
-    metaKey: metaKey ?? false,
-    ctrlKey: ctrlKey ?? false,
+    shiftKey,
+    metaKey,
+    ctrlKey,
     isAgentRunning: ctx.isAgentRunning,
     onQueue: ctx.onQueue,
   });
@@ -570,7 +563,11 @@ function usePasteEffect(args: PasteEffectArgs): void {
       if (didPasteFiles) event.preventDefault();
 
       if (imageFiles.length === 0) {
-        if (!didPasteFiles && pasteLinkedClipboardText(textarea, event.clipboardData)) {
+        if (
+          !didPasteFiles &&
+          textarea.tagName === "TEXTAREA" &&
+          pasteLinkedClipboardText(textarea, event.clipboardData)
+        ) {
           event.preventDefault();
         }
         return;
@@ -590,10 +587,10 @@ function usePasteEffect(args: PasteEffectArgs): void {
         });
     };
 
-    textarea.addEventListener("paste", handlePaste);
+    textarea.addEventListener("paste", handlePaste, true);
     return () => {
       disposed = true;
-      textarea.removeEventListener?.("paste", handlePaste);
+      textarea.removeEventListener?.("paste", handlePaste, true);
     };
   }, [disabled, textarea, isConnected, isDictating, isRealtimeVoiceForCurrentAgent, onAddImages]);
 }
@@ -707,8 +704,11 @@ interface ComposerTextSurfaceProps {
   value: string;
   textReplacementKey: string;
   textInputRef: React.Ref<ComposerTextInputHandle>;
-  textInputStyle: EditingTextInputProps["style"];
+  textInputStyle: ComposerEditorProps["style"];
   readOnlyTextStyle: React.ComponentProps<typeof Text>["style"];
+  isMonospace: boolean;
+  minHeight: number;
+  maxHeight: number;
   placeholder: string;
   accessibilityLabel: string;
   onChangeText: (text: string) => void;
@@ -717,9 +717,9 @@ interface ComposerTextSurfaceProps {
   editable: boolean;
   scrollEnabled: boolean;
   autoFocus: boolean;
-  submitBehavior?: EditingTextInputProps["submitBehavior"];
-  onKeyPress: ((event: WebTextInputKeyPressEvent) => void) | undefined;
-  onSelectionChange: (event: NativeSyntheticEvent<TextInputSelectionChangeEventData>) => void;
+  submitBehavior?: ComposerEditorProps["submitBehavior"];
+  onKeyDown: ((event: ComposerEditorKeyDownEvent) => void) | undefined;
+  onSelectionChange: (selection: ComposerEditorSelection) => void;
   onPasteImages: ((files: readonly NativePastedFile[]) => void) | undefined;
   onPasteError: (message: string) => void;
   fullscreen: boolean;
@@ -728,6 +728,16 @@ interface ComposerTextSurfaceProps {
   focusHintVisible: boolean;
   focusInputKeys: ShortcutChord | null | undefined;
   focusHintLabel: string;
+}
+
+function resolveComposerPaddingRight(
+  focusHintWidth: number | undefined,
+  compact: boolean,
+  fullscreen: boolean,
+): number | undefined {
+  if (focusHintWidth !== undefined) return focusHintWidth;
+  if (compact && !fullscreen) return 36;
+  return undefined;
 }
 
 /**
@@ -797,26 +807,30 @@ function ComposerTextSurface(props: ComposerTextSurfaceProps): React.ReactElemen
           style={[props.textInputStyle, styles.lineMeasurement]}
           onTextLayout={measureLines}
         >
-          {`${measurementText}\u200b`}
+          {`${composerLayoutText(measurementText)}\u200b`}
         </Text>
       ) : null}
-      <EditingTextInput
+      <ComposerEditor
         ref={props.textInputRef}
         dataSet={COMPOSER_INPUT_DATASET}
         initialValue={props.value}
-        placeholderTone="extraMuted"
         onChangeText={handleTextChange}
         placeholder={props.placeholder}
         accessibilityLabel={props.accessibilityLabel}
         onFocus={props.onFocus}
         onBlur={props.onBlur}
         style={textInputStyle}
-        multiline
+        isMonospace={props.isMonospace}
+        minHeight={props.minHeight}
+        maxHeight={props.maxHeight}
+        paddingRight={resolveComposerPaddingRight(focusHintWidth, props.compact, props.fullscreen)}
+        fullscreen={props.fullscreen}
         submitBehavior={props.submitBehavior}
         scrollEnabled={props.scrollEnabled}
         editable={props.editable}
-        onKeyPress={props.onKeyPress}
+        onKeyDown={props.onKeyDown}
         onSelectionChange={props.onSelectionChange}
+        onRenderedLinesChange={isWeb ? onRenderedLinesChange : undefined}
         onPasteImages={props.onPasteImages}
         onPasteError={props.onPasteError}
         autoFocus={props.autoFocus}
@@ -1173,8 +1187,9 @@ function getComposerInputSnapshot(
 ): ComposerInputSnapshot {
   const textArea = getWebTextAreaImpl(current);
   const text = textArea?.value ?? current?.getText() ?? fallbackText;
-  const start = textArea?.selectionStart ?? fallbackSelection.start;
-  const end = textArea?.selectionEnd ?? fallbackSelection.end;
+  const editorSelection = current?.getSelection?.();
+  const start = textArea?.selectionStart ?? editorSelection?.start ?? fallbackSelection.start;
+  const end = textArea?.selectionEnd ?? editorSelection?.end ?? fallbackSelection.end;
   return { text, selection: { start, end } };
 }
 
@@ -1332,6 +1347,25 @@ function shouldShowFullscreenControl(
   return compact && !readOnly && !overlayVisible && renderedLines > 2;
 }
 
+/** Web sizes the Tiptap editor in CSS, so only native drives height from measured text. */
+function resolveMeasuredComposerHeight(
+  composerHeight: ComposerHeightResult,
+): Extract<ComposerHeightResult, { mode: "measured" }> | undefined {
+  if (isWeb || composerHeight.mode !== "measured") return undefined;
+  return composerHeight;
+}
+
+function resolveNativeHeightArgs(input: {
+  webTextareaRef: React.RefObject<HTMLElement | null>;
+  unusedHeightRef: React.RefObject<HTMLElement | null>;
+  setRenderedLines: (lines: number) => void;
+}) {
+  return {
+    textareaRef: isWeb ? input.unusedHeightRef : input.webTextareaRef,
+    onRenderedLinesChange: isWeb ? undefined : input.setRenderedLines,
+  };
+}
+
 export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
   function MessageInput(props, ref) {
     const {
@@ -1479,16 +1513,23 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       };
     }, [editingSession]);
     const getLiveText = useCallback(() => valueRef.current, []);
+    // On web, ComposerEditor owns its CSS min/max height, scroll, and ResizeObserver line count.
+    const unusedHeightRef = useRef<HTMLElement | null>(null);
+    const heightArgs = resolveNativeHeightArgs({
+      webTextareaRef,
+      unusedHeightRef,
+      setRenderedLines,
+    });
     const composerHeight = useComposerHeight({
       getText: getLiveText,
-      textareaRef: webTextareaRef,
+      textareaRef: heightArgs.textareaRef,
       minHeight: MIN_INPUT_HEIGHT,
       maxHeight: maxInputHeight,
-      onRenderedLinesChange: setRenderedLines,
+      onRenderedLinesChange: heightArgs.onRenderedLinesChange,
       presentationKey: isFullscreen,
     });
     const { style: composerHeightStyle, scrollEnabled: isComposerScrollEnabled } = composerHeight;
-    const measuredComposerHeight = composerHeight.mode === "measured" ? composerHeight : undefined;
+    const measuredComposerHeight = resolveMeasuredComposerHeight(composerHeight);
     const updateComposerHeightForText = measuredComposerHeight?.onTextChange;
     const resetComposerHeight = measuredComposerHeight?.reset;
 
@@ -1554,6 +1595,13 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         selectionRef.current = clamped;
         textInputRef.current?.setSelection(clamped);
       },
+      insertBadge: (range, badge, appendSpace) => {
+        const insert = textInputRef.current?.insertBadge;
+        if (!insert) return false;
+        insert(range, badge, appendSpace);
+        return true;
+      },
+      getBadgeRanges: () => textInputRef.current?.getBadgeRanges?.() ?? [],
       runKeyboardAction: (action) =>
         runMessageInputKeyboardAction(action, {
           focusInput: () => textInputRef.current?.focus(),
@@ -1910,11 +1958,9 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
     });
 
     const handleSelectionChange = useCallback(
-      (event: NativeSyntheticEvent<TextInputSelectionChangeEventData>) => {
-        const start = event.nativeEvent.selection?.start ?? 0;
-        const end = event.nativeEvent.selection?.end ?? start;
-        selectionRef.current = { start, end };
-        onSelectionChangeCallback?.({ start, end });
+      (selection: ComposerEditorSelection) => {
+        selectionRef.current = selection;
+        onSelectionChangeCallback?.(selection);
       },
       [onSelectionChangeCallback],
     );
@@ -1928,7 +1974,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
     );
 
     const handleDesktopKeyPress = useCallback(
-      (event: WebTextInputKeyPressEvent) => {
+      (event: ComposerEditorKeyDownEvent) => {
         if (!shouldHandleKeyPress) return;
         handleDesktopKeyPressImpl(event, {
           onKeyPressCallback,
@@ -2076,24 +2122,15 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       void handleStopRealtimeVoice();
     }, [handleStopRealtimeVoice]);
 
-    const showFocusBorder = isInputFocused && !readOnly && !disabled;
     const inputWrapperCombinedStyle = useMemo(
       () => [
         styles.inputWrapper,
         Platform.OS !== "ios" && isCompact && !isFullscreen && styles.inputWrapperCompact,
         readOnly && styles.inputWrapperReadOnly,
-        showFocusBorder && styles.inputWrapperFocused,
         inputWrapperStyle,
         { opacity: surfacePresentation.input.opacity },
       ],
-      [
-        inputWrapperStyle,
-        isCompact,
-        isFullscreen,
-        readOnly,
-        showFocusBorder,
-        surfacePresentation.input.opacity,
-      ],
+      [inputWrapperStyle, isCompact, isFullscreen, readOnly, surfacePresentation.input.opacity],
     );
     // `withUnistyles` maps this component's `style` into a `.hash > *` child
     // rule, which ties on specificity with react-native-web's own
@@ -2228,16 +2265,19 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
             textInputRef={assignTextInput}
             textInputStyle={textInputStyle}
             readOnlyTextStyle={readOnlyTextStyle}
+            isMonospace={mode.isMonospace}
+            minHeight={MIN_INPUT_HEIGHT}
+            maxHeight={maxInputHeight}
             placeholder={placeholder ?? t("composer.placeholders.fallback")}
             accessibilityLabel={t(mode.accessibilityLabelKey)}
             onChangeText={handleInputChange}
             onFocus={handleInputFocus}
             onBlur={handleInputBlur}
             editable={!isDictating && !isRealtimeVoiceForCurrentAgent && !disabled}
-            scrollEnabled={isComposerScrollEnabled}
+            scrollEnabled={isWeb || isComposerScrollEnabled}
             autoFocus={false}
             submitBehavior={composerSubmitBehavior}
-            onKeyPress={shouldHandleKeyPress ? handleDesktopKeyPress : undefined}
+            onKeyDown={shouldHandleKeyPress ? handleDesktopKeyPress : undefined}
             onSelectionChange={handleSelectionChange}
             onPasteImages={onPasteImages}
             onPasteError={handlePasteError}
@@ -2263,6 +2303,8 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         assignTextInput,
         textInputStyle,
         readOnlyTextStyle,
+        mode.isMonospace,
+        maxInputHeight,
         placeholder,
         t,
         mode.accessibilityLabelKey,
@@ -2478,6 +2520,8 @@ const styles = StyleSheet.create((theme: Theme) => ({
     flex: 1,
     position: "relative",
   },
+  // The frame keeps this rest border on focus and hover: any focus ring around the largest
+  // control on screen read as an alert, and the caret already shows focus.
   inputWrapper: {
     ...(Platform.OS === "ios" ? { overflow: "hidden" as const } : {}),
     flexShrink: 1,
@@ -2506,11 +2550,6 @@ const styles = StyleSheet.create((theme: Theme) => ({
   // into it" without swapping the border colour, which reads as an error state.
   inputWrapperReadOnly: {
     borderStyle: "dotted",
-  },
-  // A neutral step up from the resting `borderAccent`, never the accent. There is no hover
-  // step: `surface3` is fainter than the resting border in the pure black theme.
-  inputWrapperFocused: {
-    borderColor: theme.colors.borderFocus,
   },
   // The band the fullscreen glyph sits in is the input's own padding, so a tap
   // anywhere in it (under the glyph, or where the glyph would be) is a tap on the

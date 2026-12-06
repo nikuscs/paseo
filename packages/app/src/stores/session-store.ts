@@ -142,6 +142,7 @@ export interface WorkspaceDescriptor {
   metadata?: Record<string, JsonValue>;
   status: WorkspaceDescriptorPayload["status"];
   statusEnteredAt: Date | null;
+  activityAt?: Date | null;
   archivingAt: string | null;
   diffStat: { additions: number; deletions: number } | null;
   scripts: WorkspaceDescriptorPayload["scripts"];
@@ -152,14 +153,15 @@ export interface WorkspaceDescriptor {
   project?: ProjectPlacementPayload;
 }
 
+function normalizeWorkspaceDate(value: unknown): Date | null {
+  if (typeof value !== "string" || value.length === 0) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 export function normalizeWorkspaceDescriptor(
   payload: WorkspaceDescriptorPayload,
 ): WorkspaceDescriptor {
-  const statusEnteredAtRaw = payload.statusEnteredAt;
-  const statusEnteredAt: Date | null =
-    typeof statusEnteredAtRaw === "string" && statusEnteredAtRaw.length > 0
-      ? new Date(statusEnteredAtRaw)
-      : null;
   return {
     // COMPAT(workspaceSortTimes): added in v0.13.0, remove after 2027-04-22.
     createdAt: payload.createdAt ? new Date(payload.createdAt) : null,
@@ -188,7 +190,8 @@ export function normalizeWorkspaceDescriptor(
     labels: payload.labels ?? [],
     metadata: payload.metadata ?? {},
     status: payload.status,
-    statusEnteredAt,
+    statusEnteredAt: normalizeWorkspaceDate(payload.statusEnteredAt),
+    activityAt: normalizeWorkspaceDate(payload.activityAt),
     archivingAt: payload.archivingAt ?? null,
     diffStat: payload.diffStat ?? null,
     scripts: (payload.scripts ?? []).map((s) => Object.assign({}, s)),
@@ -372,6 +375,8 @@ export interface ExplorerEntry {
   kind: ExplorerEntryKind;
   size: number;
   modifiedAt: string;
+  /** True when Git ignores the entry. Older daemons never set it. */
+  ignored?: boolean;
 }
 
 export interface ExplorerDirectory {

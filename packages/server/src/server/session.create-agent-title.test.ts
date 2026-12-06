@@ -23,6 +23,23 @@ describe("resolveCreateAgentTitles", () => {
     expect(resolved.provisionalTitle).toBe("Keep This Title");
   });
 
+  test("reads composer tags by their names", () => {
+    const resolved = resolveCreateAgentTitles({
+      initialPrompt:
+        "ask [[agent:b4b039d2|Ally]] to check [[workspace:/w/visual-polish|feat/visual-polish]]",
+    });
+
+    expect(resolved.provisionalTitle).toBe("ask Ally to check feat/visual-polish");
+  });
+
+  test("reads a tag whose ref escapes brackets, bars and line breaks", () => {
+    const resolved = resolveCreateAgentTitles({
+      initialPrompt: "open [[project:/x/app[2%5D%7Cb%0Ac|app(2)]] please",
+    });
+
+    expect(resolved.provisionalTitle).toBe("open app(2) please");
+  });
+
   test("returns null values when prompt and title are empty", () => {
     const resolved = resolveCreateAgentTitles({
       configTitle: "   ",

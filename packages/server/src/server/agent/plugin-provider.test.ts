@@ -2420,6 +2420,64 @@ describe("PluginAgentClientRegistry", () => {
     }
   });
 
+  test("sends image prompts without the daemon's uploaded-image record", async () => {
+    const harness = createProviderHarness({
+      capabilities: [...CAPABILITIES, "prompt.image"],
+      handleInput: async (input, emit) => {
+        if (input.type !== "session.prompt") return false;
+        emit({
+          type: "session.prompt_result",
+          sessionId: input.sessionId,
+          clientMessageId: input.prompt.clientMessageId,
+          result: { type: "turn", turnId: "image-turn" },
+        });
+        return true;
+      },
+    });
+    const registry = new PluginAgentClientRegistry(createTestLogger());
+    registry.replace([harness.registration]);
+    const session = await registry.clients()[harness.registration.id]!.createSession({
+      provider: harness.registration.id,
+      cwd: "/workspace",
+    });
+    try {
+      await session.startTurn(
+        [
+          { type: "text", text: "what is this?" },
+          {
+            type: "image",
+            data: "aW1hZ2U=",
+            mimeType: "image/png",
+            uploadedImage: {
+              id: "upload-1",
+              fileName: "shot.png",
+              mimeType: "image/png",
+              size: 5,
+              path: "/tmp/shot.png",
+            },
+          },
+        ],
+        { clientMessageId: "image-message" },
+      );
+      expect(harness.inputs.find((input) => input.type === "session.prompt")).toMatchObject({
+        prompt: {
+          input: {
+            type: "message",
+            content: [
+              { type: "text", text: "what is this?" },
+              { type: "image", data: "aW1hZ2U=", mimeType: "image/png" },
+            ],
+          },
+        },
+      });
+      const prompt = harness.inputs.find((input) => input.type === "session.prompt");
+      expect(JSON.stringify(prompt)).not.toContain("uploadedImage");
+    } finally {
+      await session.close();
+      registry.replace([]);
+    }
+  });
+
   test("delivers a supported steer to the active turn", async () => {
     const harness = createProviderHarness({
       capabilities: [...CAPABILITIES, "prompt.steer"],

@@ -9,7 +9,11 @@ import Server from "lucide-react-native/icons/server";
 import Settings from "lucide-react-native/icons/settings";
 import { withUnistyles } from "react-native-unistyles";
 import { HostStatusIcon } from "@/hosts/host-status-icon";
-import type { SidebarFooterAction } from "@/components/sidebar-footer-layout";
+import {
+  isSidebarFooterBuiltinAction,
+  type SidebarFooterAction,
+  type SidebarFooterBuiltinAction,
+} from "@/components/sidebar-footer-layout";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -25,6 +29,8 @@ import { useHosts } from "@/runtime/host-runtime";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 import { orderHostsLocalFirst } from "@/types/host-connection";
 import { useOpenSidebarUsage } from "@/usage";
+import type { RegisteredSidebarFooterIcon } from "@/plugins/buttons";
+import { usePluginSidebarFooterMenu } from "@/plugins/buttons/view";
 import { SidebarFooterMenuTrigger } from "./sidebar-footer-menu-trigger";
 import { SidebarHelpMenuItems } from "./sidebar-help-menu";
 
@@ -48,6 +54,8 @@ const HELP_PAGE_ID = "help";
 export interface SidebarFooterOverflowMenuProps {
   /** The footer actions that did not fit in the row, in row order. */
   actions: readonly SidebarFooterAction[];
+  /** The registration each plugin icon in `actions` draws, by its key. */
+  pluginIcons: ReadonlyMap<SidebarFooterAction, RegisteredSidebarFooterIcon>;
   labels: { addProject: string; hosts: string; settings: string; usage: string };
   onAddProject: () => void;
   onSettings: () => void;
@@ -58,10 +66,11 @@ export interface SidebarFooterOverflowMenuProps {
 /**
  * The caret at the end of a footer row too narrow for every action. It lists the actions that
  * lost their place, with the same test IDs they carry in the row; Hosts and Help, menus of their
- * own in the row, open as pages of this menu.
+ * own in the row, open as pages of this menu, and so do plugin icons that open a menu or popover.
  */
 export function SidebarFooterOverflowMenu({
   actions,
+  pluginIcons,
   labels,
   onAddProject,
   onSettings,
@@ -83,8 +92,18 @@ export function SidebarFooterOverflowMenu({
     [settingsKeys],
   );
 
+  const pluginEntries = useMemo(
+    () => actions.flatMap((action) => pluginIcons.get(action) ?? []),
+    [actions, pluginIcons],
+  );
+  const pluginMenu = usePluginSidebarFooterMenu(pluginEntries);
+  const pluginRows = useMemo(
+    () => new Map(pluginEntries.map((entry, index) => [entry, pluginMenu.rows[index]] as const)),
+    [pluginEntries, pluginMenu.rows],
+  );
+
   const pages = useMemo((): MenuPageDefinition[] => {
-    const result: MenuPageDefinition[] = [];
+    const result: MenuPageDefinition[] = [...pluginMenu.pages];
     if (actions.includes("hosts")) {
       result.push({
         id: HOSTS_PAGE_ID,
@@ -96,9 +115,15 @@ export function SidebarFooterOverflowMenu({
       result.push({ id: HELP_PAGE_ID, title: helpLabel, content: <SidebarHelpMenuItems /> });
     }
     return result;
-  }, [actions, helpLabel, labels.hosts, onAddHost, onOpenHostSettings]);
+  }, [actions, helpLabel, labels.hosts, onAddHost, onOpenHostSettings, pluginMenu.pages]);
 
-  function renderAction(action: SidebarFooterAction): ReactElement {
+  function renderAction(action: SidebarFooterAction): ReactElement | null {
+    if (isSidebarFooterBuiltinAction(action)) return renderBuiltinAction(action);
+    const entry = pluginIcons.get(action);
+    return entry ? (pluginRows.get(entry) ?? null) : null;
+  }
+
+  function renderBuiltinAction(action: SidebarFooterBuiltinAction): ReactElement {
     switch (action) {
       case "add-project":
         return (

@@ -1,11 +1,12 @@
 import type { PluginSidebarGroup } from "@/plugins/sidebar-groups";
+import type { PluginSidebarFooterIconGroup } from "@/plugins/sidebar-footer-icons/groups";
 import type { PluginSidebarSection } from "@/plugins/types";
 
 export type SidebarSection = PluginSidebarSection;
 
 /**
- * Each section's built-in items in their default order. The footer's bottom line
- * (Add project and the Hosts, Help and support, Settings icons) is fixed.
+ * Each section's built-in rows in their default order. The footer's bottom row of icons is its own
+ * list, `SIDEBAR_FOOTER_ICON_IDS`.
  */
 export const BUILTIN_SIDEBAR_ITEM_IDS = {
   header: ["new-workspace", "history", "search", "schedules"],
@@ -22,23 +23,51 @@ export interface SidebarNavPreference {
   visible: boolean;
 }
 
-export interface BuiltinSidebarNavItem<Section extends SidebarSection = SidebarSection> {
+/** A built-in entry of a user-ordered sidebar list. */
+export interface BuiltinSidebarListItem<Id extends string> {
   kind: "builtin";
-  key: BuiltinSidebarItemId<Section>;
-  id: BuiltinSidebarItemId<Section>;
+  key: Id;
+  id: Id;
   visible: boolean;
 }
 
-export interface PluginSidebarNavItem {
+/** A plugin contribution in a user-ordered sidebar list, coalesced across hosts as `group`. */
+export interface PluginSidebarListItem<Group> {
   kind: "plugin";
   key: string;
-  group: PluginSidebarGroup;
+  group: Group;
   visible: boolean;
 }
 
-export type SidebarNavItem<Section extends SidebarSection = SidebarSection> =
-  | BuiltinSidebarNavItem<Section>
-  | PluginSidebarNavItem;
+export type SidebarListItem<Id extends string, Group> =
+  | BuiltinSidebarListItem<Id>
+  | PluginSidebarListItem<Group>;
+
+export type BuiltinSidebarNavItem<Section extends SidebarSection = SidebarSection> =
+  BuiltinSidebarListItem<BuiltinSidebarItemId<Section>>;
+
+export type PluginSidebarNavItem = PluginSidebarListItem<PluginSidebarGroup>;
+
+export type SidebarNavItem<Section extends SidebarSection = SidebarSection> = SidebarListItem<
+  BuiltinSidebarItemId<Section>,
+  PluginSidebarGroup
+>;
+
+/**
+ * The footer's bottom row of icons in default order. Settings is not listed: it always ends the
+ * row, so a phone without the keyboard shortcut can't lose its way into Settings.
+ */
+export const SIDEBAR_FOOTER_ICON_IDS = ["add-project", "usage", "hosts", "help"] as const;
+
+export type SidebarFooterIconId = (typeof SIDEBAR_FOOTER_ICON_IDS)[number];
+
+/** Help and support keeps its place beside Settings at the row's right end: hideable, not movable. */
+export const PINNED_SIDEBAR_FOOTER_ICON_ID = "help" satisfies SidebarFooterIconId;
+
+export type SidebarFooterIconItem = SidebarListItem<
+  SidebarFooterIconId,
+  PluginSidebarFooterIconGroup
+>;
 
 const BUILTIN_LABEL_KEYS: Record<BuiltinSidebarItemId, string> = {
   "new-workspace": "sidebar.actions.newWorkspace",
@@ -69,35 +98,55 @@ export function builtinSidebarNavShortcutAction(id: BuiltinSidebarItemId): strin
   return BUILTIN_SHORTCUT_ACTIONS[id];
 }
 
-function builtinVisibleByDefault(_id: BuiltinSidebarItemId): boolean {
-  return true;
+const FOOTER_ICON_LABEL_KEYS: Record<SidebarFooterIconId, string> = {
+  "add-project": "sidebar.actions.addProject",
+  usage: "sidebar.footer.usage",
+  hosts: "sidebar.actions.hosts",
+  help: "sidebar.help.trigger",
+};
+
+export function sidebarFooterIconLabelKey(id: SidebarFooterIconId): string {
+  return FOOTER_ICON_LABEL_KEYS[id];
 }
 
-export function pluginSidebarNavKey(
-  group: Pick<PluginSidebarGroup, "pluginId" | "contributionId">,
-): string {
+/** Shortcut action ids for the footer icons that have one, shared by the row and its settings. */
+const FOOTER_ICON_SHORTCUT_ACTIONS: Record<SidebarFooterIconId, string | null> = {
+  "add-project": "new-agent",
+  usage: null,
+  hosts: null,
+  help: null,
+};
+
+export function sidebarFooterIconShortcutAction(id: SidebarFooterIconId): string | null {
+  return FOOTER_ICON_SHORTCUT_ACTIONS[id];
+}
+
+/** The key a plugin contribution is stored under in every sidebar list preference. */
+export function pluginSidebarNavKey(group: { pluginId: string; contributionId: string }): string {
   return `plugin:${group.pluginId}:${group.contributionId}`;
 }
 
-function isBuiltinSidebarItemId<Section extends SidebarSection>(
-  section: Section,
-  key: string,
-): key is BuiltinSidebarItemId<Section> {
-  const ids: readonly string[] = BUILTIN_SIDEBAR_ITEM_IDS[section];
-  return ids.includes(key);
+function isBuiltinId<Id extends string>(builtinIds: readonly Id[], key: string): key is Id {
+  return builtinIds.some((id) => id === key);
 }
 
-export function resolveSidebarNavItems<Section extends SidebarSection>(input: {
-  section: Section;
-  pluginGroups: readonly PluginSidebarGroup[];
+/**
+ * A user-ordered list: stored entries first in their stored order, then built-ins and plugin
+ * contributions nothing stored yet, visible. Keys that are unknown or not available now are skipped.
+ */
+export function resolveSidebarListItems<
+  Id extends string,
+  Group extends { pluginId: string; contributionId: string },
+>(input: {
+  builtinIds: readonly Id[];
+  pluginGroups: readonly Group[];
   preferences: readonly SidebarNavPreference[];
-}): SidebarNavItem<Section>[] {
-  const builtinIds: readonly BuiltinSidebarItemId<Section>[] =
-    BUILTIN_SIDEBAR_ITEM_IDS[input.section];
+}): SidebarListItem<Id, Group>[] {
+  const { builtinIds } = input;
   const groupsByKey = new Map(
     input.pluginGroups.map((group) => [pluginSidebarNavKey(group), group] as const),
   );
-  const items: SidebarNavItem<Section>[] = [];
+  const items: SidebarListItem<Id, Group>[] = [];
   const placed = new Set<string>();
 
   for (const preference of input.preferences) {
@@ -106,7 +155,7 @@ export function resolveSidebarNavItems<Section extends SidebarSection>(input: {
     if (group) {
       placed.add(preference.key);
       items.push({ kind: "plugin", key: preference.key, group, visible: preference.visible });
-    } else if (isBuiltinSidebarItemId(input.section, preference.key)) {
+    } else if (isBuiltinId(builtinIds, preference.key)) {
       placed.add(preference.key);
       items.push({
         kind: "builtin",
@@ -119,12 +168,7 @@ export function resolveSidebarNavItems<Section extends SidebarSection>(input: {
 
   for (const id of builtinIds) {
     if (placed.has(id)) continue;
-    items.push({
-      kind: "builtin",
-      key: id,
-      id,
-      visible: builtinVisibleByDefault(id),
-    });
+    items.push({ kind: "builtin", key: id, id, visible: true });
   }
   for (const [key, group] of groupsByKey) {
     if (placed.has(key)) continue;
@@ -133,12 +177,37 @@ export function resolveSidebarNavItems<Section extends SidebarSection>(input: {
   return items;
 }
 
+export function resolveSidebarNavItems<Section extends SidebarSection>(input: {
+  section: Section;
+  pluginGroups: readonly PluginSidebarGroup[];
+  preferences: readonly SidebarNavPreference[];
+}): SidebarNavItem<Section>[] {
+  const builtinIds: readonly BuiltinSidebarItemId<Section>[] =
+    BUILTIN_SIDEBAR_ITEM_IDS[input.section];
+  return resolveSidebarListItems({
+    builtinIds,
+    pluginGroups: input.pluginGroups,
+    preferences: input.preferences,
+  });
+}
+
+export function resolveSidebarFooterIcons(input: {
+  pluginGroups: readonly PluginSidebarFooterIconGroup[];
+  preferences: readonly SidebarNavPreference[];
+}): SidebarFooterIconItem[] {
+  return resolveSidebarListItems({
+    builtinIds: SIDEBAR_FOOTER_ICON_IDS,
+    pluginGroups: input.pluginGroups,
+    preferences: input.preferences,
+  });
+}
+
 /**
  * Resolved items lead; entries for keys that are not currently available (a plugin that is
  * disconnected right now) follow so an unrelated edit does not erase them.
  */
 function toPreferences(
-  items: readonly SidebarNavItem[],
+  items: readonly SidebarNavPreference[],
   previous: readonly SidebarNavPreference[],
 ): SidebarNavPreference[] {
   const remaining = items.map(({ key, visible }) => ({ key, visible }));
@@ -164,19 +233,20 @@ function toPreferences(
 }
 
 export function setSidebarNavItemVisible(input: {
-  items: readonly SidebarNavItem[];
+  items: readonly SidebarNavPreference[];
   key: string;
   visible: boolean;
   previous: readonly SidebarNavPreference[];
 }): SidebarNavPreference[] {
-  const items = input.items.map((item) =>
-    item.key === input.key ? { ...item, visible: input.visible } : item,
-  );
+  const items = input.items.map(({ key, visible }) => ({
+    key,
+    visible: key === input.key ? input.visible : visible,
+  }));
   return toPreferences(items, input.previous);
 }
 
 export function moveSidebarNavItem(input: {
-  items: readonly SidebarNavItem[];
+  items: readonly SidebarNavPreference[];
   key: string;
   direction: "up" | "down";
   previous: readonly SidebarNavPreference[];

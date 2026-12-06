@@ -188,6 +188,19 @@ describe("translation resources", () => {
     }
   });
 
+  it("includes every plural form each language uses for the hidden test file count", () => {
+    const resources = { en, ar, es, fr, ja, ko, "pt-BR": ptBR, ru, "zh-CN": zhCN };
+    for (const [locale, resource] of Object.entries(resources)) {
+      const strings = flattenStrings(resource);
+      for (const category of new Intl.PluralRules(locale).resolvedOptions().pluralCategories) {
+        expect(
+          strings[`workspace.git.diff.testFilesHidden_${category}`],
+          `${locale} testFilesHidden_${category}`,
+        ).toBeTypeOf("string");
+      }
+    }
+  });
+
   it("keeps non-English supported languages translated beyond fallback labels", () => {
     const totalStrings = Object.keys(flattenStrings(en)).length;
     const maxFallbackStrings = Math.floor(totalStrings * 0.25);
@@ -402,7 +415,6 @@ describe("translation resources", () => {
     expect(en.importSession.status.connectHost).toBe("Connect to a host to import sessions");
     expect(en.importSession.actions.refresh).toBe("Refresh sessions");
     expect(en.workspace.fileExplorer.sort.name).toBe("Name");
-    expect(en.workspace.fileExplorer.actions.hideHiddenFiles).toBe("Hide hidden files");
     expect(en.workspace.fileExplorer.actions.showHiddenFiles).toBe("Show hidden files");
     expect(en.workspace.fileExplorer.empty.noFiles).toBe("No files");
     expect(en.workspace.fileExplorer.empty.noVisibleFiles).toBe("No visible files");

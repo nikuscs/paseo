@@ -497,6 +497,24 @@ it("recognizes forge references in prose but not in code, links or paths", async
   });
 });
 
+describe("composer tags in replies", () => {
+  it("shows tags by name, linking agents, workspaces and projects", () => {
+    const rendered = prepareMarkdownSource(
+      "Ask [[agent:a-1|Ally]] in [[workspace:/w/feat x|feat/x]] with [[model:claude/opus|Opus]].",
+    ).render();
+    expect(rendered).toBe(
+      "Ask [Ally](<paseo-tag:agent/a-1>) in [feat\\/x](<paseo-tag:workspace/%2Fw%2Ffeat%20x>) with Opus.",
+    );
+  });
+
+  it("leaves tags in code and in external Markdown alone", () => {
+    expect(prepareMarkdownSource("`[[agent:a-1|Ally]]`").render()).toBe("`[[agent:a-1|Ally]]`");
+    expect(
+      prepareMarkdownSource("[[agent:a-1|Ally]]", undefined, { destinations: "https" }).render(),
+    ).toBe("[[agent:a-1|Ally]]");
+  });
+});
+
 it.each([
   ["见 src/app/main.ts，还有", ["src/app/main.ts"]],
   ["改了 src/a/b/c，然后", ["src/a/b/c"]],

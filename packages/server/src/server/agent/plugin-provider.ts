@@ -52,6 +52,7 @@ import type {
   AgentPermissionRequest,
   AgentPermissionResponse,
   AgentPersistenceHandle,
+  AgentPromptContentBlock,
   AgentPromptInput,
   AgentRunOptions,
   AgentRunResult,
@@ -2335,8 +2336,18 @@ function mapPromptInput(
 }
 
 function mapPromptContent(prompt: AgentPromptInput): ProviderContent[] {
-  const content = typeof prompt === "string" ? [{ type: "text" as const, text: prompt }] : prompt;
+  const content =
+    typeof prompt === "string"
+      ? [{ type: "text" as const, text: prompt }]
+      : prompt.map(withoutUploadedImageRecord);
   return toJsonValue(content, "prompt content") as ProviderContent[];
+}
+
+// `uploadedImage` is the daemon's record of where it stored the upload, for the timeline. The
+// plugin contract's image block is strict, so passing it on fails every image prompt.
+function withoutUploadedImageRecord(block: AgentPromptContentBlock): AgentPromptContentBlock {
+  if (block.type !== "image") return block;
+  return { type: "image", data: block.data, mimeType: block.mimeType };
 }
 
 function mapTimelineItem(

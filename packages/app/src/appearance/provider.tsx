@@ -19,6 +19,8 @@ import {
   usePluginThemeCatalog,
   type PluginThemeOption,
 } from "@/plugins/themes";
+import { useSavedThemeStandIn } from "@/plugins/themes/saved-theme";
+import type { Theme } from "@/styles/theme";
 import { PLUGIN_THEME_NAMES, PLUGIN_THEME_PREFERENCE, THEME_TO_UNISTYLES } from "@/styles/theme";
 import { applyAppearance } from "./apply";
 import { AppearanceSystemBars } from "./system-bars";
@@ -26,20 +28,22 @@ import { AppearanceSystemBars } from "./system-bars";
 interface ContributedThemes {
   options: PluginThemeOption[];
   selected: PluginThemeOption | null;
+  /** A plugin theme is painted: the selected one, or the saved one while its host loads. */
+  isPluginThemePainted: boolean;
   select: (option: PluginThemeOption) => void;
 }
 
 interface ApplyThemeInput {
   preference: AppSettings["theme"];
-  contributedTheme: PluginThemeOption | null;
+  pluginTheme: Theme | null;
 }
 
 const ContributedThemesContext = createContext<ContributedThemes | null>(null);
 
-function applyTheme({ preference, contributedTheme }: ApplyThemeInput): void {
-  if (contributedTheme) {
-    const themeName = PLUGIN_THEME_NAMES[contributedTheme.theme.colorScheme];
-    UnistylesRuntime.updateTheme(themeName, () => contributedTheme.theme);
+function applyTheme({ preference, pluginTheme }: ApplyThemeInput): void {
+  if (pluginTheme) {
+    const themeName = PLUGIN_THEME_NAMES[pluginTheme.colorScheme];
+    UnistylesRuntime.updateTheme(themeName, () => pluginTheme);
     UnistylesRuntime.setAdaptiveThemes(false);
     UnistylesRuntime.setTheme(themeName);
     return;
@@ -65,10 +69,21 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     return options.find((option) => option.id === settings.pluginThemeId) ?? null;
   }, [options, settings.pluginThemeId, settings.theme]);
 
+  // Boot paints the last plugin theme until its host's catalog loads, instead of flashing the
+  // default theme first.
+  const pluginThemeId = settings.theme === PLUGIN_THEME_PREFERENCE ? settings.pluginThemeId : null;
+  const { state: standInState, save: saveTheme } = useSavedThemeStandIn(pluginThemeId);
+  const standInTheme = standInState.status === "ready" ? standInState.theme : null;
+  const pluginTheme = selected?.theme ?? standInTheme;
+  useEffect(() => {
+    if (selected) saveTheme(selected);
+  }, [saveTheme, selected]);
+  const loading = isLoading || standInState.status === "loading";
+
   const contentMaxWidth = resolveContentMaxWidth(settings);
   useEffect(() => {
-    if (isLoading) return;
-    applyTheme({ preference: settings.theme, contributedTheme: selected });
+    if (loading) return;
+    applyTheme({ preference: settings.theme, pluginTheme });
     applyAppearance({
       uiFontFamily: settings.uiFontFamily,
       monoFontFamily: settings.monoFontFamily,
@@ -80,8 +95,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     });
     setHasAppliedAppearance(true);
   }, [
-    isLoading,
-    selected,
+    loading,
+    pluginTheme,
     settings.theme,
     settings.uiFontFamily,
     settings.monoFontFamily,
@@ -102,7 +117,11 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     },
     [updateSettings],
   );
-  const value = useMemo(() => ({ options, selected, select }), [options, selected, select]);
+  const isPluginThemePainted = pluginTheme !== null;
+  const value = useMemo(
+    () => ({ options, selected, isPluginThemePainted, select }),
+    [options, selected, isPluginThemePainted, select],
+  );
 
   // The first settings load changes appearance keys. Mount screens only after applying it
   // so startup does not destroy and recreate an already-visible workspace.

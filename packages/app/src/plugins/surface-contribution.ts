@@ -6,7 +6,7 @@ import {
 } from "./routes";
 import type { InstalledPlugin } from "./types";
 import type { PluginCatalogStatus } from "./registry";
-import type { HostRuntimeConnectionStatus } from "@/runtime/host-runtime";
+import type { HostRegistryStatus, HostRuntimeConnectionStatus } from "@/runtime/host-runtime";
 
 export type PluginSurfacePlaceholderStatus = "loading" | "offline" | "error" | "unavailable";
 
@@ -24,6 +24,29 @@ export function resolvePluginSurfacePlaceholder({
   if (catalogStatus === "loading") return "loading";
   if (catalogStatus === "error") return "error";
   return "unavailable";
+}
+
+export interface PluginCatalogPendingInput {
+  hostRegistryStatus: HostRegistryStatus;
+  connections: ReadonlyMap<string, HostRuntimeConnectionStatus>;
+  getCatalogStatus(serverId: string): PluginCatalogStatus;
+}
+
+/** True while the host registry or any reachable host could still deliver plugins. */
+export function hasPendingPluginCatalogs({
+  hostRegistryStatus,
+  connections,
+  getCatalogStatus,
+}: PluginCatalogPendingInput): boolean {
+  if (hostRegistryStatus === "loading") return true;
+  for (const [serverId, connectionStatus] of connections) {
+    const placeholder = resolvePluginSurfacePlaceholder({
+      connectionStatus,
+      catalogStatus: getCatalogStatus(serverId),
+    });
+    if (placeholder === "loading") return true;
+  }
+  return false;
 }
 
 export type PluginSurfaceContributionIdentity =

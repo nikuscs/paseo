@@ -1,0 +1,200 @@
+diff --git a/node_modules/react-native-enriched-html/ios/EnrichedTextInputView.mm b/node_modules/react-native-enriched-html/ios/EnrichedTextInputView.mm
+index f4f5ab9..a342c00 100644
+--- a/node_modules/react-native-enriched-html/ios/EnrichedTextInputView.mm
++++ b/node_modules/react-native-enriched-html/ios/EnrichedTextInputView.mm
+@@ -1490,7 +1490,9 @@ - (void)emitOnMentionEvent:(NSString *)indicator text:(NSString *)text {
+ }
+ 
+ - (void)tryEmittingOnChangeHtmlEvent {
+-  if (!_emitHtml || textView.markedTextRange != nullptr) {
++  // Paseo: also while iOS composes text (IME, dictation). The HTML only reads
++  // the storage, and a composer that waits for the commit sends without it.
++  if (!_emitHtml) {
+     return;
+   }
+   auto emitter = [self getEventEmitter];
+@@ -1768,6 +1770,11 @@ - (void)anyTextMayHaveBeenModified {
+   // we don't do text changes when working with iOS marked text
+   if (textView.markedTextRange != nullptr) {
+     [self handlePlaceholderVisibility];
++    // Paseo: still report composing text (IME, dictation) and grow the input;
++    // only the attribute and zero width space handling waits for the commit.
++    [self emitOnChangeTextIfNeeded];
++    [self tryUpdatingHeight];
++    [self tryEmittingOnChangeHtmlEvent];
+     return;
+   }
+ 
+@@ -1823,6 +1830,19 @@ - (void)anyTextMayHaveBeenModified {
+     }
+   }
+ 
++  [self emitOnChangeTextIfNeeded];
++  // all the visible (not meta) attributes handling in the ranges that could
++  // have changed
++  [attributesManager handleDirtyRangesStyling];
++  // update height on each character change
++  [self tryUpdatingHeight];
++  // update active styles as well
++  [self tryUpdatingActiveStyles];
++  // update drawing - schedule debounced relayout
++  [self scheduleRelayoutIfNeeded];
++}
++
++- (void)emitOnChangeTextIfNeeded {
+   if (![textView.textStorage.string isEqualToString:_recentInputString]) {
+     auto emitter = [self getEventEmitter];
+     if (emitter != nullptr) {
+@@ -1843,15 +1863,6 @@ - (void)anyTextMayHaveBeenModified {
+       }
+     }
+   }
+-  // all the visible (not meta) attributes handling in the ranges that could
+-  // have changed
+-  [attributesManager handleDirtyRangesStyling];
+-  // update height on each character change
+-  [self tryUpdatingHeight];
+-  // update active styles as well
+-  [self tryUpdatingActiveStyles];
+-  // update drawing - schedule debounced relayout
+-  [self scheduleRelayoutIfNeeded];
+ }
+ 
+ - (void)handlePlaceholderVisibility {
+diff --git a/node_modules/react-native-enriched-html/ios/enrichedInputTextView/EnrichedInputTextView.mm b/node_modules/react-native-enriched-html/ios/enrichedInputTextView/EnrichedInputTextView.mm
+index 4dcba8b..1fa3502 100644
+--- a/node_modules/react-native-enriched-html/ios/enrichedInputTextView/EnrichedInputTextView.mm
++++ b/node_modules/react-native-enriched-html/ios/enrichedInputTextView/EnrichedInputTextView.mm
+@@ -117,7 +117,6 @@ - (void)paste:(id)sender {
+   }
+ 
+   UIPasteboard *pasteboard = [UIPasteboard generalPasteboard];
+-  NSArray<NSString *> *pasteboardTypes = pasteboard.pasteboardTypes;
+   NSRange currentRange = typedInput->textView.selectedRange;
+ 
+   // Check the pasteboard for supported image formats. If found, save them to
+@@ -187,41 +186,12 @@ - (void)paste:(id)sender {
+     return;
+   }
+ 
+-  if ([pasteboardTypes containsObject:UTTypeHTML.identifier]) {
+-    // we try processing the html contents
+-
+-    NSString *htmlString;
+-    id htmlValue = [pasteboard valueForPasteboardType:UTTypeHTML.identifier];
+-
+-    if ([htmlValue isKindOfClass:[NSData class]]) {
+-      htmlString = [[NSString alloc] initWithData:htmlValue
+-                                         encoding:NSUTF8StringEncoding];
+-    } else if ([htmlValue isKindOfClass:[NSString class]]) {
+-      htmlString = htmlValue;
+-    }
+-
+-    // validate the html
+-    NSString *initiallyProcessedHtml =
+-        [typedInput->parser initiallyProcessHtml:htmlString];
+-
+-    if (initiallyProcessedHtml != nullptr) {
+-      // valid html, let's apply it
+-      currentRange.length > 0
+-          ? [typedInput->parser replaceFromHtml:initiallyProcessedHtml
+-                                          range:currentRange]
+-          : [typedInput->parser insertFromHtml:initiallyProcessedHtml
+-                                      location:currentRange.location];
+-    } else {
+-      // fall back to plain text, otherwise do nothing
+-      [self tryHandlingPlainTextItemsIn:pasteboard
+-                                  range:currentRange
+-                                  input:typedInput];
+-    }
+-  } else {
+-    [self tryHandlingPlainTextItemsIn:pasteboard
+-                                range:currentRange
+-                                input:typedInput];
+-  }
++  // Paseo: the composer holds plain text, so paste the plain text even when
++  // the pasteboard also has HTML (Safari, Notes, Slack): rich styles would
++  // stick to everything typed after it.
++  [self tryHandlingPlainTextItemsIn:pasteboard
++                              range:currentRange
++                              input:typedInput];
+ 
+   [typedInput anyTextMayHaveBeenModified];
+ }
+@@ -300,6 +270,10 @@ - (void)tryHandlingPlainTextItemsIn:(UIPasteboard *)pasteboard
+   if (!plainText) {
+     return;
+   }
++  // Paseo: an inline image copied from the editor is an object replacement
++  // character with no image behind it once pasted; drop it.
++  plainText = [plainText stringByReplacingOccurrencesOfString:@"\uFFFC"
++                                                   withString:@""];
+ 
+   range.length > 0 ? [TextInsertionUtils replaceText:plainText
+                                                   at:range
+diff --git a/node_modules/react-native-enriched-html/ios/htmlParser/HtmlParser.mm b/node_modules/react-native-enriched-html/ios/htmlParser/HtmlParser.mm
+index 123f808..f49f0fa 100644
+--- a/node_modules/react-native-enriched-html/ios/htmlParser/HtmlParser.mm
++++ b/node_modules/react-native-enriched-html/ios/htmlParser/HtmlParser.mm
+@@ -1348,6 +1348,9 @@ + (NSString *)parseToHtmlFromRange:(NSRange)range
+       inCheckboxList = NO;
+       [result appendString:@"\n</ul>"];
+     }
++    // Paseo: the text ends with a newline, so it ends with an empty line.
++    // Without it "a" and "a\n" serialize alike and a trailing newline is lost.
++    [result appendString:@"\n<br>"];
+   }
+ 
+   [result appendString:@"\n</html>"];
+diff --git a/node_modules/react-native-enriched-html/ios/interfaces/ImageAttachment.mm b/node_modules/react-native-enriched-html/ios/interfaces/ImageAttachment.mm
+index 491a207..cdfd267 100644
+--- a/node_modules/react-native-enriched-html/ios/interfaces/ImageAttachment.mm
++++ b/node_modules/react-native-enriched-html/ios/interfaces/ImageAttachment.mm
+@@ -62,14 +62,15 @@ - (CGRect)attachmentBoundsForTextContainer:(NSTextContainer *)textContainer
+     return baseBounds;
+   }
+ 
+-  // Extend the layout bounds below the baseline by the font's descender.
+-  // Without this, a line containing only the attachment has no descender space
+-  // below the baseline, but adding a text character introduces it — causing
+-  // the line height to jump.  By reserving descender space upfront the line
+-  // height stays consistent regardless of whether text is present.
+-  CGFloat descender = font.descender;
+-  return CGRectMake(baseBounds.origin.x, descender, baseBounds.size.width,
+-                    baseBounds.size.height - descender);
++  // Paseo: center the image on the font's glyph box, the way an inline badge
++  // sits in a line of text, instead of standing it on the baseline. The bounds
++  // still reach at least the font's descender so a line holding only the
++  // attachment keeps the height a line with text has.
++  CGFloat center = (font.ascender + font.descender) / 2;
++  CGFloat top = center + baseBounds.size.height / 2;
++  CGFloat bottom = MIN(font.descender, center - baseBounds.size.height / 2);
++  return CGRectMake(baseBounds.origin.x, bottom, baseBounds.size.width,
++                    top - bottom);
+ }
+ 
+ - (void)loadAsync {
+diff --git a/node_modules/react-native-enriched-html/ios/utils/AttachmentLayoutUtils.mm b/node_modules/react-native-enriched-html/ios/utils/AttachmentLayoutUtils.mm
+index ace6ee3..3523cb5 100644
+--- a/node_modules/react-native-enriched-html/ios/utils/AttachmentLayoutUtils.mm
++++ b/node_modules/react-native-enriched-html/ios/utils/AttachmentLayoutUtils.mm
+@@ -130,9 +130,16 @@ + (CGRect)frameForAttachment:(ImageAttachment *)attachment
+     font = [config primaryFont];
+   }
+ 
+-  // Calculate (Baseline Alignment)
+-  CGFloat targetY =
+-      CGRectGetMaxY(lineRect) + font.descender - attachmentSize.height;
++  // Paseo: center the image on the font's glyph box, matching the bounds
++  // ImageAttachment reserves. A minimum line height adds its space above the
++  // text, so find the baseline from the line's bottom: the line descends by
++  // the reserved bounds' bottom, which reaches below the font's descender
++  // when the image is taller than the glyphs.
++  CGFloat center = (font.ascender + font.descender) / 2;
++  CGFloat half = attachmentSize.height / 2;
++  CGFloat baselineY =
++      CGRectGetMaxY(lineRect) + MIN(font.descender, center - half);
++  CGFloat targetY = baselineY - center - half;
+   CGRect rect =
+       CGRectMake(glyphRect.origin.x + textView.textContainerInset.left,
+                  targetY + textView.textContainerInset.top,

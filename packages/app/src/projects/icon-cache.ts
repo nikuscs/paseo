@@ -134,7 +134,9 @@ export class ProjectIconCache {
     const lookup = resolveLookup(target, supportsCustomIcons);
     let queryKey: readonly string[];
     if (!lookup) {
-      queryKey = ["projectIcon", target.serverId, "pending", target.projectId];
+      // Keyed by revision too, so a project whose icon changes before the host reports its
+      // features still swaps to the cached icon of the new revision.
+      queryKey = ["projectIcon", target.serverId, "pending", target.projectId, revision];
     } else if (lookup.kind === "project") {
       queryKey = ["projectIcon", target.serverId, target.projectId, revision];
     } else {

@@ -91,7 +91,8 @@ const folders = useWorkspaces({
 ```
 
 Every query accepts `hosts` (server IDs), `where`, `orderBy` and `groupBy`. Omit `hosts` to query
-every connected host. `orderBy` accepts a snapshot field, `[field, "asc" | "desc"]`, or a
+every configured host. A host that is offline or still connecting keeps the workspaces and agents
+the app cached for it, and they update once it is online. `orderBy` accepts a snapshot field, `[field, "asc" | "desc"]`, or a
 comparator. Null fields sort last. Keep comparators cheap; they run when data changes.
 `groupBy` returns a string, `{ key, title?, color? }`, or an array of these. Grouped results have
 `key`, `title`, `color` and `items`. Groups follow first appearance after sorting; duplicate keys

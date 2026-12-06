@@ -8,6 +8,7 @@ export {
   subscribeOverlays,
 } from "./internal/overlay-dispatch";
 export { hasFocusedTextInput, registerFocusedTextInput } from "./internal/focused-text-input";
+export { registerNativeEditor, trackNativeEditorFocus } from "./internal/native-editor-focus";
 export { useKeyboardFocusSurface } from "./internal/use-focus-surface";
 export { KeyboardRoot } from "./internal/keyboard-root";
 export { subscribeHardwareKeyboard } from "./internal/sources/hardware";
