@@ -55,6 +55,7 @@ export interface PluginThemeOption {
   name: string;
   swatch: string;
   theme: Theme;
+  contribution: PluginThemeContribution;
 }
 
 interface PluginThemeTarget {
@@ -186,6 +187,7 @@ export function collectPluginThemes(
       name: target.plugin.i18n.resolve(target.contribution.name, target.plugin.locale),
       swatch: target.contribution.colors.background,
       theme: buildPluginTheme(target.contribution),
+      contribution: target.contribution,
     };
   });
 }

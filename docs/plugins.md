@@ -1151,6 +1151,11 @@ stable rather than arrival-ordered. The app resolves that id
 against the installed catalog on every change; an id nothing contributes falls back to the default
 preference instead of painting the reserved slot's placeholder colors.
 
+A plugin theme exists only after its host's catalog loads, so the app saves the last painted plugin
+theme on the device (`packages/app/src/plugins/themes/saved-theme.ts`) and paints it at boot until
+that host's catalog is `ready`. An offline host keeps the saved theme; a loaded catalog that no
+longer contributes it falls back as above.
+
 Existing plugin authors should follow the standalone [v0.8 runtime-entry migration guide](../public-docs/plugins/migration.md).
 
 See `plugin-examples/local-plugin` for a native surface, `plugin-examples/linear` for a complete

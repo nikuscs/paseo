@@ -9,6 +9,20 @@ const PLUGIN_THEME: PluginThemeOption = {
   name: "Catppuccin Mocha",
   swatch: "#1e1e2e",
   theme: darkTheme,
+  contribution: {
+    id: "mocha",
+    name: "Catppuccin Mocha",
+    appearance: "dark",
+    colors: {
+      background: "#1e1e2e",
+      foreground: "#cdd6f4",
+      raised: "#313244",
+      control: "#45475a",
+      border: "#45475a",
+      mutedForeground: "#a6adc8",
+      ring: "#6c7086",
+    },
+  },
 };
 
 describe("resolveThemeCatalog", () => {

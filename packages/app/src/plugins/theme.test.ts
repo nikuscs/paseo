@@ -10,6 +10,7 @@ import {
   parsePluginThemeContribution,
   rememberPluginThemeHost,
 } from "./themes";
+import { savedPluginThemeFor, savedThemeStandIn } from "./themes/saved-theme";
 import { toPluginTheme } from "./theme";
 import type { InstalledPlugin } from "./types";
 
@@ -372,5 +373,21 @@ describe("collectPluginThemes", () => {
     const withoutHostZ = collectPluginThemes([installed("host-a", [MOCHA])], SUPPORTED);
     expect(withoutHostZ[0]?.serverId).toBe("host-a");
     expect(withoutHostZ[0]?.theme.colors.surface0).toBe("#1e1e2e");
+  });
+
+  it("paints the saved theme until its host's catalog loads", () => {
+    const option = collectPluginThemes([installed("host-a", [MOCHA])], SUPPORTED)[0];
+    const saved = savedPluginThemeFor(option);
+    expect(saved).toMatchObject({ id: option.id, serverId: "host-a" });
+    expect(buildPluginTheme(saved.contribution)).toEqual(option.theme);
+
+    const standIn = (catalogStatus: "loading" | "ready" | "error", pluginThemeId = option.id) =>
+      savedThemeStandIn({ pluginThemeId, saved, catalogStatus });
+    expect(standIn("loading")).toBe(saved);
+    // An offline host keeps the theme it last painted.
+    expect(standIn("error")).toBe(saved);
+    // A loaded catalog decides, so a removed theme falls back instead of sticking.
+    expect(standIn("ready")).toBeNull();
+    expect(standIn("loading", "other/theme/x")).toBeNull();
   });
 });
