@@ -12,6 +12,8 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { useAddHost } from "@/hosts/add-host";
 import { HostStatusIcon } from "@/hosts/host-status-icon";
 import { useOpenAddProject } from "@/hooks/use-open-add-project";
+import { useSidebarWorkspaceEntries } from "@/hooks/use-sidebar-workspace-entries";
+import { useSidebarWorkspacesList } from "@/hooks/use-sidebar-workspaces-list";
 import { useProjectIcons } from "@/projects/icons";
 import {
   navigateToWorkspace,
@@ -26,7 +28,7 @@ import {
   type FieldTriggerVariant,
 } from "./new-workspace/form/field-trigger";
 import { existingWorktreeIcon, folderIcon, ProjectIcon } from "./new-workspace/form/icons";
-import { AddProjectOption, ProjectOption } from "./new-workspace/form/options";
+import { AddProjectOption, ProjectOption, WorkspaceOption } from "./new-workspace/form/options";
 import { buildNewWorkspaceProjectIconTargets } from "./new-workspace/project-icon-targets";
 import { useNewWorkspaceProjectPicker } from "./new-workspace/project-picker";
 
@@ -100,6 +102,30 @@ export function NewAgentScreen(): ReactElement {
         description: shortenPath(summary.directory),
       })),
     [workspaces],
+  );
+
+  // The picker draws each workspace as the sidebar does, so it reads the sidebar's entries, and
+  // only while it is open: they subscribe to every workspace on the host.
+  const hostFilters = useMemo(() => [selectedServerId], [selectedServerId]);
+  const { workspacePlacements } = useSidebarWorkspacesList({
+    hostFilters,
+    enabled: workspace.isOpen,
+  });
+  const projectPlacements = useMemo(() => {
+    const listed = new Set(workspaceIds);
+    return workspacePlacements.filter(
+      (placement) => placement.serverId === selectedServerId && listed.has(placement.workspaceId),
+    );
+  }, [selectedServerId, workspaceIds, workspacePlacements]);
+  const workspaceEntries = useSidebarWorkspaceEntries(projectPlacements, workspace.isOpen);
+  const renderWorkspaceOption = useCallback<RenderOption>(
+    (row) => (
+      <WorkspaceOption
+        {...row}
+        workspace={workspaceEntries.get(`${selectedServerId}:${row.option.id}`)}
+      />
+    ),
+    [selectedServerId, workspaceEntries],
   );
 
   // A pick stands while its workspace is listed; otherwise the last workspace, when listed.
@@ -271,6 +297,7 @@ export function NewAgentScreen(): ReactElement {
         desktopMinWidth={360}
         anchorRef={workspace.anchorRef}
         emptyText={t("newAgent.noWorkspaces")}
+        renderOption={renderWorkspaceOption}
       />
     </>
   );

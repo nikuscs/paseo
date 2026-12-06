@@ -1,12 +1,22 @@
-import { useMemo, type ReactElement } from "react";
+import { useCallback, useMemo, useState, type ReactElement } from "react";
 import { Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet } from "react-native-unistyles";
-import { ComboboxItem, type ComboboxOption } from "@/components/ui/combobox";
+import { getSidebarRowBackdrop } from "@/components/sidebar/sidebar-row-backdrop";
+import { SidebarWorkspaceRowContent } from "@/components/sidebar/sidebar-workspace-row-content";
+import {
+  ComboboxItem,
+  useComboboxOptionRowAccessibilityProps,
+  type ComboboxOption,
+} from "@/components/ui/combobox";
+import { DensityIcon } from "@/components/ui/density-icon";
+import { PressHighlight } from "@/components/ui/press-highlight";
+import Check from "lucide-react-native/icons/check";
 import { Shortcut } from "@/components/ui/shortcut";
 import { useShortcutKeys } from "@/keyboard";
 import { getForgePresentation } from "@/git/forge";
 import { PullRequestStateIcon } from "@/git/pull-request-state-icon";
+import type { SidebarWorkspaceEntry } from "@/hooks/sidebar-workspaces-view-model";
 import { useCompactTimeAgo } from "@/hooks/use-time-ago";
 import { getHostProjectSourceDirectory, type HostProjectListItem } from "@/projects/host-projects";
 import { ICON_SIZE } from "@/styles/theme";
@@ -74,6 +84,62 @@ export function ProjectOption({
       onPress={onPress}
       leadingSlot={leadingSlot}
     />
+  );
+}
+
+const selectedCheck = <DensityIcon icon={Check} size="md" color="foregroundMuted" />;
+
+/** A workspace as the sidebar draws it: status, title, branch, pull request and checks. */
+export function WorkspaceOption({
+  option,
+  selected,
+  active,
+  onPress,
+  workspace,
+}: OptionRowState & { workspace: SidebarWorkspaceEntry | undefined }): ReactElement {
+  const [hovered, setHovered] = useState(false);
+  const handlePointerEnter = useCallback(() => setHovered(true), []);
+  const handlePointerLeave = useCallback(() => setHovered(false), []);
+  const rowAccessibility = useComboboxOptionRowAccessibilityProps(selected);
+  const rowStyle = useMemo(
+    () => [styles.workspaceRow, (hovered || active) && styles.workspaceRowHighlighted],
+    [active, hovered],
+  );
+  const testID = `new-agent-workspace-picker-option-${option.id}`;
+  // The sidebar has not listed this workspace yet: the plain row until it does.
+  if (!workspace) {
+    return (
+      <ComboboxItem
+        testID={testID}
+        label={option.label}
+        description={option.description}
+        selected={selected}
+        active={active}
+        onPress={onPress}
+      />
+    );
+  }
+  return (
+    <View onPointerEnter={handlePointerEnter} onPointerLeave={handlePointerLeave}>
+      <PressHighlight
+        {...rowAccessibility}
+        testID={testID}
+        onPress={onPress}
+        highlightStyle={styles.workspaceRowHighlighted}
+        style={rowStyle}
+        accessibilityRole={rowAccessibility ? undefined : "button"}
+        accessibilityLabel={option.label}
+      >
+        <SidebarWorkspaceRowContent
+          workspace={workspace}
+          backdrop={getSidebarRowBackdrop({ isHovered: hovered || active })}
+          isHovered={hovered}
+          isLoading={false}
+        >
+          {selected ? selectedCheck : null}
+        </SidebarWorkspaceRowContent>
+      </PressHighlight>
+    </View>
   );
 }
 
@@ -245,6 +311,13 @@ const styles = StyleSheet.create((theme) => ({
     height: theme.iconSize.md,
     alignItems: "center",
     justifyContent: "center",
+  },
+  workspaceRow: {
+    paddingHorizontal: theme.spacing[3],
+    paddingVertical: theme.spacing[2],
+  },
+  workspaceRowHighlighted: {
+    backgroundColor: theme.colors.surfaceSelected,
   },
   divergenceLabel: {
     fontSize: theme.fontSize.sm,
