@@ -22,11 +22,3 @@ export async function initRepoWithGitignore(directory: string, gitignore: string
   await runGitCommand(["init", "-q"], { cwd: directory });
   await writeFile(path.join(directory, ".gitignore"), gitignore);
 }
-
-export async function commitAll(directory: string): Promise<void> {
-  await runGitCommand(["add", "-A"], { cwd: directory });
-  await runGitCommand(
-    ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-qm", "init"],
-    { cwd: directory },
-  );
-}

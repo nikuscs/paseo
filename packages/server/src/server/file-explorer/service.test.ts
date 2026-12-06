@@ -14,7 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { runGitCommand, snapshotGitCommandRuntimeMetrics } from "../../utils/run-git-command.js";
-import { commitAll, initRepoWithGitignore, listIgnoredNames } from "./test-utils/git-ignore.js";
+import { initRepoWithGitignore, listIgnoredNames } from "./test-utils/git-ignore.js";
 import {
   createExplorerEntry,
   deleteExplorerEntry,
@@ -906,7 +906,11 @@ describe("file explorer service", () => {
     const source = await createTempDir("paseo-file-submodule-source-");
     try {
       await initRepoWithGitignore(source, "gen/\n");
-      await commitAll(source);
+      await runGitCommand(["add", "-A"], { cwd: source });
+      await runGitCommand(
+        ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-qm", "init"],
+        { cwd: source },
+      );
       await initRepoWithGitignore(root, "*.log\n");
       await runGitCommand(
         ["-c", "protocol.file.allow=always", "submodule", "add", "-q", source, "sub"],
