@@ -1779,6 +1779,25 @@ when rendering across hosts, such as in a sidebar view.
 
 Unknown providers render Paseo's standard provider fallback.
 
+`ProjectIcon` draws a project's icon the way Paseo's sidebar does: its image, or a colored square
+with the first letter of its name. Paseo keeps the image on the device per icon revision, so the
+icon shows on a cold start before the host connects, and it changes when the project's icon does.
+Pass the `ref` of a project snapshot.
+
+```tsx
+<ProjectIcon project={project.ref} size={16} />
+```
+
+| Prop          | Type         | Required | Behavior                                                                        |
+| ------------- | ------------ | -------- | ------------------------------------------------------------------------------- |
+| `project`     | `ProjectRef` | Yes      | The project to draw.                                                            |
+| `size`        | `number`     | No       | Icon width and height. Defaults to 16, the sidebar's size.                      |
+| `displayName` | `string`     | No       | Name the lettered square takes its letter from. Defaults to the project's name. |
+| `testID`      | `string`     | No       | Test ID of the icon's container.                                                |
+
+Apps older than this API have no `ProjectIcon`; the export is undefined there. Check
+`typeof ProjectIcon === "function"` and draw your own placeholder otherwise.
+
 ## Timeline items
 
 A plugin can replace an agent timeline entry with its own data and React Native renderer. Both

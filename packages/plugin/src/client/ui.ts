@@ -19,6 +19,7 @@ import type {
   TextProps,
 } from "react-native";
 import type { PluginIconProps } from "../icons.js";
+import type { ProjectRef } from "../refs.js";
 import type { PluginIcon, PluginProviderIconProps } from "./contracts.js";
 
 export interface ModalProps {
@@ -336,6 +337,22 @@ export interface AgentChatProps {
  * Fills its parent. Undefined in apps older than this API.
  */
 export declare const AgentChat: ComponentType<AgentChatProps>;
+
+export interface ProjectIconProps {
+  project: ProjectRef;
+  /** Width and height in px. Default 16, the sidebar's size. */
+  size?: number;
+  /** The name whose first letter the generated square shows. Defaults to the project's name. */
+  displayName?: string;
+  testID?: string;
+}
+
+/**
+ * The project's icon as Paseo's sidebar draws it: its image, or a colored square with its initial.
+ * Paseo keeps the image on the device, so it shows before the host connects and refreshes when the
+ * icon changes. Undefined in apps older than this API.
+ */
+export declare const ProjectIcon: ComponentType<ProjectIconProps>;
 
 export interface ComposerControlProps {
   /** The control's label and tooltip. */

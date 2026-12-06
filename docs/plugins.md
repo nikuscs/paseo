@@ -264,6 +264,9 @@ plugin surface. `ProviderIcon` resolves a built-in, catalog, or host-scoped plug
 defaulting to the installation's host when `hostId` is omitted; unknown providers render the
 standard provider fallback. `PluginCatalogSync` hydrates the host's provider snapshot before
 installing client contributions so `ProviderIcon` resolves plugin SVGs on initial render.
+`ProjectIcon` renders `ProjectIconView` with the app's own query client, not the plugin's, so
+plugins share the sidebar's icon queries and its persisted `projectIconCache` instead of fetching
+icons through plugin RPCs.
 Its controlled modal keeps presentation metadata on `<Modal title="…" icon={…}>` and body UI in
 `<Modal.Content>`. Body layout, sheet-aware scrolling, and clipboard actions follow the
 [host UI contract](../public-docs/plugins/reference.md#host-ui).

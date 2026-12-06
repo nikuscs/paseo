@@ -43,6 +43,18 @@ describe("ProjectIconCache", () => {
     ]);
   });
 
+  it("keys a pending lookup by revision, so a changed icon swaps before features load", () => {
+    const cache = new ProjectIconCache(new MemoryStorage());
+
+    expect(cache.query(target, null, () => null, false).queryKey).toEqual([
+      "projectIcon",
+      "host-a",
+      "pending",
+      "project-a",
+      "revision-a",
+    ]);
+  });
+
   it("resolves, persists, and hydrates an icon before a host connects", async () => {
     const storage = new MemoryStorage();
     const writer = new ProjectIconCache(storage);

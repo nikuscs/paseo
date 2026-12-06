@@ -1414,6 +1414,21 @@ client.addWorkspacePanel({ id: "review", title: "Review", icon: { svg: reviewIco
 
 未知的 Provider 会渲染 Paseo 的标准 Provider 回退图标。
 
+`ProjectIcon` 按 Paseo 侧边栏的样子绘制项目图标：项目的图片，或带有项目名称首字母的彩色方块。Paseo 按图标版本把图片保存在设备上，因此冷启动时在宿主连接之前就能显示图标，项目图标变化时它也会随之更新。请传入项目快照的 `ref`。
+
+```tsx
+<ProjectIcon project={project.ref} size={16} />
+```
+
+| 属性          | 类型         | 是否必填 | 行为                                          |
+| ------------- | ------------ | -------- | --------------------------------------------- |
+| `project`     | `ProjectRef` | 是       | 要绘制的项目。                                |
+| `size`        | `number`     | 否       | 图标的宽度和高度。默认为 16，即侧边栏的尺寸。 |
+| `displayName` | `string`     | 否       | 字母方块取首字母的名称。默认使用项目名称。    |
+| `testID`      | `string`     | 否       | 图标容器的测试 ID。                           |
+
+早于此 API 的应用没有 `ProjectIcon`，该导出为 undefined。请先检查 `typeof ProjectIcon === "function"`，否则绘制你自己的占位图标。
+
 ## 时间线条目 {#timeline-items}
 
 插件可以用自己的数据和 React Native 渲染器替换 Agent 时间线中的条目。两项注册都是客户端贡献。Paseo 在构建渲染模型时应用转换器，包括每一次实时的流式更新。
