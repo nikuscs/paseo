@@ -32,7 +32,6 @@ export {
   computeSidebarOrderUpdates,
   deriveProjectStatusBucket,
   deriveSidebarLoadingState,
-  shouldShowSidebarHostLabels,
   sortSidebarProjects,
   type SidebarLoadingState,
   type SidebarOrderUpdates,
