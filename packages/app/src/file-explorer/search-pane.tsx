@@ -16,17 +16,15 @@ import {
   type PressableStateCallbackType,
 } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import {
-  CaseSensitive,
-  ListChevronsDownUp,
-  ListChevronsUpDown,
-  Regex,
-  SlidersHorizontal,
-  WholeWord,
-} from "lucide-react-native";
+import CaseSensitive from "lucide-react-native/icons/case-sensitive";
+import ListChevronsDownUp from "lucide-react-native/icons/list-chevrons-down-up";
+import ListChevronsUpDown from "lucide-react-native/icons/list-chevrons-up-down";
+import Regex from "lucide-react-native/icons/regex";
+import SlidersHorizontal from "lucide-react-native/icons/sliders-horizontal";
+import WholeWord from "lucide-react-native/icons/whole-word";
 import { useTranslation } from "react-i18next";
 import { MaterialFileIcon } from "@/components/material-file-icon";
-import { EditingTextInput } from "@/components/ui/text-input";
+import { FormTextInput } from "@/components/ui/form-field";
 import { TreeChevron } from "@/components/tree-primitives";
 import {
   DropdownMenu,
@@ -64,11 +62,6 @@ const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 const ThemedRegex = withUnistyles(Regex);
 const ThemedSlidersHorizontal = withUnistyles(SlidersHorizontal);
 const ThemedWholeWord = withUnistyles(WholeWord);
-const ThemedTextInput = withUnistyles(EditingTextInput, (theme: Theme) => ({
-  // Placeholders sit at foregroundMuted and no dimmer — see docs/design.md §14.
-  placeholderTextColor: theme.colors.foregroundMuted,
-  selectionColor: theme.colors.foreground,
-}));
 const mutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 const CASE_SENSITIVE_ICON = (
   <ThemedCaseSensitive size={ICON_SIZE.sm} uniProps={mutedColorMapping} />
@@ -261,24 +254,26 @@ export function FileSearchPane({
         />
       </View>
       <View style={styles.optionsRow}>
-        <ThemedTextInput
+        <FormTextInput
+          size="sm"
           initialValue={options.includePattern ?? ""}
           onChangeText={updateIncludePattern}
           placeholder="Include: *.ts"
           accessibilityLabel="Files to include"
           autoCapitalize="none"
           autoCorrect={false}
-          style={styles.patternInput}
+          frameStyle={styles.patternInput}
           testID="files-search-include"
         />
-        <ThemedTextInput
+        <FormTextInput
+          size="sm"
           initialValue={options.excludePattern ?? ""}
           onChangeText={updateExcludePattern}
           placeholder="Exclude: *.test.ts"
           accessibilityLabel="Files to exclude"
           autoCapitalize="none"
           autoCorrect={false}
-          style={styles.patternInput}
+          frameStyle={styles.patternInput}
           testID="files-search-exclude"
         />
         <SearchOptionsMenu
@@ -504,14 +499,6 @@ const styles = StyleSheet.create((theme) => ({
   patternInput: {
     flex: 1,
     minWidth: 0,
-    height: 26,
-    paddingHorizontal: theme.spacing[2],
-    paddingVertical: 0,
-    borderRadius: theme.borderRadius.base,
-    backgroundColor: theme.colors.surface1,
-    color: theme.colors.foreground,
-    fontSize: theme.fontSize.sm,
-    outlineWidth: 0,
   },
   centerState: {
     flex: 1,

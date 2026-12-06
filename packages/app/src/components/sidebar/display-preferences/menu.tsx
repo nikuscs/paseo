@@ -9,31 +9,29 @@ import {
 import { useTranslation } from "react-i18next";
 import type { PressableStateCallbackType } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import {
-  ArrowDownAZ,
-  CalendarPlus,
-  Captions,
-  Circle,
-  CircleCheck,
-  CircleDashed,
-  Clock,
-  Diff,
-  EyeOff,
-  Folder,
-  GitBranch,
-  GitPullRequest,
-  Globe,
-  GripVertical,
-  Hourglass,
-  MessageSquare,
-  Rows2,
-  Rows3,
-  Rows4,
-  Server,
-  Settings2,
-  Tag,
-  Type,
-} from "lucide-react-native";
+import ArrowDownAZ from "lucide-react-native/icons/arrow-down-a-z";
+import CalendarPlus from "lucide-react-native/icons/calendar-plus";
+import Captions from "lucide-react-native/icons/captions";
+import Circle from "lucide-react-native/icons/circle";
+import CircleCheck from "lucide-react-native/icons/circle-check";
+import CircleDashed from "lucide-react-native/icons/circle-dashed";
+import Clock from "lucide-react-native/icons/clock";
+import Diff from "lucide-react-native/icons/diff";
+import EyeOff from "lucide-react-native/icons/eye-off";
+import Folder from "lucide-react-native/icons/folder";
+import GitBranch from "lucide-react-native/icons/git-branch";
+import GitPullRequest from "lucide-react-native/icons/git-pull-request";
+import Globe from "lucide-react-native/icons/globe";
+import GripVertical from "lucide-react-native/icons/grip-vertical";
+import Hourglass from "lucide-react-native/icons/hourglass";
+import MessageSquare from "lucide-react-native/icons/message-square";
+import Rows2 from "lucide-react-native/icons/rows-2";
+import Rows3 from "lucide-react-native/icons/rows-3";
+import Rows4 from "lucide-react-native/icons/rows-4";
+import Server from "lucide-react-native/icons/server";
+import Settings2 from "lucide-react-native/icons/settings-2";
+import Tag from "lucide-react-native/icons/tag";
+import Type from "lucide-react-native/icons/type";
 import {
   MenuItem,
   MenuRoot,
@@ -396,9 +394,13 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
         >
           <ThemedSettings2 size={14} uniProps={mutedIconMapping} />
         </MenuTrigger>
+        {/* Host, project, and label pages grow with the host's data, so the popover has to
+            scroll once they outgrow the window. A sheet already scrolls; without this the wide
+            presentation clipped every row past the bottom edge. */}
         <MenuSurface
           align="end"
           width={MENU_WIDTH}
+          scrollable
           pages={pages}
           sheetTitle={t("sidebar.display.heading")}
           testID="sidebar-display-preferences-content"
