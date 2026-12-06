@@ -8,7 +8,7 @@ export type SidebarSection = PluginSidebarSection;
  * list, `SIDEBAR_FOOTER_ICON_IDS`.
  */
 export const BUILTIN_SIDEBAR_ITEM_IDS = {
-  header: ["new-workspace", "history", "search", "schedules"],
+  header: ["new-workspace", "new-agent", "history", "search", "schedules"],
   footer: ["usage"],
 } as const satisfies Record<SidebarSection, readonly string[]>;
 
@@ -70,6 +70,7 @@ export type SidebarFooterIconItem = SidebarListItem<
 
 const BUILTIN_LABEL_KEYS: Record<BuiltinSidebarItemId, string> = {
   "new-workspace": "sidebar.actions.newWorkspace",
+  "new-agent": "workspace.tabs.actions.newAgent",
   history: "sidebar.sections.sessions",
   search: "sidebar.sections.search",
   schedules: "sidebar.sections.schedules",
@@ -87,6 +88,7 @@ export function builtinSidebarNavLabelKey(id: BuiltinSidebarItemId): string {
  */
 const BUILTIN_SHORTCUT_ACTIONS: Record<BuiltinSidebarItemId, string | null> = {
   "new-workspace": "paseo/workspace.new",
+  "new-agent": null,
   history: null,
   search: "paseo/command-center.toggle",
   schedules: null,
