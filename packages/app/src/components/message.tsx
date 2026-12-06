@@ -13,7 +13,7 @@ import {
   AttachmentThumbnail,
 } from "@/components/attachment-pill";
 import { MarkdownRenderer } from "@/components/markdown/renderer";
-import { MentionText } from "@/composer/mention-ui";
+import { MentionText } from "@/composer/mention-text";
 import {
   isRewindableMessage,
   RewindMenu,

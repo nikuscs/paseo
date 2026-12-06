@@ -12,6 +12,7 @@ import {
   EnrichedTextInput,
   type EnrichedInputStyle,
   type EnrichedTextInputInstance,
+  type FocusEvent,
   type OnChangeHtmlEvent,
   type OnChangeSelectionEvent,
   type OnPasteImagesEvent,
@@ -21,6 +22,7 @@ import { withUnistyles } from "react-native-unistyles";
 import type { ComposerBadgeSpec, ComposerTextRange } from "@/composer/mentions";
 import type { NativePastedFile } from "@/composer/native-pasted-image";
 import { reportNativeUserActivity } from "@/hooks/native-user-activity";
+import { trackNativeEditorFocus } from "@/keyboard";
 import type { Theme } from "@/styles/theme";
 import { composerLineHeight } from "@/composer/badge-pill";
 import {
@@ -229,15 +231,30 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
       [textSelection],
     );
 
-    const handleFocus = useCallback(() => {
-      focusedRef.current = true;
-      onFocus?.();
-    }, [onFocus]);
+    // Registers the editor with React Native's focus tracker while focused, so a tap on the chat
+    // or a dismissing drag closes the keyboard as it does for a TextInput.
+    const releaseFocusRef = useRef<(() => void) | null>(null);
+    const releaseFocus = useCallback(() => {
+      releaseFocusRef.current?.();
+      releaseFocusRef.current = null;
+    }, []);
+    useEffect(() => releaseFocus, [releaseFocus]);
+
+    const handleFocus = useCallback(
+      (event: FocusEvent) => {
+        focusedRef.current = true;
+        releaseFocus();
+        releaseFocusRef.current = trackNativeEditorFocus(event.currentTarget);
+        onFocus?.();
+      },
+      [onFocus, releaseFocus],
+    );
 
     const handleBlur = useCallback(() => {
       focusedRef.current = false;
+      releaseFocus();
       onBlur?.();
-    }, [onBlur]);
+    }, [onBlur, releaseFocus]);
 
     const handlePasteImages = useCallback(
       (event: NativeSyntheticEvent<OnPasteImagesEvent>) => onPasteImages?.(pastedFiles(event)),

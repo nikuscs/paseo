@@ -1,12 +1,6 @@
 import type { TFunction } from "i18next";
-import { memo, type ReactNode } from "react";
-import { Text, View, type StyleProp, type TextStyle } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import Bot from "lucide-react-native/icons/bot";
-import Layers from "lucide-react-native/icons/layers";
-import Sparkles from "lucide-react-native/icons/sparkles";
 import { AgentProfileGlyph } from "@/agent-profiles";
-import { AppearanceText } from "@/appearance/text";
 import type { AutocompleteOption, AutocompleteStatus } from "@/components/ui/autocomplete";
 import { orderAutocompleteOptions } from "@/components/ui/autocomplete-utils";
 import { findHighlightRanges } from "@/components/ui/highlighted-text-segments";
@@ -15,12 +9,10 @@ import { useProviderIcon } from "@/components/provider-icons";
 import {
   filterAndRankAgentMentionEntries,
   filterAndRankModelAutocompleteEntries,
-  parseMentionSegments,
   resolveAgentMentionScope,
   type AgentMentionEntry,
   type AgentMentionRange,
   type MentionTagKind,
-  type MentionTagSegment,
   type ModelAutocompleteEntry,
   type ModelMentionRange,
 } from "@/composer/mentions";
@@ -28,7 +20,7 @@ import { projectIconDataUri, useProjectIcon } from "@/projects/icons";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { useSessionStore, type WorkspaceDescriptor } from "@/stores/session-store";
-import { ICON_SIZE, type Theme } from "@/styles/theme";
+import type { Theme } from "@/styles/theme";
 
 // Icons
 
@@ -238,127 +230,6 @@ export function buildAgentMentionOptions(input: {
     mention: input.mention,
   }));
 }
-
-// Tags in sent messages
-
-const ChipSparkles = withUnistyles(Sparkles, (theme: Theme) => ({
-  color: theme.colors.accentBright,
-  size: theme.iconSize.xs,
-}));
-const ChipBot = withUnistyles(Bot, (theme: Theme) => ({
-  color: theme.colors.foregroundMuted,
-  size: theme.iconSize.xs,
-}));
-const ChipLayers = withUnistyles(Layers, (theme: Theme) => ({
-  color: theme.colors.foregroundMuted,
-  size: theme.iconSize.xs,
-}));
-
-function AgentChipIcon({ serverId, agentId }: { serverId: string; agentId: string }) {
-  const provider = useSessionStore(
-    (state) => state.sessions[serverId]?.agents?.get(agentId)?.provider,
-  );
-  if (!provider) return <ChipBot />;
-  return <ForegroundProviderIcon provider={provider} serverId={serverId} size={ICON_SIZE.xs} />;
-}
-
-function MentionChipIcon({ segment, serverId }: { segment: MentionTagSegment; serverId: string }) {
-  switch (segment.kind) {
-    case "agent":
-      return <AgentChipIcon serverId={serverId} agentId={segment.ref} />;
-    case "model":
-      return (
-        <ForegroundProviderIcon
-          provider={segment.ref.split("/")[0] ?? segment.ref}
-          serverId={serverId}
-          size={ICON_SIZE.xs}
-        />
-      );
-    case "workspace":
-    case "project":
-      return (
-        <MentionProjectIcon
-          serverId={serverId}
-          rootPath={segment.ref}
-          name={segment.name}
-          size={ICON_SIZE.xs}
-        />
-      );
-    case "profile":
-      return <ChipLayers />;
-  }
-}
-
-/**
- * A sent message with its tags drawn as the badges the composer showed. The text stays the
- * message: copying it copies what the agent received.
- */
-export const MentionText = memo(function MentionText({
-  text,
-  serverId,
-  style,
-  dataSet,
-}: {
-  text: string;
-  /** Without a host, agent and project chips fall back to plain icons. */
-  serverId?: string;
-  style: StyleProp<TextStyle>;
-  dataSet?: Record<string, string>;
-}) {
-  // Keys are text offsets: stable for a sent message and unique per segment.
-  let offset = 0;
-  const children: ReactNode[] = parseMentionSegments(text).map((segment) => {
-    const key = String(offset);
-    if (segment.type === "text") {
-      offset += segment.text.length;
-      return segment.text;
-    }
-    offset += segment.raw.length;
-    const isSkill = segment.type === "skill";
-    return (
-      <View
-        key={key}
-        style={isSkill ? [chipStyles.chip, chipStyles.skillChip] : chipStyles.chip}
-        accessibilityLabel={segment.name}
-      >
-        {isSkill ? (
-          <ChipSparkles />
-        ) : (
-          <MentionChipIcon segment={segment} serverId={serverId ?? ""} />
-        )}
-        <Text style={chipStyles.label} numberOfLines={1}>
-          {segment.name}
-        </Text>
-      </View>
-    );
-  });
-  return (
-    <AppearanceText selectable style={style} dataSet={dataSet}>
-      {children}
-    </AppearanceText>
-  );
-});
-
-const chipStyles = StyleSheet.create((theme) => ({
-  chip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[1],
-    paddingHorizontal: theme.spacing[1.5],
-    borderRadius: theme.borderRadius.md,
-    borderWidth: theme.borderWidth[1],
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface2,
-    maxWidth: 260,
-  },
-  skillChip: {
-    borderColor: theme.colors.borderAccent,
-  },
-  label: {
-    color: theme.colors.foreground,
-    fontSize: theme.fontSize.base,
-  },
-}));
 
 function findTagWorkspace(
   workspaces: readonly WorkspaceDescriptor[],

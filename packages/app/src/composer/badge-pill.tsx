@@ -1,13 +1,15 @@
+import Bot from "lucide-react-native/icons/bot";
 import File from "lucide-react-native/icons/file";
 import Folder from "lucide-react-native/icons/folder";
 import Sparkles from "lucide-react-native/icons/sparkles";
 import SquareSlash from "lucide-react-native/icons/square-slash";
 import { forwardRef } from "react";
-import { Text, View } from "react-native";
+import { Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { AgentProfileGlyph } from "@/agent-profiles";
 import { ForegroundProviderIcon, MentionProjectIcon } from "@/composer/mention-ui";
-import type { ComposerBadgeSpec } from "@/composer/mentions";
+import { splitMentionTags, type ComposerBadgeSpec } from "@/composer/mentions";
+import { useSessionStore } from "@/stores/session-store";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 import { mixHexColors } from "@/utils/color";
 
@@ -42,9 +44,29 @@ const ThemedFolder = withUnistyles(Folder, (theme: Theme) => ({
   size: theme.iconSize.xs,
 }));
 
+const ThemedBot = withUnistyles(Bot, (theme: Theme) => ({
+  color: theme.colors.foregroundMuted,
+  size: theme.iconSize.xs,
+}));
+
 const ThemedProfileGlyph = withUnistyles(AgentProfileGlyph, (theme: Theme) => ({
   size: theme.iconSize.xs,
 }));
+
+/** An agent badge without a provider (a sent message, a restored draft): the agent's own mark. */
+function AgentBadgeIcon({ badge }: { badge: ComposerBadgeSpec }) {
+  const tag = splitMentionTags(badge.text)[0];
+  const agentId = tag?.type === "tag" ? tag.ref : undefined;
+  const provider = useSessionStore((state) =>
+    badge.serverId && agentId
+      ? state.sessions[badge.serverId]?.agents?.get(agentId)?.provider
+      : undefined,
+  );
+  if (!provider) return <ThemedBot />;
+  return (
+    <ForegroundProviderIcon provider={provider} serverId={badge.serverId} size={ICON_SIZE.xs} />
+  );
+}
 
 function BadgeIcon({ badge }: { badge: ComposerBadgeSpec }) {
   const { kind, provider, serverId, projectRootPath, label } = badge;
@@ -61,6 +83,7 @@ function BadgeIcon({ badge }: { badge: ComposerBadgeSpec }) {
   if ((kind === "model" || kind === "agent") && provider) {
     return <ForegroundProviderIcon provider={provider} serverId={serverId} size={ICON_SIZE.xs} />;
   }
+  if (kind === "agent") return <AgentBadgeIcon badge={badge} />;
   if (kind === "profile") {
     return (
       <ThemedProfileGlyph
@@ -77,26 +100,28 @@ function BadgeIcon({ badge }: { badge: ComposerBadgeSpec }) {
   return <ThemedFile />;
 }
 
-export const ComposerBadgePill = forwardRef<View, { badge: ComposerBadgeSpec }>(
-  function ComposerBadgePill({ badge }, ref) {
-    const isCommand = badge.kind === "skill" || badge.kind === "command";
-    return (
-      <View
-        ref={ref}
-        collapsable={false}
-        style={isCommand ? [styles.pill, styles.commandPill] : styles.pill}
-        testID={`composer-badge-${badge.kind}`}
-      >
-        <View style={styles.icon}>
-          <BadgeIcon badge={badge} />
-        </View>
-        <Text style={styles.label} numberOfLines={1}>
-          {badge.label}
-        </Text>
+export const ComposerBadgePill = forwardRef<
+  View,
+  { badge: ComposerBadgeSpec; style?: StyleProp<ViewStyle> }
+>(function ComposerBadgePill({ badge, style }, ref) {
+  const isCommand = badge.kind === "skill" || badge.kind === "command";
+  return (
+    <View
+      ref={ref}
+      collapsable={false}
+      style={[styles.pill, isCommand && styles.commandPill, style]}
+      testID={`composer-badge-${badge.kind}`}
+      accessibilityLabel={badge.label}
+    >
+      <View style={styles.icon}>
+        <BadgeIcon badge={badge} />
       </View>
-    );
-  },
-);
+      <Text style={styles.label} numberOfLines={1}>
+        {badge.label}
+      </Text>
+    </View>
+  );
+});
 
 const styles = StyleSheet.create((theme) => ({
   pill: {
