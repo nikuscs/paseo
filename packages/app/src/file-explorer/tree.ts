@@ -301,6 +301,15 @@ export async function revealExplorerEntry({
 }
 
 /**
+ * Whether the listing holds an entry called `name` that Git ignores. A create or rename that lands
+ * on an ignored name uses it to turn ignored files on, so the new entry does not vanish.
+ */
+export function isListedEntryGitIgnored(listing: DirectoryListingResult, name: string): boolean {
+  if (!listing || listing === DIRECTORY_LISTING_INVALIDATED) return false;
+  return listing.entries.some((entry) => entry.name === name && entry.ignored === true);
+}
+
+/**
  * Whether the tree can show `path`: no folder on the way to it is filtered out. A folder whose
  * parent listing is not cached counts as visible, since nothing says otherwise.
  */

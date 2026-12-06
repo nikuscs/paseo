@@ -32,6 +32,8 @@ import {
   listDirectoryEntries,
   markGitIgnoredEntries,
   readExplorerFile,
+  type FileExplorerEntry,
+  type MarkGitIgnoredEntriesParams,
   renameExplorerEntry,
   streamExplorerFile,
   writeExplorerFile,
@@ -84,6 +86,21 @@ export class WorkspaceFilesSession {
     this.fileUploads = new FileUploadStore({ paseoHome: options.paseoHome });
     this.fileObserver = options.fileObserver ?? workspaceFileObserver;
     this.daemonState = options.daemonState;
+  }
+
+  /** A listing never fails over its ignore marks: on a Git error it goes out unmarked. */
+  private async markGitIgnoredEntries(
+    params: MarkGitIgnoredEntriesParams,
+  ): Promise<FileExplorerEntry[]> {
+    try {
+      return await markGitIgnoredEntries(params);
+    } catch (error) {
+      this.logger.warn(
+        { err: error, cwd: params.root, path: params.directoryPath },
+        "Failed to mark git-ignored explorer entries; listing them unmarked",
+      );
+      return params.entries;
+    }
   }
 
   private reachesDaemonState(cwd: string, relativePath: string): boolean {
@@ -305,14 +322,15 @@ export class WorkspaceFilesSession {
           root: cwd,
           relativePath: requestedPath,
         });
-        const directory = {
-          ...listed,
-          entries: await markGitIgnoredEntries({
-            root: cwd,
-            directoryPath: listed.path,
-            entries: listed.entries.filter((entry) => !this.reachesDaemonState(cwd, entry.path)),
-          }),
-        };
+        const visibleEntries = listed.entries.filter(
+          (entry) => !this.reachesDaemonState(cwd, entry.path),
+        );
+        const entries = await this.markGitIgnoredEntries({
+          root: cwd,
+          directoryPath: listed.path,
+          entries: visibleEntries,
+        });
+        const directory = { ...listed, entries };
 
         this.host.emit(
           {

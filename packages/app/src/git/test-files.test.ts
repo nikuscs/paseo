@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTestFilePath, withoutTestFiles } from "./test-file-path";
+import { isTestFilePath, withoutTestFiles } from "./test-files";
 
 describe("isTestFilePath", () => {
   it.each([
@@ -97,6 +97,8 @@ describe("isTestFilePath", () => {
     "src/acme/core_test.cljs",
     "src/acme/core_test.cljc",
     "spec-free/parser_spec.lua",
+    "src/button.spec.ts.snap",
+    "spec/models/user_spec.rb",
     "lib/test_helper.exs",
     "lib/runtests.jl",
     // Compound test folder names
@@ -141,6 +143,13 @@ describe("isTestFilePath", () => {
     "src/main/cpp/HitTests.cpp",
     "playwright-report/index.html",
     "src/vitest-utils.ts",
+    "specs/001-auth/plan.md",
+    "specs/001-auth/spec.md",
+    "docs/specs/design.md",
+    "api/openapi_spec.yaml",
+    "schema_spec.json",
+    "api/openapi.spec.yaml",
+    "deploy/service.spec.json",
     "src/latest/index.ts",
     "src/main/kotlin/LatestTest/Model.kt",
     "app/latest/Model.kt",
@@ -187,11 +196,11 @@ describe("withoutTestFiles", () => {
   const files = [{ path: "src/a.ts" }, { path: "src/a.test.ts" }, { path: "e2e/login.ts" }];
 
   it("keeps every file when test files are shown", () => {
-    expect(withoutTestFiles(files, false)).toEqual({ files, hiddenCount: 0 });
+    expect(withoutTestFiles({ files, hideTestFiles: false })).toEqual({ files, hiddenCount: 0 });
   });
 
   it("drops test files and counts them when test files are hidden", () => {
-    expect(withoutTestFiles(files, true)).toEqual({
+    expect(withoutTestFiles({ files, hideTestFiles: true })).toEqual({
       files: [{ path: "src/a.ts" }],
       hiddenCount: 2,
     });

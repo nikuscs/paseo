@@ -22,24 +22,18 @@ function isTestDirectory(segment: string, parent: string | undefined): boolean {
   return parent === "src" && GRADLE_TEST_SOURCE_SET.test(segment);
 }
 
+// `test`, `tests`, `e2e`, `__tests__` and Flutter's `integration_test` match as directory tokens.
 const TEST_DIRECTORIES = new Set([
-  "__tests__",
   "__mocks__",
   "__snapshots__",
   "__fixtures__",
-  "test",
-  "tests",
   "spec",
-  "specs",
   "testdata",
-  "e2e",
   "cypress",
   "playwright",
   // Android: src/androidTest/; Gradle: src/testFixtures/
   "androidtest",
   "testfixtures",
-  // Flutter
-  "integration_test",
   // Perl
   "t",
   // R
@@ -80,12 +74,19 @@ const INTEGRATION_TEST_SUFFIX_EXTENSIONS = "java|kt|kts|scala|groovy";
 // `test_foo` modules: pytest, Ruby minitest, C and C++ harnesses, OCaml.
 const TEST_PREFIX_EXTENSIONS = "py|rb|c|cc|cpp|cxx|ml";
 
+// `spec` also names data and documents (openapi.spec.yaml, schema_spec.json), so a spec-named
+// file only counts when it is code.
+const NOT_CODE_EXTENSION = "(?!(ya?ml|json|md|mdx|txt|toml|xml|html)$)";
+
 const TEST_FILE_NAME_PATTERNS: readonly RegExp[] = [
-  // foo.test.ts, foo.spec.jsx, foo.test-d.ts (type tests), foo.e2e.ts, foo.cy.ts (Cypress)
-  /\.(test|spec)(-d)?\.[^.]+(\.[^.]+)*$/i,
-  /\.(e2e|cy)\.[^.]+(\.[^.]+)*$/i,
-  // foo_test.go, foo_test.py, foo_test.clj, foo_tests.rs, foo_unittest.cc, foo_spec.rb, foo_spec.lua
-  /_(tests?|unittest|spec)\.[^.]+$/i,
+  // foo.test.ts, foo.test-d.ts (type tests), foo.e2e.ts, foo.cy.ts (Cypress)
+  /\.(test(-d)?|e2e|cy)(\.[^.]+)+$/i,
+  // foo.spec.jsx, foo.spec-d.ts, foo.spec.ts.snap
+  new RegExp(`\\.spec(-d)?\\.${NOT_CODE_EXTENSION}[^.]+(\\.[^.]+)*$`, "i"),
+  // foo_test.go, foo_test.py, foo_test.clj, foo_tests.rs, foo_unittest.cc
+  /_(tests?|unittest)\.[^.]+$/i,
+  // foo_spec.rb, foo_spec.lua
+  new RegExp(`_spec\\.${NOT_CODE_EXTENSION}[^.]+$`, "i"),
   // test_foo.py, test_foo.rb, test_foo.cpp, test_foo.ml
   new RegExp(`^test_.+\\.(${TEST_PREFIX_EXTENSIONS})$`, "i"),
   // R testthat: test-foo.R, test_foo.R
@@ -113,11 +114,20 @@ const TEST_FILE_NAME_PATTERNS: readonly RegExp[] = [
   /^runtests\.jl$/,
 ];
 
-/** The files to show, and how many test files `hideTestFiles` took out. */
-export function withoutTestFiles<Entry extends { path: string }>(
-  files: Entry[],
-  hideTestFiles: boolean,
-): { files: Entry[]; hiddenCount: number } {
+export interface TestFileSplit<Entry> {
+  /** The files to show. */
+  files: Entry[];
+  /** How many test files `hideTestFiles` took out. */
+  hiddenCount: number;
+}
+
+export function withoutTestFiles<Entry extends { path: string }>({
+  files,
+  hideTestFiles,
+}: {
+  files: Entry[];
+  hideTestFiles: boolean;
+}): TestFileSplit<Entry> {
   if (!hideTestFiles) return { files, hiddenCount: 0 };
   const visible = files.filter((file) => !isTestFilePath(file.path));
   return { files: visible, hiddenCount: files.length - visible.length };

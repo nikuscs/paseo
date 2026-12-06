@@ -3,6 +3,7 @@ import type { ExplorerDirectory, ExplorerEntry } from "@/stores/session-store";
 import {
   MAX_AUTO_EXPANDED_DIRECTORY_DEPTH,
   flattenExplorerTree,
+  isListedEntryGitIgnored,
   reconcileRestoredExpandedPaths,
   refreshExplorerDirectories,
   restoreExpandedDirectories,
@@ -348,19 +349,35 @@ describe("refreshExplorerDirectories", () => {
   });
 });
 
-describe("refreshing with git-ignored folders hidden", () => {
-  function listing(path: string, entries: ExplorerEntry[]): ExplorerDirectory {
-    return { path, entries };
-  }
+describe("a created or renamed entry with an ignored name", () => {
+  const listing: ExplorerDirectory = {
+    path: ".",
+    entries: [makeDirectoryEntry("tmp", "tmp", true), makeDirectoryEntry("src", "src")],
+  };
 
+  it("is found ignored in its parent's listing", () => {
+    expect(isListedEntryGitIgnored(listing, "tmp")).toBe(true);
+  });
+
+  it("is not ignored when Git does not ignore it or the listing failed", () => {
+    expect(isListedEntryGitIgnored(listing, "src")).toBe(false);
+    expect(isListedEntryGitIgnored(listing, "missing")).toBe(false);
+    expect(isListedEntryGitIgnored(null, "tmp")).toBe(false);
+  });
+});
+
+describe("refreshing with git-ignored folders hidden", () => {
   async function refreshedPaths(showGitIgnoredFiles: boolean): Promise<string[]> {
     const directories = new Map<string, ExplorerDirectory>([
       [
         ".",
-        listing(".", [makeDirectoryEntry("src", "src"), makeDirectoryEntry("dist", "dist", true)]),
+        {
+          path: ".",
+          entries: [makeDirectoryEntry("src", "src"), makeDirectoryEntry("dist", "dist", true)],
+        },
       ],
-      ["src", listing("src", [makeDirectoryEntry("gen", "src/gen", true)])],
-      ["dist", listing("dist", [makeDirectoryEntry("assets", "dist/assets", true)])],
+      ["src", { path: "src", entries: [makeDirectoryEntry("gen", "src/gen", true)] }],
+      ["dist", { path: "dist", entries: [makeDirectoryEntry("assets", "dist/assets", true)] }],
     ]);
     const listed: string[] = [];
     await refreshExplorerDirectories({

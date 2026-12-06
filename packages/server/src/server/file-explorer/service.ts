@@ -204,62 +204,63 @@ export async function listDirectoryEntries({
   };
 }
 
+export interface MarkGitIgnoredEntriesParams {
+  root: string;
+  /** The listed directory, relative to `root`; every entry comes from its listing. */
+  directoryPath: string;
+  entries: FileExplorerEntry[];
+}
+
 /**
- * Marks the entries Git ignores with `ignored: true`. Every entry must come from the listing of
- * `directoryPath`. Tracked files are never marked, since `git check-ignore` skips paths in the
- * index. Outside a repository, or when Git fails, the entries come back unmarked: the explorer
- * then shows everything, which is the safe side.
+ * Marks the entries Git ignores with `ignored: true`. Tracked files are never marked, since
+ * `git check-ignore` skips paths in the index. Outside a work tree the entries come back unmarked
+ * without starting Git. A Git failure rejects; the caller decides how to degrade.
  */
 export async function markGitIgnoredEntries({
   root,
   directoryPath,
   entries,
-}: {
-  root: string;
-  directoryPath: string;
-  entries: FileExplorerEntry[];
-}): Promise<FileExplorerEntry[]> {
+}: MarkGitIgnoredEntriesParams): Promise<FileExplorerEntry[]> {
   if (entries.length === 0) return entries;
   // Git runs in the listed directory's real path, so the repository that owns that directory
   // answers: a nested repository, a submodule, or a repo under a workspace root that is not one.
   const { resolvedPath } = await resolveScopedPath({ root, relativePath: directoryPath });
   if (!(await isInsideGitWorkTree(resolvedPath))) return entries;
-  // `./` keeps a name such as `:(top)` or `:!x` from being read as pathspec magic. A trailing
-  // slash makes directory-only patterns such as `build/` match the directory itself.
-  const queries = entries.map((entry) =>
-    entry.kind === "directory" ? `./${entry.name}/` : `./${entry.name}`,
-  );
-  let stdout: string;
-  try {
-    const result = await runGitCommand(["check-ignore", "-z", "--stdin"], {
-      cwd: resolvedPath,
-      input: `${queries.join("\0")}\0`,
-      envOverlay: { GIT_OPTIONAL_LOCKS: "0" },
-      timeout: 10_000,
-      // 0: some paths are ignored, 1: none are.
-      acceptExitCodes: [0, 1],
-    });
-    stdout = result.stdout;
-  } catch {
-    return entries;
-  }
+  // `./` keeps a name such as `:(top)` or `:!x` from being read as pathspec magic. Folders get no
+  // trailing slash: Git checks the disk for folder-only rules like `build/`, and a slash would
+  // mark `dist/` as ignored under `dist/*` even when `!dist/keep` un-ignores part of it.
+  const queries = entries.map((entry) => `./${entry.name}`);
+  const result = await runGitCommand(["check-ignore", "-z", "--stdin"], {
+    cwd: resolvedPath,
+    input: `${queries.join("\0")}\0`,
+    envOverlay: { GIT_OPTIONAL_LOCKS: "0" },
+    timeout: 10_000,
+    // 0: some paths are ignored, 1: none are.
+    acceptExitCodes: [0, 1],
+  });
   const ignoredNames = new Set(
-    stdout
+    result.stdout
       .split("\0")
       .filter(Boolean)
-      .map((query) => query.replace(/^\.\//, "").replace(/\/+$/, "")),
+      .map((query) => query.replace(/^\.\//, "")),
   );
-  if (ignoredNames.size === 0) return entries;
   return entries.map((entry) =>
     ignoredNames.has(entry.name) ? { ...entry, ignored: true } : entry,
   );
 }
 
-/** Looks for a `.git` file or folder upward, so listings outside a repository spawn nothing. */
+/**
+ * Looks for a `.git` file or folder upward, so listings outside a work tree spawn nothing. A
+ * directory inside a `.git` folder is repository internals, not part of the work tree.
+ */
 async function isInsideGitWorkTree(directory: string): Promise<boolean> {
   let current = directory;
   for (;;) {
-    const marker = await fs.lstat(path.join(current, ".git")).catch(() => null);
+    if (path.basename(current) === ".git") return false;
+    const marker = await fs.lstat(path.join(current, ".git")).catch((error: unknown) => {
+      if (isMissingEntryError(error)) return null;
+      throw error;
+    });
     if (marker) return true;
     const parent = path.dirname(current);
     if (parent === current) return false;

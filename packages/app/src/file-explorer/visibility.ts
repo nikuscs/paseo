@@ -1,9 +1,19 @@
 import type { ExplorerEntry } from "@/stores/session-store";
+import type { PanelState } from "@/stores/panel-store";
 
 export interface ExplorerVisibility {
   showHiddenFiles: boolean;
   /** Only hides anything when the daemon marks ignored entries (`fsEntryGitIgnored`). */
   showGitIgnoredFiles: boolean;
+}
+
+export function selectExplorerVisibility(
+  state: Pick<PanelState, "explorerShowHiddenFiles" | "explorerShowGitIgnoredFiles">,
+): ExplorerVisibility {
+  return {
+    showHiddenFiles: state.explorerShowHiddenFiles,
+    showGitIgnoredFiles: state.explorerShowGitIgnoredFiles,
+  };
 }
 
 export function isHiddenExplorerPath(path: string): boolean {

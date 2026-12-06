@@ -45,8 +45,8 @@ import {
 } from "@/git/use-pr-status-query";
 import { CommitsSection } from "@/git/commits-section/commits-section";
 import { useAppSettings } from "@/hooks/use-settings";
-import { useChangesPreferences } from "@/hooks/use-changes-preferences";
-import { withoutTestFiles } from "@/utils/test-file-path";
+import { useChangesPreferences, type ChangesPreferences } from "@/hooks/use-changes-preferences";
+import { withoutTestFiles } from "@/git/test-files";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -364,12 +364,7 @@ interface ChangesToolbarRefreshAction {
   onRefresh: () => void;
 }
 
-interface ChangesToolbarInlineDiffToggle {
-  value: boolean;
-  onToggle: () => void;
-}
-
-interface ChangesToolbarHideTestFilesToggle {
+interface ChangesToolbarToggle {
   value: boolean;
   onToggle: () => void;
 }
@@ -394,23 +389,23 @@ type ChangesToolbarMode =
   | {
       kind: "tree";
       onOpenDiff: () => void;
-      inlineDiff: ChangesToolbarInlineDiffToggle | null;
-      hideTestFiles: ChangesToolbarHideTestFilesToggle;
+      inlineDiff: ChangesToolbarToggle | null;
+      hideTestFiles: ChangesToolbarToggle;
       refresh: ChangesToolbarRefreshAction | null;
     }
   | {
       kind: "diff";
       options: ChangesToolbarDiffOptions;
       refresh: ChangesToolbarRefreshAction | null;
-      hideTestFiles: ChangesToolbarHideTestFilesToggle;
+      hideTestFiles: ChangesToolbarToggle;
     }
   | {
       kind: "combined";
       options: ChangesToolbarDiffOptions;
       refresh: ChangesToolbarRefreshAction | null;
       treeToggle: { visible: boolean; onToggle: () => void } | null;
-      inlineDiff: ChangesToolbarInlineDiffToggle | null;
-      hideTestFiles: ChangesToolbarHideTestFilesToggle;
+      inlineDiff: ChangesToolbarToggle | null;
+      hideTestFiles: ChangesToolbarToggle;
     };
 
 function buildChangesToolbarMode(input: {
@@ -425,8 +420,8 @@ function buildChangesToolbarMode(input: {
   wrapLines: boolean;
   treeVisible: boolean;
   onOpenDiff: () => void;
-  inlineDiff: ChangesToolbarInlineDiffToggle | null;
-  hideTestFiles: ChangesToolbarHideTestFilesToggle;
+  inlineDiff: ChangesToolbarToggle | null;
+  hideTestFiles: ChangesToolbarToggle;
   onRefresh: () => void;
   onCollapseAll: () => void;
   onExpandAll: () => void;
@@ -846,7 +841,7 @@ function ChangesHideTestFilesButton({
   toggle,
   compact,
 }: {
-  toggle: ChangesToolbarHideTestFilesToggle;
+  toggle: ChangesToolbarToggle;
   compact: boolean;
 }) {
   const { t } = useTranslation();
@@ -999,19 +994,6 @@ function ChangesOptionsMenu({ mode, compact }: { mode: ChangesOptionsMenuMode; c
         ) : null}
       </>
     );
-  const hideTestFilesOption = (
-    <>
-      <DropdownMenuSeparator />
-      <DropdownMenuItem
-        leading={DIFF_OPTIONS_TEST_FILES_ICON}
-        selected={mode.hideTestFiles.value}
-        testID="changes-toggle-hide-test-files"
-        onSelect={mode.hideTestFiles.onToggle}
-      >
-        {t("workspace.git.diff.hideTestFiles")}
-      </DropdownMenuItem>
-    </>
-  );
 
   return (
     <DropdownMenu>
@@ -1028,7 +1010,15 @@ function ChangesOptionsMenu({ mode, compact }: { mode: ChangesOptionsMenuMode; c
       </ToolbarButton>
       <DropdownMenuContent align="end" width={240} testID="changes-options-menu-content">
         {content}
-        {hideTestFilesOption}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          leading={DIFF_OPTIONS_TEST_FILES_ICON}
+          selected={mode.hideTestFiles.value}
+          testID="changes-toggle-hide-test-files"
+          onSelect={mode.hideTestFiles.onToggle}
+        >
+          {t("workspace.git.diff.hideTestFiles")}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -1039,7 +1029,7 @@ function ChangesTreeOptions({
   inlineDiff,
 }: {
   onOpenDiff: () => void;
-  inlineDiff: ChangesToolbarInlineDiffToggle | null;
+  inlineDiff: ChangesToolbarToggle | null;
 }) {
   const { t } = useTranslation();
   return (
@@ -1061,7 +1051,7 @@ function ChangesTreeOptions({
   );
 }
 
-function ChangesInlineDiffOption({ toggle }: { toggle: ChangesToolbarInlineDiffToggle }) {
+function ChangesInlineDiffOption({ toggle }: { toggle: ChangesToolbarToggle }) {
   const { t } = useTranslation();
   return (
     <DropdownMenuItem
@@ -1291,20 +1281,25 @@ function useTestFileFilter<DiffFile extends { path: string }, TreeFile extends {
   diffFiles: DiffFile[];
   treeFiles: TreeFile[];
   hideTestFiles: boolean;
-  updatePreferences: (updates: { hideTestFiles: boolean }) => Promise<void>;
+  updatePreferences: (updates: Pick<ChangesPreferences, "hideTestFiles">) => Promise<void>;
 }) {
   const files = useMemo(
-    () => withoutTestFiles(diffFiles, hideTestFiles).files,
+    () => withoutTestFiles({ files: diffFiles, hideTestFiles }).files,
     [diffFiles, hideTestFiles],
   );
   const visibleTree = useMemo(
-    () => withoutTestFiles(treeFiles, hideTestFiles),
+    () => withoutTestFiles({ files: treeFiles, hideTestFiles }),
     [treeFiles, hideTestFiles],
   );
   const onToggle = useCallback(() => {
     void updatePreferences({ hideTestFiles: !hideTestFiles });
   }, [hideTestFiles, updatePreferences]);
   return { files, treeFiles: visibleTree.files, hiddenCount: visibleTree.hiddenCount, onToggle };
+}
+
+interface ChangesEmptyState {
+  emptyMessage: string;
+  emptyAction: ChangesEmptyAction | null;
 }
 
 /** With test files hidden, an empty list says so and offers them back instead of "No changes". */
@@ -1315,7 +1310,7 @@ function resolveChangesEmptyState(input: {
   noChangesLabel: string;
   onShowTestFiles: () => void;
   changesEmptyAction: ChangesEmptyAction | null;
-}): { emptyMessage: string; emptyAction: ChangesEmptyAction | null } {
+}): ChangesEmptyState {
   if (input.hiddenTestFileCount === 0) {
     return { emptyMessage: input.noChangesLabel, emptyAction: input.changesEmptyAction };
   }
@@ -1932,21 +1927,35 @@ export function ChangesSurface({
     () => computeCommittedDiffDescription(branchLabel, baseRefLabel),
     [baseRefLabel, branchLabel],
   );
+  const changesEmptyAction = computeChangesEmptyAction({
+    hideWhitespace: preferences.hideWhitespace,
+    diffMode,
+    status,
+    seeUncommittedLabel: t("workspace.git.diff.seeUncommittedChanges"),
+    seeCommittedLabel: t("workspace.git.diff.seeCommittedChanges"),
+    selectUncommitted: handleSelectUncommitted,
+    selectBase: handleSelectBase,
+  });
+  const testFilesHiddenLabel = t("workspace.git.diff.testFilesHidden", {
+    count: hiddenTestFileCount,
+  });
   const { emptyMessage, emptyAction } = resolveChangesEmptyState({
     hiddenTestFileCount,
-    testFilesHiddenLabel: t("workspace.git.diff.testFilesHidden", { count: hiddenTestFileCount }),
+    testFilesHiddenLabel,
     showTestFilesLabel: t("workspace.git.diff.showTestFiles"),
     noChangesLabel: t("diffViewer.empty"),
     onShowTestFiles: handleToggleHideTestFiles,
-    changesEmptyAction: computeChangesEmptyAction({
-      hideWhitespace: preferences.hideWhitespace,
-      diffMode,
-      status,
-      seeUncommittedLabel: t("workspace.git.diff.seeUncommittedChanges"),
-      seeCommittedLabel: t("workspace.git.diff.seeCommittedChanges"),
-      selectUncommitted: handleSelectUncommitted,
-      selectBase: handleSelectBase,
-    }),
+    changesEmptyAction,
+  });
+  const shownCount = shownFileCount({
+    presentation,
+    isStatusLoading,
+    statusErrorMessage,
+    notGit,
+    isDiffLoading,
+    diffErrorMessage,
+    diffFileCount: files.length,
+    treeFileCount: treeFiles.length,
   });
 
   const diffContent: ReactElement = (
@@ -2126,16 +2135,7 @@ export function ChangesSurface({
 
       <HiddenTestFilesHint
         hiddenCount={hiddenTestFileCount}
-        shownCount={shownFileCount({
-          presentation,
-          isStatusLoading,
-          statusErrorMessage,
-          notGit,
-          isDiffLoading,
-          diffErrorMessage,
-          diffFileCount: files.length,
-          treeFileCount: treeFiles.length,
-        })}
+        shownCount={shownCount}
         onShow={handleToggleHideTestFiles}
       />
 

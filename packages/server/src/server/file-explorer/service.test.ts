@@ -853,6 +853,33 @@ describe("file explorer service", () => {
     }
   });
 
+  it("leaves a folder unmarked when a negation keeps part of it", async () => {
+    const root = await createTempDir("paseo-file-negated-");
+    try {
+      await initRepo(root, "dist/*\n!dist/keep\nbuild/\n");
+      await mkdir(path.join(root, "dist"));
+      await writeFile(path.join(root, "dist", "keep"), "x");
+      await writeFile(path.join(root, "dist", "out.js"), "x");
+      await mkdir(path.join(root, "build"));
+
+      expect(await listIgnored(root, ".")).toEqual(["build"]);
+      expect(await listIgnored(root, "dist")).toEqual(["out.js"]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("leaves the entries of a .git folder unmarked", async () => {
+    const root = await createTempDir("paseo-file-git-internals-");
+    try {
+      await initRepo(root, "*\n");
+
+      expect(await listIgnored(root, ".git")).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it("leaves entries unmarked outside a Git repository", async () => {
     const root = await createTempDir("paseo-file-no-git-");
     try {
