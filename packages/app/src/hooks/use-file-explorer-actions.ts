@@ -14,6 +14,7 @@ import {
   normalizeWorkspaceValue,
   revealWorkspaceExplorerEntry,
   showWorkspaceExplorerEntry,
+  showWorkspaceExplorerGitIgnoredFiles,
   showWorkspaceExplorerHiddenFiles,
   updateWorkspaceExplorerState,
   type FileExplorerWorkspaceScope,
@@ -82,6 +83,7 @@ export function useFileExplorerActions(params: { serverId: string } & FileExplor
         directoryPath,
         requestDirectoryListing,
         showHiddenFiles: showWorkspaceExplorerHiddenFiles,
+        showGitIgnoredFiles: showWorkspaceExplorerGitIgnoredFiles,
         expandPaths: (paths) => expandWorkspaceExplorerPaths(tree.stateKey, paths),
       });
       clearFileFilter(tree.stateKey);

@@ -3,7 +3,7 @@ import type { AgentFileExplorerState, ExplorerDirectory } from "@/stores/session
 import {
   refreshExplorerDirectories,
   restoreExpandedDirectories,
-  showHiddenFilesAndRestoreExpandedDirectories,
+  applyVisibilityAndRestoreExpandedDirectories,
   reconcileRestoredExpandedPaths,
 } from "./tree";
 import {
@@ -156,8 +156,15 @@ it.each([false, true])(
       requestDirectoryListing: (path: string) => model.load(path, pending.promise),
     };
     const restoration = hidden
-      ? showHiddenFilesAndRestoreExpandedDirectories({ ...input, showHiddenFiles: () => {} })
-      : restoreExpandedDirectories({ ...input, showHiddenFiles: false });
+      ? applyVisibilityAndRestoreExpandedDirectories({
+          ...input,
+          visibility: { showHiddenFiles: true, showGitIgnoredFiles: true },
+          applyVisibility: () => {},
+        })
+      : restoreExpandedDirectories({
+          ...input,
+          visibility: { showHiddenFiles: false, showGitIgnoredFiles: true },
+        });
     const fresh = directory(folder, ["NEW.md"]);
     await refreshExplorerDirectories({
       hasWorkspaceScope: true,

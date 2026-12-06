@@ -30,6 +30,7 @@ import {
   duplicateExplorerEntry,
   getDownloadableFileInfo,
   listDirectoryEntries,
+  markGitIgnoredEntries,
   readExplorerFile,
   renameExplorerEntry,
   streamExplorerFile,
@@ -306,7 +307,10 @@ export class WorkspaceFilesSession {
         });
         const directory = {
           ...listed,
-          entries: listed.entries.filter((entry) => !this.reachesDaemonState(cwd, entry.path)),
+          entries: await markGitIgnoredEntries({
+            root: cwd,
+            entries: listed.entries.filter((entry) => !this.reachesDaemonState(cwd, entry.path)),
+          }),
         };
 
         this.host.emit(

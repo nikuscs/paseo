@@ -372,6 +372,8 @@ export interface ExplorerEntry {
   kind: ExplorerEntryKind;
   size: number;
   modifiedAt: string;
+  /** True when Git ignores the entry. Older daemons never set it. */
+  ignored?: boolean;
 }
 
 export interface ExplorerDirectory {

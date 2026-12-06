@@ -20,6 +20,8 @@ import {
   duplicateExplorerEntry,
   getExplorerFileVersion,
   getDownloadableFileInfo,
+  listDirectoryEntries,
+  markGitIgnoredEntries,
   readExplorerFileBytes,
   readExplorerFile,
   renameExplorerEntry,
@@ -798,6 +800,49 @@ describe("file explorer service", () => {
       await expect(
         deleteExplorerEntry({ root, relativePath: "../outside" }),
       ).resolves.toMatchObject({ status: "error" });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("marks the entries Git ignores and leaves tracked and plain entries unmarked", async () => {
+    const root = await createTempDir("paseo-file-ignored-");
+    try {
+      await runGitCommand(["init"], { cwd: root });
+      await writeFile(path.join(root, ".gitignore"), "build/\n*.log\ntracked.log\n");
+      await mkdir(path.join(root, "build"));
+      await writeFile(path.join(root, "build", "out.js"), "x");
+      await mkdir(path.join(root, "src"));
+      await writeFile(path.join(root, "src", "index.ts"), "x");
+      await writeFile(path.join(root, "debug.log"), "x");
+      await writeFile(path.join(root, "tracked.log"), "x");
+      await runGitCommand(["add", "-f", "tracked.log"], { cwd: root });
+
+      const listed = await listDirectoryEntries({ root, relativePath: "." });
+      const marked = await markGitIgnoredEntries({ root, entries: listed.entries });
+      const ignoredNames = marked
+        .filter((entry) => entry.ignored)
+        .map((entry) => entry.name)
+        .sort();
+      expect(ignoredNames).toEqual(["build", "debug.log"]);
+
+      const nested = await listDirectoryEntries({ root, relativePath: "build" });
+      const nestedMarked = await markGitIgnoredEntries({ root, entries: nested.entries });
+      expect(nestedMarked.map((entry) => [entry.path, entry.ignored])).toEqual([
+        ["build/out.js", true],
+      ]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("leaves entries unmarked outside a Git repository", async () => {
+    const root = await createTempDir("paseo-file-no-git-");
+    try {
+      await writeFile(path.join(root, "a.log"), "x");
+      const listed = await listDirectoryEntries({ root, relativePath: "." });
+      const marked = await markGitIgnoredEntries({ root, entries: listed.entries });
+      expect(marked).toEqual(listed.entries);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

@@ -15,6 +15,7 @@ const changesPreferencesSchema = z.strictObject({
   hideWhitespace: z.boolean().optional(),
   inlineDiff: z.boolean().optional(),
   commitsCollapsed: z.boolean().optional(),
+  hideTestFiles: z.boolean().optional(),
 });
 
 export interface ChangesPreferences {
@@ -24,6 +25,7 @@ export interface ChangesPreferences {
   hideWhitespace: boolean;
   inlineDiff: boolean;
   commitsCollapsed: boolean;
+  hideTestFiles: boolean;
 }
 
 export const DEFAULT_CHANGES_PREFERENCES: ChangesPreferences = {
@@ -33,6 +35,7 @@ export const DEFAULT_CHANGES_PREFERENCES: ChangesPreferences = {
   hideWhitespace: false,
   inlineDiff: false,
   commitsCollapsed: true,
+  hideTestFiles: false,
 };
 
 export interface KeyValueStorage {

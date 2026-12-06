@@ -52,6 +52,7 @@ export interface FileExplorerEntry {
   kind: ExplorerEntryKind;
   size: number;
   modifiedAt: string;
+  ignored?: boolean;
 }
 
 export interface FileExplorerDirectory {
@@ -201,6 +202,47 @@ export async function listDirectoryEntries({
     path: normalizeRelativePath({ root, targetPath: directoryPath.requestedPath }),
     entries,
   };
+}
+
+/**
+ * Marks the entries Git ignores with `ignored: true`. Tracked files are never marked, since
+ * `git check-ignore` skips paths in the index. Outside a repository, or when Git fails, the
+ * entries come back unmarked: the explorer then shows everything, which is the safe side.
+ */
+export async function markGitIgnoredEntries({
+  root,
+  entries,
+}: {
+  root: string;
+  entries: FileExplorerEntry[];
+}): Promise<FileExplorerEntry[]> {
+  if (entries.length === 0) return entries;
+  // A trailing slash makes directory-only patterns such as `build/` match the directory itself.
+  const queries = entries.map((entry) =>
+    entry.kind === "directory" ? `${entry.path}/` : entry.path,
+  );
+  let stdout: string;
+  try {
+    const result = await runGitCommand(["check-ignore", "-z", "--stdin"], {
+      cwd: expandUserPath(root),
+      input: `${queries.join("\0")}\0`,
+      envOverlay: { GIT_OPTIONAL_LOCKS: "0" },
+      timeout: 10_000,
+      // 0: some paths are ignored, 1: none are.
+      acceptExitCodes: [0, 1],
+    });
+    stdout = result.stdout;
+  } catch {
+    return entries;
+  }
+  const ignored = new Set(
+    stdout
+      .split("\0")
+      .filter(Boolean)
+      .map((query) => query.replace(/\/+$/, "")),
+  );
+  if (ignored.size === 0) return entries;
+  return entries.map((entry) => (ignored.has(entry.path) ? { ...entry, ignored: true } : entry));
 }
 
 export async function readExplorerFile({

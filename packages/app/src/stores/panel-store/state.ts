@@ -140,6 +140,7 @@ export const PanelPersistedStateSchema = z.strictObject({
   explorerWidth: z.number().optional(),
   explorerSortOption: z.enum(["name", "modified", "size"]).optional(),
   explorerShowHiddenFiles: z.boolean().optional(),
+  explorerShowGitIgnoredFiles: z.boolean().optional(),
   explorerFilesSplitRatio: z.number().optional(),
   treeRailWidth: z.number().optional(),
   fileTreeVisible: z.boolean().optional(),

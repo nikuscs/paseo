@@ -16,7 +16,9 @@ describe("file explorer visibility", () => {
   it("keeps dot-prefixed entries when hidden files are shown", () => {
     const entries = [makeEntry(".env", "file"), makeEntry("src", "directory")];
 
-    expect(filterVisibleExplorerEntries(entries, true)).toEqual(entries);
+    expect(
+      filterVisibleExplorerEntries(entries, { showHiddenFiles: true, showGitIgnoredFiles: true }),
+    ).toEqual(entries);
   });
 
   it("hides dot-prefixed files and directories when hidden files are not shown", () => {
@@ -27,10 +29,27 @@ describe("file explorer visibility", () => {
       makeEntry("src", "directory"),
     ];
 
-    expect(filterVisibleExplorerEntries(entries, false).map((entry) => entry.name)).toEqual([
-      "README.md",
-      "src",
-    ]);
+    expect(
+      filterVisibleExplorerEntries(entries, {
+        showHiddenFiles: false,
+        showGitIgnoredFiles: true,
+      }).map((entry) => entry.name),
+    ).toEqual(["README.md", "src"]);
+  });
+
+  it("hides git-ignored entries only when git-ignored files are not shown", () => {
+    const entries = [
+      { ...makeEntry("dist", "directory"), ignored: true },
+      { ...makeEntry("debug.log", "file"), ignored: true },
+      makeEntry("src", "directory"),
+    ];
+
+    expect(
+      filterVisibleExplorerEntries(entries, { showHiddenFiles: true, showGitIgnoredFiles: false }),
+    ).toEqual([makeEntry("src", "directory")]);
+    expect(
+      filterVisibleExplorerEntries(entries, { showHiddenFiles: true, showGitIgnoredFiles: true }),
+    ).toEqual(entries);
   });
 
   it("detects paths nested under dot-prefixed directories", () => {

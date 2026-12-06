@@ -29,11 +29,10 @@ import { StyleSheet, useUnistyles, withUnistyles } from "react-native-unistyles"
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { isWeb } from "@/constants/platform";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
-import Eye from "lucide-react-native/icons/eye";
-import EyeOff from "lucide-react-native/icons/eye-off";
 import FilePlus from "lucide-react-native/icons/file-plus";
 import Folder from "lucide-react-native/icons/folder";
 import FolderPlus from "lucide-react-native/icons/folder-plus";
+import MoreHorizontal from "lucide-react-native/icons/ellipsis";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
 import { MaterialFileIcon } from "@/components/material-file-icon";
 import {
@@ -67,6 +66,11 @@ import { useSessionStore } from "@/stores/session-store";
 import { useHostRuntimeClient, useHostRuntimeConnectionStatus } from "@/runtime/host-runtime";
 import { FileActionsContextMenuContent } from "@/components/file-actions-menu";
 import { ContextMenu, ContextMenuTrigger, useContextMenu } from "@/components/ui/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+} from "@/components/ui/dropdown-menu";
 import { useFileExplorerActions } from "@/hooks/use-file-explorer-actions";
 import { buildWorkspaceExplorerStateKey } from "@/hooks/use-file-explorer-actions";
 import {
@@ -82,14 +86,14 @@ import {
   DIRECTORY_LISTING_INVALIDATED,
   type DirectoryListingResult,
 } from "@/file-explorer/directory-listings";
-import { isHiddenExplorerPath } from "@/file-explorer/visibility";
+import { isHiddenExplorerPath, type ExplorerVisibility } from "@/file-explorer/visibility";
 import {
   flattenExplorerTree,
   reconcileRestoredExpandedPaths,
   refreshExplorerDirectories,
   restoreExpandedDirectories,
   setExpandedDirectoryPath,
-  showHiddenFilesAndRestoreExpandedDirectories,
+  applyVisibilityAndRestoreExpandedDirectories,
   type ExplorerTreeRow,
 } from "@/file-explorer/tree";
 import { useWorkspaceFileDragSource } from "@/attachments/use-workspace-file-drag-source";
@@ -539,14 +543,27 @@ export function FileExplorerPane({
   const fsEntryDuplicateEnabled = useSessionStore(
     (state) => state.sessions[serverId]?.serverInfo?.features?.fsEntryDuplicate === true,
   );
+  // COMPAT(fsEntryGitIgnored): added in v0.19.4, remove gate after 2027-06-06.
+  // Older daemons mark no entry as ignored, so their trees show everything and the toggle is hidden.
+  const fsEntryGitIgnoredEnabled = useSessionStore(
+    (state) => state.sessions[serverId]?.serverInfo?.features?.fsEntryGitIgnored === true,
+  );
   const [pendingEdit, setPendingEdit] = useState<ExplorerPendingEdit | null>(null);
   const filterQuery = useFileFilterQuery(workspaceStateKey);
   const refreshFilterResults = useRefreshFileFilterResults(serverId);
   const sortOption = usePanelStore((state) => state.explorerSortOption);
   const showHiddenFiles = usePanelStore((state) => state.explorerShowHiddenFiles);
+  const showGitIgnoredFiles = usePanelStore((state) => state.explorerShowGitIgnoredFiles);
+  const visibility = useMemo<ExplorerVisibility>(
+    () => ({ showHiddenFiles, showGitIgnoredFiles }),
+    [showGitIgnoredFiles, showHiddenFiles],
+  );
   const setSortOption = usePanelStore((state) => state.setExplorerSortOption);
   const toggleExplorerShowHiddenFiles = usePanelStore(
     (state) => state.toggleExplorerShowHiddenFiles,
+  );
+  const toggleExplorerShowGitIgnoredFiles = usePanelStore(
+    (state) => state.toggleExplorerShowGitIgnoredFiles,
   );
   const expandedPathsArray = usePanelStore((state) =>
     workspaceStateKey ? state.expandedPathsByWorkspace[workspaceStateKey] : undefined,
@@ -601,7 +618,7 @@ export function FileExplorerPane({
       hasInitializedRef,
       workspaceStateKey,
       persistedExpandedPaths: expandedPaths,
-      showHiddenFiles,
+      visibility,
       requestDirectoryListing,
       setExpandedPathsForWorkspace,
     });
@@ -613,7 +630,7 @@ export function FileExplorerPane({
     requestDirectoryListing,
     serverId,
     setExpandedPathsForWorkspace,
-    showHiddenFiles,
+    visibility,
     workspaceStateKey,
   ]);
 
@@ -919,44 +936,61 @@ export function FileExplorerPane({
     setSortOption(SORT_OPTIONS[nextIndex].value);
   }, [sortOption, setSortOption]);
 
+  /** Hiding only filters rows; showing also lists the persisted expanded folders it reveals. */
+  const changeVisibility = useCallback(
+    (nextVisibility: ExplorerVisibility, applyVisibility: () => void) => {
+      const reveals =
+        (nextVisibility.showHiddenFiles && !visibility.showHiddenFiles) ||
+        (nextVisibility.showGitIgnoredFiles && !visibility.showGitIgnoredFiles);
+      const rootDirectory = directories.get(".");
+      if (!reveals || !rootDirectory || !workspaceStateKey) {
+        applyVisibility();
+        return;
+      }
+      void applyVisibilityAndRestoreExpandedDirectories({
+        rootDirectory,
+        persistedExpandedPaths: expandedPaths,
+        visibility: nextVisibility,
+        applyVisibility,
+        requestDirectoryListing: (path) =>
+          requestDirectoryListing(path, {
+            recordHistory: false,
+            setCurrentPath: false,
+          }),
+      }).then((restoredPaths) => {
+        setExpandedPathsForWorkspace(workspaceStateKey, (currentPaths) =>
+          reconcileRestoredExpandedPaths({
+            persistedExpandedPaths: expandedPaths,
+            currentExpandedPaths: new Set(currentPaths),
+            restoredExpandedPaths: restoredPaths,
+          }),
+        );
+        return null;
+      });
+    },
+    [
+      directories,
+      expandedPaths,
+      requestDirectoryListing,
+      setExpandedPathsForWorkspace,
+      visibility,
+      workspaceStateKey,
+    ],
+  );
+
   const handleToggleHiddenFiles = useCallback(() => {
-    const willShow = !usePanelStore.getState().explorerShowHiddenFiles;
-    if (!willShow) {
-      toggleExplorerShowHiddenFiles();
-      return;
-    }
-    const rootDirectory = directories.get(".");
-    if (!rootDirectory || !workspaceStateKey) {
-      toggleExplorerShowHiddenFiles();
-      return;
-    }
-    void showHiddenFilesAndRestoreExpandedDirectories({
-      rootDirectory,
-      persistedExpandedPaths: expandedPaths,
-      showHiddenFiles: toggleExplorerShowHiddenFiles,
-      requestDirectoryListing: (path) =>
-        requestDirectoryListing(path, {
-          recordHistory: false,
-          setCurrentPath: false,
-        }),
-    }).then((restoredPaths) => {
-      setExpandedPathsForWorkspace(workspaceStateKey, (currentPaths) =>
-        reconcileRestoredExpandedPaths({
-          persistedExpandedPaths: expandedPaths,
-          currentExpandedPaths: new Set(currentPaths),
-          restoredExpandedPaths: restoredPaths,
-        }),
-      );
-      return null;
-    });
-  }, [
-    directories,
-    expandedPaths,
-    requestDirectoryListing,
-    setExpandedPathsForWorkspace,
-    toggleExplorerShowHiddenFiles,
-    workspaceStateKey,
-  ]);
+    changeVisibility(
+      { ...visibility, showHiddenFiles: !visibility.showHiddenFiles },
+      toggleExplorerShowHiddenFiles,
+    );
+  }, [changeVisibility, toggleExplorerShowHiddenFiles, visibility]);
+
+  const handleToggleGitIgnoredFiles = useCallback(() => {
+    changeVisibility(
+      { ...visibility, showGitIgnoredFiles: !visibility.showGitIgnoredFiles },
+      toggleExplorerShowGitIgnoredFiles,
+    );
+  }, [changeVisibility, toggleExplorerShowGitIgnoredFiles, visibility]);
 
   const refreshExplorer = useCallback(
     () =>
@@ -991,8 +1025,8 @@ export function FileExplorerPane({
   const currentSortLabel = resolveCurrentSortLabel(sortOption, sortLabels);
 
   const treeRows = useMemo(
-    () => flattenExplorerTree({ directories, expandedPaths, sortOption, showHiddenFiles }),
-    [directories, expandedPaths, showHiddenFiles, sortOption],
+    () => flattenExplorerTree({ directories, expandedPaths, sortOption, visibility }),
+    [directories, expandedPaths, sortOption, visibility],
   );
 
   const listRows = useMemo<ExplorerListRow[]>(() => {
@@ -1230,6 +1264,9 @@ export function FileExplorerPane({
         renderTreeRow={renderTreeRow}
         handleSortCycle={handleSortCycle}
         handleToggleHiddenFiles={handleToggleHiddenFiles}
+        handleToggleGitIgnoredFiles={
+          fsEntryGitIgnoredEnabled ? handleToggleGitIgnoredFiles : undefined
+        }
         handleRefresh={handleRefresh}
         handleBackFromError={handleBackFromError}
         handleRetry={handleRetry}
@@ -1290,6 +1327,55 @@ function RootCreationContextTarget({
   );
 }
 
+function FileExplorerViewOptionsMenu({
+  isCompact,
+  iconColor,
+  showHiddenFiles,
+  showGitIgnoredFiles,
+  onToggleHiddenFiles,
+  onToggleGitIgnoredFiles,
+}: {
+  isCompact: boolean;
+  iconColor: string;
+  showHiddenFiles: boolean;
+  showGitIgnoredFiles: boolean;
+  onToggleHiddenFiles: () => void;
+  onToggleGitIgnoredFiles?: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <DropdownMenu>
+      <ToolbarButton
+        kind="menu"
+        label={t("workspace.fileExplorer.actions.viewOptions")}
+        compact={isCompact}
+        hitSlop={8}
+        testID="files-view-options"
+      >
+        <MoreHorizontal size={paneContentToolbarIconSize(isCompact)} color={iconColor} />
+      </ToolbarButton>
+      <DropdownMenuContent align="end" width={240} testID="files-view-options-menu">
+        <DropdownMenuCheckboxItem
+          checked={showHiddenFiles}
+          testID="files-toggle-hidden"
+          onToggle={onToggleHiddenFiles}
+        >
+          {t("workspace.fileExplorer.actions.showHiddenFiles")}
+        </DropdownMenuCheckboxItem>
+        {onToggleGitIgnoredFiles ? (
+          <DropdownMenuCheckboxItem
+            checked={showGitIgnoredFiles}
+            testID="files-toggle-git-ignored"
+            onToggle={onToggleGitIgnoredFiles}
+          >
+            {t("workspace.fileExplorer.actions.showGitIgnoredFiles")}
+          </DropdownMenuCheckboxItem>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 interface FileExplorerPaneContentProps {
   error: string | null;
   isCompact: boolean;
@@ -1312,6 +1398,8 @@ interface FileExplorerPaneContentProps {
   renderTreeRow: (info: ListRenderItemInfo<ExplorerListRow>) => ReactElement;
   handleSortCycle: () => void;
   handleToggleHiddenFiles: () => void;
+  /** Absent when the daemon cannot tell which entries Git ignores. */
+  handleToggleGitIgnoredFiles?: () => void;
   handleRefresh: () => void;
   handleBackFromError: () => void;
   handleRetry: () => void;
@@ -1342,6 +1430,7 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
     renderTreeRow,
     handleSortCycle,
     handleToggleHiddenFiles,
+    handleToggleGitIgnoredFiles,
     handleRefresh,
     handleBackFromError,
     handleRetry,
@@ -1349,6 +1438,7 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
   } = props;
 
   const showHiddenFiles = usePanelStore((state) => state.explorerShowHiddenFiles);
+  const showGitIgnoredFiles = usePanelStore((state) => state.explorerShowGitIgnoredFiles);
 
   const handleNewFileAtRoot = useCallback(() => {
     onNewEntryAtRoot?.(".", "file");
@@ -1357,10 +1447,8 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
     onNewEntryAtRoot?.(".", "directory");
   }, [onNewEntryAtRoot]);
 
-  const hiddenFilesToggleAccessibilityLabel = showHiddenFiles
-    ? t("workspace.fileExplorer.actions.hideHiddenFiles")
-    : t("workspace.fileExplorer.actions.showHiddenFiles");
-  const emptyLabel = showHiddenFiles
+  const showsEverything = showHiddenFiles && (showGitIgnoredFiles || !handleToggleGitIgnoredFiles);
+  const emptyLabel = showsEverything
     ? t("workspace.fileExplorer.empty.noFiles")
     : t("workspace.fileExplorer.empty.noVisibleFiles");
 
@@ -1440,26 +1528,6 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
             </>
           ) : null}
           <ToolbarButton
-            label={hiddenFilesToggleAccessibilityLabel}
-            selected={!showHiddenFiles}
-            compact={isCompact}
-            hitSlop={8}
-            testID="files-hidden-toggle"
-            onPress={handleToggleHiddenFiles}
-          >
-            {showHiddenFiles ? (
-              <Eye
-                size={paneContentToolbarIconSize(isCompact)}
-                color={theme.colors.foregroundExtraMuted}
-              />
-            ) : (
-              <EyeOff
-                size={paneContentToolbarIconSize(isCompact)}
-                color={theme.colors.foregroundExtraMuted}
-              />
-            )}
-          </ToolbarButton>
-          <ToolbarButton
             label={
               isRefreshFetching
                 ? t("workspace.fileExplorer.actions.refreshing")
@@ -1485,6 +1553,14 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
               )}
             </View>
           </ToolbarButton>
+          <FileExplorerViewOptionsMenu
+            isCompact={isCompact}
+            iconColor={theme.colors.foregroundExtraMuted}
+            showHiddenFiles={showHiddenFiles}
+            showGitIgnoredFiles={showGitIgnoredFiles}
+            onToggleHiddenFiles={handleToggleHiddenFiles}
+            onToggleGitIgnoredFiles={handleToggleGitIgnoredFiles}
+          />
         </ToolbarControls>
       </PaneContentToolbar>
       <View {...{ onContextMenu: keepBrowserContextMenu }} style={styles.filterRow}>
@@ -1696,7 +1772,7 @@ async function initializeExplorer({
   hasInitializedRef,
   workspaceStateKey,
   persistedExpandedPaths,
-  showHiddenFiles,
+  visibility,
   requestDirectoryListing,
   setExpandedPathsForWorkspace,
 }: {
@@ -1704,7 +1780,7 @@ async function initializeExplorer({
   hasInitializedRef: RefObject<boolean>;
   workspaceStateKey: string | null;
   persistedExpandedPaths: ReadonlySet<string>;
-  showHiddenFiles: boolean;
+  visibility: ExplorerVisibility;
   requestDirectoryListing: (
     path: string,
     opts?: { recordHistory?: boolean; setCurrentPath?: boolean },
@@ -1731,14 +1807,14 @@ async function initializeExplorer({
   const restoredPaths = await restoreExpandedDirectories({
     rootDirectory,
     persistedExpandedPaths,
-    showHiddenFiles,
+    visibility,
     requestDirectoryListing: (path) =>
       requestDirectoryListing(path, {
         recordHistory: false,
         setCurrentPath: false,
       }),
   });
-  const hiddenPersistedPaths = showHiddenFiles
+  const hiddenPersistedPaths = visibility.showHiddenFiles
     ? []
     : Array.from(persistedExpandedPaths).filter(isHiddenExplorerPath);
   const restoredPathsWithHidden =
