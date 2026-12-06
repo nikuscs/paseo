@@ -265,8 +265,14 @@ describe("agent-mention-autocomplete", () => {
       description: "feat/composer · Paseo",
       provider: "codex",
       emitText: "[[agent:a1|Review PR]]",
+      agentProject: { name: "Paseo", rootPath: "/repo/paseo" },
     });
-    expect(entries[1]).toMatchObject({ label: "Untitled agent", description: "main · blog" });
+    expect(entries[0].projectRootPath).toBeUndefined();
+    expect(entries[1]).toMatchObject({
+      label: "Untitled agent",
+      description: "main · blog",
+      agentProject: { name: "blog", rootPath: "/repo/blog" },
+    });
     expect(entries[3]).toMatchObject({
       label: "feat/composer",
       description: "Paseo · /worktrees/composer",
@@ -401,6 +407,18 @@ describe("agent-mention-autocomplete", () => {
       "agent:x3",
       "agent:x1",
     ]);
+  });
+
+  it("gives an agent no project when its workspace is unknown", () => {
+    const entries = buildAgentMentionEntries({
+      agents: [agent({ id: "a1", workspaceId: "w-gone" })],
+      workspaces,
+      projects,
+      currentAgentId: "me",
+      untitledAgentLabel: "Untitled agent",
+    });
+
+    expect(entries.find((entry) => entry.id === "agent:a1")?.agentProject).toBeUndefined();
   });
 
   it("does not match a query spread letter by letter across a long title", () => {

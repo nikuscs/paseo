@@ -141,6 +141,16 @@ export type AgentMentionOption = AutocompleteOption & {
 };
 
 function renderLeading(entry: AgentMentionEntry, serverId: string) {
+  if (entry.agentProject) {
+    return (
+      <MentionProjectIcon
+        serverId={serverId}
+        rootPath={entry.agentProject.rootPath}
+        name={entry.agentProject.name}
+        size={AUTOCOMPLETE_PROVIDER_ICON_SIZE}
+      />
+    );
+  }
   if (entry.kind !== "agent" && entry.projectRootPath) {
     return (
       <MentionProjectIcon

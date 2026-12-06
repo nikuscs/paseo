@@ -462,7 +462,7 @@ async function seedDollarMenuWorkspaces(): Promise<{
   betaName: string;
 }> {
   const alpha = await seedMockAgentWorkspace({
-    repoPrefix: "menu-alpha-",
+    repoPrefix: "alpha-menu-",
     title: "Alpha current",
   });
   try {
@@ -474,7 +474,7 @@ async function seedDollarMenuWorkspaces(): Promise<{
       modeId: "load-test",
       model: "e2e-fast-stream",
     });
-    const beta = await seedMockAgentWorkspace({ repoPrefix: "menu-beta-", title: "Beta worker" });
+    const beta = await seedMockAgentWorkspace({ repoPrefix: "beta-menu-", title: "Beta worker" });
     // Beta's agent speaks last, so Beta is the project with the latest activity.
     await beta.client.sendAgentMessage(beta.agentId, "hello");
     await beta.client.waitForFinish(beta.agentId, 30_000);
@@ -598,6 +598,10 @@ test.describe("Composer autocomplete", () => {
         "Alpha helper",
         "Beta worker",
       ]);
+      // An agent row leads with its project's initial, not the provider mark.
+      await expect(popover.locator('[aria-label^="Alpha helper,"]')).toHaveText(/^AAlpha helper/);
+      await expect(popover.locator('[aria-label^="Beta worker,"]')).toHaveText(/^BBeta worker/);
+
       // Rows hold still while the menu is open, even when another agent becomes the most recent.
       const openLayout = await dollarMenuLayout(page);
       await alpha.client.sendAgentMessage(helperId, "hello");

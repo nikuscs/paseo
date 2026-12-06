@@ -511,6 +511,8 @@ export interface AgentMentionEntry {
   emitText: string;
   /** Agent provider, for its brand icon. */
   provider?: string;
+  /** Project an agent runs in, for the icon on its row. The picked pill does not carry it. */
+  agentProject?: { name: string; rootPath: string };
   /** Project folder, for the project icon on project and workspace entries. */
   projectRootPath?: string;
   /** Workspace folder with `~`, shown alone once the menu is inside its project. */
@@ -620,6 +622,9 @@ function buildAgentEntries(
       // `[[agent:3c0d8390-…|Fix login]]`: the id lets the receiving agent message it through Paseo.
       emitText: formatMentionTag("agent", agent.id, label),
       provider: agent.provider,
+      agentProject: project
+        ? { name: projectName(project), rootPath: project.projectRootPath }
+        : undefined,
       isRunning: agent.status === "running",
       lastActivityAt: agent.lastActivityAt.getTime(),
     });
