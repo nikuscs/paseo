@@ -1,5 +1,5 @@
 import X from "lucide-react-native/icons/x";
-import type { StyleProp, ViewStyle } from "react-native";
+import type { Insets, StyleProp, ViewStyle } from "react-native";
 import { withUnistyles } from "react-native-unistyles";
 import { HeaderToggleButton } from "@/components/headers/header-toggle-button";
 import {
@@ -19,6 +19,7 @@ interface SidebarCloseButtonProps {
   nativeID?: string;
   accessibilityState?: { expanded: boolean };
   style?: StyleProp<ViewStyle>;
+  hitSlop?: Insets;
 }
 
 /**
@@ -32,6 +33,7 @@ export function SidebarCloseButton({
   nativeID,
   accessibilityState,
   style,
+  hitSlop,
 }: SidebarCloseButtonProps) {
   return (
     <IconButtonChromeProvider value="header-island">
@@ -41,6 +43,7 @@ export function SidebarCloseButton({
         tooltipKeys={NO_SHORTCUT}
         tooltipSide="bottom"
         style={style}
+        hitSlop={hitSlop}
         testID={testID}
         nativeID={nativeID}
         accessible

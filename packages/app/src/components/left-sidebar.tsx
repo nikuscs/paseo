@@ -55,6 +55,9 @@ import {
 } from "@/components/sidebar-resize-handle-layout";
 import { HostPicker } from "@/components/hosts/host-picker";
 import { SidebarDisplayPreferencesMenu } from "@/components/sidebar/display-preferences/menu";
+import { useSidebarRowDensity } from "@/components/sidebar/display-preferences/model";
+import { sidebarRowMetrics } from "@/components/sidebar/sidebar-row-metrics";
+import { TOUCH_TARGET } from "@/components/ui/control-geometry";
 import { SidebarSeparator } from "@/components/sidebar/sidebar-separator";
 import { SidebarToastRegion } from "@/components/sidebar/sidebar-toast-region";
 import { SidebarSelectionHost } from "@/sidebar-selection";
@@ -641,6 +644,15 @@ function MobileSidebar({
     closeSidebar();
   }, [closeSidebar]);
 
+  // The close button shares the first nav row, so it takes that row's height at the tighter
+  // densities and keeps its full touch target through hit slop instead of growing the row.
+  const rowDensity = useSidebarRowDensity();
+  const navRowHeight = sidebarRowMetrics(theme, rowDensity).row.minHeight;
+  const closeHitSlop = useMemo(() => {
+    if (navRowHeight === undefined) return undefined;
+    const slop = (TOUCH_TARGET - navRowHeight) / 2;
+    return { top: slop, bottom: slop };
+  }, [navRowHeight]);
   const closeButton = useMemo(
     () => (
       <SidebarCloseButton
@@ -648,10 +660,11 @@ function MobileSidebar({
         onPress={closeSidebar}
         testID="sidebar-close"
         nativeID="sidebar-close"
-        style={styles.mobileCloseButton(insets.right)}
+        style={styles.mobileCloseButton(insets.right, navRowHeight)}
+        hitSlop={closeHitSlop}
       />
     ),
-    [labels.closeSidebar, closeSidebar, insets.right],
+    [labels.closeSidebar, closeSidebar, insets.right, navRowHeight, closeHitSlop],
   );
 
   const mobileSidebarInsetStyle = useMemo(
@@ -1035,8 +1048,9 @@ const styles = StyleSheet.create((theme) => ({
     flexShrink: 1,
     maxHeight: "50%",
   },
+  // The space above the first row matches the gap between rows.
   mobileNavRowsGroup: {
-    paddingTop: theme.spacing[2],
+    paddingTop: 2,
     gap: 2,
     paddingBottom: theme.spacing[1.5],
   },
@@ -1044,8 +1058,9 @@ const styles = StyleSheet.create((theme) => ({
     flex: 1,
     minHeight: 0,
   },
-  mobileCloseButton: (rightInset: number) => ({
+  mobileCloseButton: (rightInset: number, rowHeight: number | undefined) => ({
     marginRight: theme.spacing[2] + rightInset,
+    ...(rowHeight === undefined ? null : { height: rowHeight }),
   }),
   desktopSidebarBorder: (hasDivision: boolean) => ({
     borderRightWidth: hasDivision ? 0 : 1,
