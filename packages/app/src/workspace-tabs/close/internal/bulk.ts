@@ -49,18 +49,6 @@ interface CloseBulkWorkspaceTabsInput {
   warn?: (message: string, payload: object) => void;
 }
 
-function isWorkspaceEditorTab(tab: WorkspaceTabDescriptor): boolean {
-  switch (tab.target.kind) {
-    case "agent":
-    case "draft":
-    case "provider_subagent":
-    case "terminal":
-      return false;
-    default:
-      return true;
-  }
-}
-
 export function selectBulkClosableTabs(tabs: WorkspaceTabDescriptor[]): WorkspaceTabDescriptor[] {
   return tabs.filter((tab) => !tab.pinned);
 }
@@ -68,7 +56,17 @@ export function selectBulkClosableTabs(tabs: WorkspaceTabDescriptor[]): Workspac
 export function selectWorkspaceEditorTabs(
   tabs: WorkspaceTabDescriptor[],
 ): WorkspaceTabDescriptor[] {
-  return selectBulkClosableTabs(tabs).filter(isWorkspaceEditorTab);
+  return selectBulkClosableTabs(tabs).filter((tab) => {
+    switch (tab.target.kind) {
+      case "agent":
+      case "draft":
+      case "provider_subagent":
+      case "terminal":
+        return false;
+      default:
+        return true;
+    }
+  });
 }
 
 export function classifyBulkClosableTabs(

@@ -20,10 +20,8 @@ import {
 
 const ROOT_HOST_ROUTE_NAME = "h/[serverId]";
 const HOST_WORKSPACE_ROUTE_NAME = "workspace/[workspaceId]/index";
-const HOST_AGENT_ROUTE_NAME = "agent/[agentId]";
-const INTERNAL_ROOT_ROUTE_NAME = "__root";
 
-export interface NavigateToHostWorkspaceRouteDeps {
+interface NavigateToHostWorkspaceRouteDeps {
   dismissTo(route: string): void;
   push?(route: string): void;
   history?: WorkspaceHistoryRecorder;
@@ -84,7 +82,7 @@ function isTransientFocusedRoute(state: unknown): boolean {
     const focused = candidate.routes[getFocusedIndex(candidate.index, candidate.routes.length)];
     if (!focused || typeof focused !== "object") break;
     const route = focused as NavStateRoute;
-    if (typeof route.name === "string" && route.name !== INTERNAL_ROOT_ROUTE_NAME) {
+    if (typeof route.name === "string" && route.name !== "__root") {
       lastName = route.name;
     }
     cursor = route.state;
@@ -92,7 +90,7 @@ function isTransientFocusedRoute(state: unknown): boolean {
   return (
     lastName === null ||
     lastName === "index" ||
-    lastName === HOST_AGENT_ROUTE_NAME ||
+    lastName === "agent/[agentId]" ||
     lastName === ROOT_HOST_ROUTE_NAME
   );
 }
