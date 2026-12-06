@@ -14,11 +14,8 @@ export const WORKSPACE_TREE_ICON_SIZE = 16;
 export const WORKSPACE_TREE_FOLDER_ICON_SIZE = 12;
 export const WORKSPACE_TREE_LOADING_ICON_SIZE = 14;
 export const WORKSPACE_TREE_ICON_LABEL_GAP = SPACING[1];
-/** A directory chevron sits tight against its folder glyph; the row gap still spaces the label. */
-export const WORKSPACE_TREE_CHEVRON_ICON_GAP = SPACING[0.5];
 /** Pull applied after the chevron slot so the row gap shrinks to the chevron-to-icon gap. */
-export const WORKSPACE_TREE_CHEVRON_TRAILING_MARGIN =
-  WORKSPACE_TREE_CHEVRON_ICON_GAP - WORKSPACE_TREE_ICON_LABEL_GAP;
+export const WORKSPACE_TREE_CHEVRON_TRAILING_MARGIN = SPACING[0.5] - WORKSPACE_TREE_ICON_LABEL_GAP;
 /**
  * Trailing glyph rail shared with the explorer X and Changes options chevron.
  * The extra 2px is optical: text ink ends inside its layout box, while the

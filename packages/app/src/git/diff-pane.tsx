@@ -45,7 +45,7 @@ import {
 } from "@/git/use-pr-status-query";
 import { CommitsSection } from "@/git/commits-section/commits-section";
 import { useAppSettings } from "@/hooks/use-settings";
-import { useChangesPreferences, type ChangesPreferences } from "@/hooks/use-changes-preferences";
+import { useChangesPreferences } from "@/hooks/use-changes-preferences";
 import { withoutTestFiles } from "@/git/test-files";
 import {
   DropdownMenu,
@@ -1272,31 +1272,6 @@ function computeChangesEmptyAction(input: {
   return null;
 }
 
-function useTestFileFilter<DiffFile extends { path: string }, TreeFile extends { path: string }>({
-  diffFiles,
-  treeFiles,
-  hideTestFiles,
-  updatePreferences,
-}: {
-  diffFiles: DiffFile[];
-  treeFiles: TreeFile[];
-  hideTestFiles: boolean;
-  updatePreferences: (updates: Pick<ChangesPreferences, "hideTestFiles">) => Promise<void>;
-}) {
-  const files = useMemo(
-    () => withoutTestFiles({ files: diffFiles, hideTestFiles }).files,
-    [diffFiles, hideTestFiles],
-  );
-  const visibleTree = useMemo(
-    () => withoutTestFiles({ files: treeFiles, hideTestFiles }),
-    [treeFiles, hideTestFiles],
-  );
-  const onToggle = useCallback(() => {
-    void updatePreferences({ hideTestFiles: !hideTestFiles });
-  }, [hideTestFiles, updatePreferences]);
-  return { files, treeFiles: visibleTree.files, hiddenCount: visibleTree.hiddenCount, onToggle };
-}
-
 interface ChangesEmptyState {
   emptyMessage: string;
   emptyAction: ChangesEmptyAction | null;
@@ -1749,12 +1724,19 @@ export function ChangesSurface({
     enabled: enabled !== false,
   });
   const hideTestFiles = preferences.hideTestFiles;
-  const {
-    files,
-    treeFiles,
-    hiddenCount: hiddenTestFileCount,
-    onToggle: handleToggleHideTestFiles,
-  } = useTestFileFilter({ diffFiles, treeFiles: allTreeFiles, hideTestFiles, updatePreferences });
+  const files = useMemo(
+    () => withoutTestFiles({ files: diffFiles, hideTestFiles }).files,
+    [diffFiles, hideTestFiles],
+  );
+  const visibleTree = useMemo(
+    () => withoutTestFiles({ files: allTreeFiles, hideTestFiles }),
+    [allTreeFiles, hideTestFiles],
+  );
+  const treeFiles = visibleTree.files;
+  const hiddenTestFileCount = visibleTree.hiddenCount;
+  const handleToggleHideTestFiles = useCallback(() => {
+    void updatePreferences({ hideTestFiles: !hideTestFiles });
+  }, [hideTestFiles, updatePreferences]);
   usePublishWorkingDiffAttachment({
     serverId,
     workspaceId: workspaceId ?? undefined,

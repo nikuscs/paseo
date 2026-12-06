@@ -115,8 +115,10 @@ export async function restoreExpandedDirectories({
           restoredPathSet.add(entry.path);
           continue;
         }
-        const keptPaths = persistedPathsWithin(persistedExpandedPaths, entry.path).filter(
-          (path) => !restoredPathSet.has(path),
+        const keptPaths = Array.from(persistedExpandedPaths).filter(
+          (path) =>
+            (path === entry.path || path.startsWith(`${entry.path}/`)) &&
+            !restoredPathSet.has(path),
         );
         restoredPaths.push(...keptPaths);
         for (const path of keptPaths) restoredPathSet.add(path);
@@ -149,15 +151,6 @@ export async function restoreExpandedDirectories({
     }
   }
   return restoredPaths;
-}
-
-function persistedPathsWithin(
-  persistedPaths: ReadonlySet<string>,
-  directoryPath: string,
-): string[] {
-  return Array.from(persistedPaths).filter(
-    (path) => path === directoryPath || path.startsWith(`${directoryPath}/`),
-  );
 }
 
 /** Shows more of the tree, then lists the persisted expanded folders that just became visible. */

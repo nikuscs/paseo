@@ -13,15 +13,13 @@ import {
   WORKSPACE_TREE_ICON_SIZE,
 } from "@/components/tree-primitives";
 import { type Theme } from "@/styles/theme";
+import { mutedIconColorMapping } from "@/components/ui/icon-color";
 import { inlineUnistylesStyle } from "@/styles/unistyles-inline-style";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
 import { FileActionsContextMenuContent } from "@/components/file-actions-menu";
 import { isWeb } from "@/constants/platform";
 
 const ThemedFolder = withUnistyles(Folder);
-const foregroundMutedColorMapping = (theme: Theme) => ({
-  color: theme.colors.foregroundMuted,
-});
 
 interface DiffFolderRowProps {
   /** full uncompressed directory path — the collapse identity */
@@ -165,7 +163,7 @@ export function DiffFolderRow({
             <View style={styles.folderIcon}>
               <ThemedFolder
                 size={WORKSPACE_TREE_FOLDER_ICON_SIZE}
-                uniProps={foregroundMutedColorMapping}
+                uniProps={mutedIconColorMapping}
               />
             </View>
             <Text

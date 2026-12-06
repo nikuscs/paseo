@@ -17,7 +17,18 @@ export function isTestFilePath(path: string): boolean {
 function isTestDirectory(segment: string, parent: string | undefined): boolean {
   if (TEST_DIRECTORIES.has(segment.toLowerCase())) return true;
   if (TEST_DIRECTORY_PATTERNS.some((pattern) => pattern.test(segment))) return true;
-  if (hasTestDirectoryToken(segment)) return true;
+  // Compound folder names: e2e-tests, integration_tests, tests-e2e, test-utils, __test__. `spec`
+  // is not a token (api-spec and openapi-spec hold production code), and neither is `testing`
+  // (Go's testing helpers, testing-library). `ab-test` is an A/B experiment, not a test.
+  const tokens = segment.toLowerCase().split(/[-_.]+/);
+  if (
+    tokens.some(
+      (token, index) =>
+        TEST_DIRECTORY_TOKENS.has(token) && !(token === "test" && tokens[index - 1] === "ab"),
+    )
+  ) {
+    return true;
+  }
   // Gradle and Kotlin Multiplatform source sets: src/commonTest, src/jvmTest, src/integrationTest
   return parent === "src" && GRADLE_TEST_SOURCE_SET.test(segment);
 }
@@ -39,19 +50,6 @@ const TEST_DIRECTORIES = new Set([
   // R
   "testthat",
 ]);
-
-/**
- * Compound folder names: e2e-tests, integration_tests, tests-e2e, test-utils, __test__. `spec`
- * is not a token (api-spec and openapi-spec hold production code), and neither is `testing`
- * (Go's testing helpers, testing-library). `ab-test` is an A/B experiment, not a test.
- */
-function hasTestDirectoryToken(segment: string): boolean {
-  const tokens = segment.toLowerCase().split(/[-_.]+/);
-  return tokens.some(
-    (token, index) =>
-      TEST_DIRECTORY_TOKENS.has(token) && !(token === "test" && tokens[index - 1] === "ab"),
-  );
-}
 
 const TEST_DIRECTORY_TOKENS = new Set(["test", "tests", "e2e"]);
 
@@ -116,7 +114,7 @@ const TEST_FILE_NAME_PATTERNS: readonly RegExp[] = [
   /^runtests\.jl$/,
 ];
 
-export interface TestFileSplit<Entry> {
+interface TestFileSplit<Entry> {
   /** The files to show. */
   files: Entry[];
   /** How many test files `hideTestFiles` took out. */
