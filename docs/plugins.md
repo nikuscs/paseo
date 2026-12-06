@@ -842,7 +842,7 @@ plugin theme from a provider instead of a `withUnistyles` wrapper, which would e
 
 The footer's icon row is a user-ordered list like the sidebar sections: `resolveSidebarFooterIcons`
 in `packages/app/src/sidebar-nav/model.ts`, stored in `sidebarFooterIcons`, with plugin icons keyed
-`plugin:<pluginId>:<id>` and grouped across hosts in `plugins/sidebar-footer-icons/`. A group draws
+`plugin:<pluginId>:<id>` and grouped across hosts in `plugins/sidebar-groups.ts`. A group draws
 the registration on the host its sidebar items would use. Help and support is pinned beside
 Settings: hideable, not movable. Settings is not in the list, so a phone, which has no Settings
 shortcut, can't lose it. `resolveSidebarFooterLayout` moves icons behind the caret when the row is

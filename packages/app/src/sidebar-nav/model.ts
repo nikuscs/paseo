@@ -1,5 +1,4 @@
-import type { PluginSidebarGroup } from "@/plugins/sidebar-groups";
-import type { PluginSidebarFooterIconGroup } from "@/plugins/sidebar-footer-icons/groups";
+import type { PluginSidebarFooterIconGroup, PluginSidebarGroup } from "@/plugins/sidebar-groups";
 import type { PluginSidebarSection } from "@/plugins/types";
 
 export type SidebarSection = PluginSidebarSection;

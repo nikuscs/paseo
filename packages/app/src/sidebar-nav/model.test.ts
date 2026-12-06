@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PluginSidebarGroup } from "@/plugins/sidebar-groups";
-import type { PluginSidebarFooterIconGroup } from "@/plugins/sidebar-footer-icons/groups";
+import type { PluginSidebarFooterIconGroup, PluginSidebarGroup } from "@/plugins/sidebar-groups";
 import {
   builtinSidebarNavShortcutAction,
   moveSidebarNavItem,

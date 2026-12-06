@@ -1,9 +1,9 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { useAppSettings } from "@/hooks/use-settings";
 import type { AppSettings } from "@/hooks/use-settings/storage";
 import { useInstalledPlugins } from "@/plugins/registry";
-import { groupPluginSidebarItems } from "@/plugins/sidebar-groups";
-import { usePluginSidebarFooterIconGroups } from "@/plugins/sidebar-footer-icons";
+import { pluginSidebarFooterIconStore } from "@/plugins/buttons";
+import { groupPluginSidebarFooterIcons, groupPluginSidebarItems } from "@/plugins/sidebar-groups";
 import {
   moveSidebarNavItem,
   PINNED_SIDEBAR_FOOTER_ICON_ID,
@@ -108,7 +108,15 @@ export interface UseSidebarFooterIconsReturn {
 
 /** The footer's bottom row of icons. Settings ends the row and is not part of the list. */
 export function useSidebarFooterIcons(): UseSidebarFooterIconsReturn {
-  const pluginGroups = usePluginSidebarFooterIconGroups();
+  const footerIconEntries = useSyncExternalStore(
+    pluginSidebarFooterIconStore.subscribe,
+    pluginSidebarFooterIconStore.getSnapshot,
+    pluginSidebarFooterIconStore.getSnapshot,
+  );
+  const pluginGroups = useMemo(
+    () => groupPluginSidebarFooterIcons(footerIconEntries),
+    [footerIconEntries],
+  );
   const resolve = useCallback(
     (preferences: readonly SidebarNavPreference[]) =>
       resolveSidebarFooterIcons({ pluginGroups, preferences }),

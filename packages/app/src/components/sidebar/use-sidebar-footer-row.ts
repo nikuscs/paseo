@@ -6,7 +6,7 @@ import { hostIdFromPathname } from "@/plugins/routes";
 import {
   selectPluginSidebarFooterIcon,
   type PluginSidebarFooterIconGroup,
-} from "@/plugins/sidebar-footer-icons";
+} from "@/plugins/sidebar-groups";
 import { useSidebarFooterIcons } from "@/sidebar-nav/use-sidebar-nav-items";
 
 /**
