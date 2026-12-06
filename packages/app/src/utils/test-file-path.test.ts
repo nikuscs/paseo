@@ -99,6 +99,16 @@ describe("isTestFilePath", () => {
     "spec-free/parser_spec.lua",
     "lib/test_helper.exs",
     "lib/runtests.jl",
+    // Compound test folder names
+    "e2e-tests/login.ts",
+    "packages/app/integration-tests/flow.ts",
+    "integration_tests/flow.py",
+    "tests-e2e/checkout.ts",
+    "src/test-utils/render.tsx",
+    "src/test_helpers/factories.rb",
+    "unit-tests/math.ts",
+    "src/__test__/math.ts",
+    "packages/api.tests/client.ts",
   ])("treats %s as a test file", (path) => {
     expect(isTestFilePath(path)).toBe(true);
   });
@@ -158,6 +168,15 @@ describe("isTestFilePath", () => {
     "src/runtests.py",
     "src/t.ts",
     "tools/tfoo.nim",
+    "docs/api-spec/openapi.yaml",
+    "openapi-spec/paths.yaml",
+    "latest-release/notes.md",
+    "contest-results/scores.json",
+    "node_modules-free/testing-library/dom.ts",
+    "src/testing/fakeclock.go",
+    "src/features/ab-test/variant.ts",
+    "src/attestation-service/index.ts",
+    "src/vitest-plugins/index.ts",
     "",
   ])("treats %s as an ordinary file", (path) => {
     expect(isTestFilePath(path)).toBe(false);
