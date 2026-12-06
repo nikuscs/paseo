@@ -89,6 +89,8 @@ const SCROLL_ENABLED_FLEX_STYLE = { flex: 1 };
 // two below. FlatList's default of 21 would still render a long sidebar in full.
 const NESTED_WINDOW_SIZE = 5;
 
+function noop() {}
+
 // A drop remounts every row between the drag's start and end slots (see the draggable-flatlist
 // patch), so state held inside a rendered row resets when a drop moves it. Keep state that must
 // survive a reorder in the list's owner, keyed by row.
@@ -116,6 +118,7 @@ export function DraggableList<T>({
   waitFor,
   onDragBegin: onDragBeginProp,
   nestable = false,
+  enabled = true,
 }: DraggableListProps<T>) {
   const { theme } = useUnistyles();
   const [isDragging, setIsDragging] = useState(false);
@@ -141,15 +144,22 @@ export function DraggableList<T>({
   const handleRenderItem = useCallback(
     ({ item, drag, isActive, getIndex }: RenderItemParams<T>) => {
       const index = getIndex() ?? 0;
+      // When reordering is disabled, swallow the drag trigger so a long-press
+      // can't start a drag that would snap back on release.
+      const rowDrag = enabled ? drag : noop;
       const info: DraggableRenderItemInfo<T> = {
         item,
         index,
-        drag,
+        drag: rowDrag,
         isActive,
       };
-      return <RowDragContext.Provider value={drag}>{renderItem(info)}</RowDragContext.Provider>;
+      return (
+        <RowDragContext.Provider value={enabled ? drag : null}>
+          {renderItem(info)}
+        </RowDragContext.Provider>
+      );
     },
-    [renderItem],
+    [renderItem, enabled],
   );
 
   const handleDragEnd = useCallback(

@@ -1371,6 +1371,8 @@ export const ru: TranslationResources = {
         label: "Сортировка",
         created: "Дата создания",
         manual: "Вручную",
+        name: "По имени",
+        activity: "Недавняя активность",
         lastPrompt: "Последний запрос",
         updateHost: "Обновите хосты для сортировки рабочих пространств",
       },
@@ -1384,6 +1386,18 @@ export const ru: TranslationResources = {
         label: "Заголовок",
         title: "Заголовок",
         branch: "Имя ветки",
+      },
+      density: {
+        label: "Плотность",
+        comfortable: "Обычная",
+        compact: "Компактная",
+        dense: "Плотная",
+      },
+      recentlyDone: {
+        label: "Недавно завершённые",
+        off: "Выкл.",
+        minutes: "{{count}} мин",
+        hour: "1 час",
       },
       show: {
         label: "Показывать",

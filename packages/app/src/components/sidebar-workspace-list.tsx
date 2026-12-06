@@ -35,6 +35,9 @@ import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { density, densityIconBox, densityIconProps } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
 import type { SidebarSurfaceBackdrop } from "@/styles/surface-backdrop";
+import { useSidebarRowDensity } from "@/components/sidebar/display-preferences/model";
+import type { SidebarRowDensity } from "@/components/sidebar/display-preferences/row-density";
+import { sidebarRowMetrics } from "@/components/sidebar/sidebar-row-metrics";
 import { getSidebarRowBackdrop } from "@/components/sidebar/sidebar-row-backdrop";
 import { type GestureType } from "react-native-gesture-handler";
 import { useSidebarWorkspaceRename } from "@/workspace-rename";
@@ -76,7 +79,11 @@ import {
   type SidebarWorkspacePlacement,
 } from "@/hooks/use-sidebar-workspaces-list";
 import { useSidebarOrderStore } from "@/stores/sidebar-order-store";
-import { useSidebarViewStore, type SidebarGroupMode } from "@/stores/sidebar-view-store";
+import {
+  isSidebarModelSort,
+  useSidebarViewStore,
+  type SidebarGroupMode,
+} from "@/stores/sidebar-view-store";
 import { useShowShortcutBadges } from "@/hooks/use-show-shortcut-badges";
 import {
   ContextMenu,
@@ -264,7 +271,6 @@ interface ProjectHeaderRowProps {
   iconDataUri: string | null;
   statusBucket: SidebarStateBucket | null;
   selected?: boolean;
-  chevron: "expand" | "collapse" | null;
   onPress: () => void;
   worktreeTarget: SidebarProjectHostTarget | null;
   onWorkspacePress?: () => void;
@@ -376,23 +382,20 @@ export function PrBadge({ hint, style }: { hint: PrHint; style?: StyleProp<ViewS
   );
 }
 
-function projectKebabStyle({
-  hovered = false,
-}: PressableStateCallbackType & { hovered?: boolean }) {
-  return [styles.projectKebabButton, hovered && styles.projectKebabButtonHovered];
-}
-
 function getProjectWorkspaceRowStyle({
   isDragging,
   selected,
   isHovered,
+  rowDensity,
 }: {
   isDragging: boolean;
   selected: boolean;
   isHovered: boolean;
+  rowDensity: SidebarRowDensity;
 }) {
   return [
     styles.workspaceRow,
+    styles.workspaceRowDensity(rowDensity),
     isHovered && styles.workspaceRowHovered,
     selected && styles.sidebarRowSelected,
     isDragging && styles.workspaceRowDragging,
@@ -499,11 +502,20 @@ function ProjectKebabMenu({
   removeProjectStatus: "idle" | "pending" | "success";
 }) {
   const { t } = useTranslation();
+  const rowDensity = useSidebarRowDensity();
+  const kebabStyle = useCallback(
+    ({ hovered = false }: PressableStateCallbackType & { hovered?: boolean }) => [
+      styles.projectKebabButton,
+      styles.projectControlDensity(rowDensity),
+      hovered && styles.projectKebabButtonHovered,
+    ],
+    [rowDensity],
+  );
   return (
     <DropdownMenu compactMode="sheet">
       <DropdownMenuTrigger
         hitSlop={8}
-        style={projectKebabStyle}
+        style={kebabStyle}
         accessibilityRole={platformIsWeb ? undefined : "button"}
         accessibilityLabel={t("sidebar.project.actions.menu")}
         testID={`sidebar-project-kebab-${projectViewKey}`}
@@ -751,14 +763,16 @@ function NewWorktreeButton({
   testID: string;
 }) {
   const { t } = useTranslation();
+  const rowDensity = useSidebarRowDensity();
 
   const pressableStyle = useCallback(
     ({ hovered, pressed }: PressableStateCallbackType & { hovered?: boolean }) => [
       styles.projectIconActionButton,
+      styles.projectControlDensity(rowDensity),
       !visible && styles.projectIconActionButtonHidden,
       (Boolean(hovered) || pressed) && !loading && styles.projectIconActionButtonHovered,
     ],
-    [visible, loading],
+    [rowDensity, visible, loading],
   );
 
   const handlePress = useCallback(
@@ -770,7 +784,10 @@ function NewWorktreeButton({
   );
 
   return (
-    <View style={styles.projectTrailingControlSlot} pointerEvents={visible ? "auto" : "none"}>
+    <View
+      style={[styles.projectTrailingControlSlot, styles.projectControlDensity(rowDensity)]}
+      pointerEvents={visible ? "auto" : "none"}
+    >
       <Tooltip delayDuration={0} enabledOnDesktop enabledOnMobile={false}>
         <TooltipTrigger asChild disabled={!visible}>
           <Pressable
@@ -832,12 +849,14 @@ function NewWorkspaceGhostRow({
       }) as Href,
     );
   }, [displayName, onWorkspacePress, worktreeTarget]);
+  const rowDensity = useSidebarRowDensity();
   const rowStyle = useCallback(
     ({ hovered = false, pressed }: PressableStateCallbackType & { hovered?: boolean }) => [
       styles.newWorkspaceGhostRow,
+      styles.newWorkspaceGhostRowDensity(rowDensity),
       hovered && !pressed && styles.newWorkspaceGhostRowHovered,
     ],
-    [],
+    [rowDensity],
   );
 
   return (
@@ -882,7 +901,6 @@ function ProjectHeaderRow({
   iconDataUri,
   statusBucket,
   selected = false,
-  chevron,
   onPress,
   worktreeTarget,
   onWorkspacePress,
@@ -945,14 +963,16 @@ function ProjectHeaderRow({
     if (open) setIsHovered(false);
   }, []);
 
+  const rowDensity = useSidebarRowDensity();
   const projectRowStyle = useMemo(
     () => [
       styles.projectRow,
+      styles.projectRowDensity(rowDensity),
       isDragging && styles.projectRowDragging,
       selected && styles.sidebarRowSelected,
       isHovered && styles.projectRowHovered,
     ],
-    [isDragging, selected, isHovered],
+    [rowDensity, isDragging, selected, isHovered],
   );
 
   const rowChildren = (
@@ -964,8 +984,6 @@ function ProjectHeaderRow({
           statusBucket={statusBucket}
           projectViewKey={project.viewKey}
           backdrop={getSidebarRowBackdrop({ isDragging, isHighlighted, selected, isHovered })}
-          chevron={chevron}
-          showChevron={isHovered && chevron !== null}
           isArchiving={isArchiving}
         />
 
@@ -987,7 +1005,7 @@ function ProjectHeaderRow({
         removeProjectStatus={removeProjectStatus}
       />
       {showShortcutBadge && shortcutNumber !== null ? (
-        <View style={styles.projectShortcutBadgeOverlay} pointerEvents="none">
+        <View style={styles.projectShortcutBadgeOverlay(rowDensity)} pointerEvents="none">
           <SidebarWorkspaceShortcutBadge number={shortcutNumber} />
         </View>
       ) : null}
@@ -1098,6 +1116,7 @@ function WorkspaceRowInner({
   const isSelectionMode = useIsSidebarSelectionMode();
   const isBulkSelected = useIsWorkspaceBulkSelected(workspace.workspaceKey);
   const isTouchPlatform = useRevealsWithoutHover();
+  const rowDensity = useSidebarRowDensity();
   // Service status is row metadata, not a hover control: it follows the layout, not the pointer.
   const isCompact = useIsCompactFormFactor();
   const showsServiceStatus = showsSidebarServiceStatus && !isCompact;
@@ -1145,6 +1164,7 @@ function WorkspaceRowInner({
           ? selectWorkspaceServiceSummary(workspace.scripts)
           : null;
         const workspaceRowStyle = getProjectWorkspaceRowStyle({
+          rowDensity,
           isDragging,
           selected: rowSelected,
           isHovered,
@@ -1627,6 +1647,7 @@ function ProjectBlock({
   supportsPinningByServerId: ReadonlyMap<string, boolean>;
   onToggleWorkspacePin: ToggleSidebarWorkspacePin;
 }) {
+  const rowDensity = useSidebarRowDensity();
   const visibilityPolicy = useMemo(
     () => createWorkspaceVisibilityPolicy<SidebarWorkspacePlacement>(workspaceEntriesByKey),
     [workspaceEntriesByKey],
@@ -1852,7 +1873,7 @@ function ProjectBlock({
     <View
       role="group"
       accessibilityLabel={displayName}
-      style={projectChildren ? styles.projectBlockExpanded : undefined}
+      style={projectChildren ? styles.projectBlockExpanded(rowDensity) : undefined}
     >
       <ProjectHeaderRow
         project={project}
@@ -1860,7 +1881,6 @@ function ProjectBlock({
         iconDataUri={iconDataUri}
         statusBucket={aggregateStatusBucket}
         selected={false}
-        chevron={rowModel.chevron}
         onPress={handleToggleCollapsed}
         worktreeTarget={
           rowModel.trailingAction.kind === "new_workspace" ? rowModel.trailingAction.target : null
@@ -2206,6 +2226,8 @@ function ProjectModeList({
 }) {
   const { t } = useTranslation();
   const hasActiveHostFilter = useSidebarViewStore((state) => state.hostFilters.length > 0);
+  // Host structure sorts only order workspaces, so projects keep their drag order under them.
+  const reorderEnabled = useSidebarViewStore((state) => !isSidebarModelSort(state.workspaceSort));
   const [creatingWorkspaceIds, setCreatingWorkspaceIds] = useState<Set<string>>(() => new Set());
   const creatingWorkspaceTimeoutsRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(
     new Map(),
@@ -2591,6 +2613,7 @@ function ProjectModeList({
         extraData={activeWorkspaceSelectionKey(activeWorkspaceSelection)}
         scrollEnabled={false}
         useDragHandle
+        enabled={reorderEnabled}
         nestable={platformIsNative}
         simultaneousGestureRef={parentGestureRef}
         gestureHostPresented={dragGestureHostActive}
@@ -2701,16 +2724,17 @@ const styles = StyleSheet.create((theme) => ({
   pinnedSection: {
     marginBottom: theme.spacing[1],
   },
-  // Three times the gap a row keeps from its neighbour, so the break between two groups reads as
-  // a break rather than as one more row of pitch. Kept equal to `statusGroupBlockExpanded` — the
-  // two groupings are the same list under a different heading and must not breathe differently.
+  // More than the gap a row keeps from its neighbour at every density, so the break between two
+  // groups reads as a break rather than as one more row of pitch. Kept equal to
+  // `statusGroupBlockExpanded` through `sidebarRowMetrics` — the two groupings are the same list
+  // under a different heading and must not breathe differently.
   //
   // Padding on the block rather than margin, and only while it has children: the gap belongs to
   // the rows underneath the header, so a collapsed project gives it back and a column of collapsed
   // headers closes up to the pitch of a list instead of staying spaced for content that is gone.
-  projectBlockExpanded: {
-    paddingBottom: theme.spacing[3],
-  },
+  projectBlockExpanded: (rowDensity: SidebarRowDensity) => ({
+    paddingBottom: sidebarRowMetrics(theme, rowDensity).groupGap,
+  }),
   workspaceListContainer: {},
   // Kept in step with `workspaceRow` above. It stands in a project's list where a workspace row
   // would be, so it takes that row's geometry and both of its fills.
@@ -2730,6 +2754,8 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[2],
     userSelect: "none",
   },
+  newWorkspaceGhostRowDensity: (rowDensity: SidebarRowDensity) =>
+    sidebarRowMetrics(theme, rowDensity).row,
   newWorkspaceGhostRowHovered: {
     backgroundColor: theme.colors.surfaceSidebarHover,
   },
@@ -2763,13 +2789,14 @@ const styles = StyleSheet.create((theme) => ({
     paddingVertical: theme.spacing[2],
     paddingHorizontal: theme.spacing[2],
     borderRadius: theme.borderRadius.lg,
-    marginBottom: theme.spacing[1],
+    marginBottom: theme.spacing[0.5],
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     gap: theme.spacing[2],
     userSelect: "none",
   },
+  projectRowDensity: (rowDensity: SidebarRowDensity) => sidebarRowMetrics(theme, rowDensity).row,
   projectRowHovered: {
     backgroundColor: theme.colors.surfaceSidebarHover,
   },
@@ -2869,6 +2896,9 @@ const styles = StyleSheet.create((theme) => ({
     justifyContent: "center",
     flexShrink: 0,
   },
+  // Shared by the slot and both buttons in it: dense cuts their height to the title line.
+  projectControlDensity: (rowDensity: SidebarRowDensity) =>
+    sidebarRowMetrics(theme, rowDensity).control,
   projectActionTooltipRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -2878,11 +2908,13 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foreground,
     fontSize: theme.fontSize.base,
   },
-  projectShortcutBadgeOverlay: {
+  // One point under the row's padding, so the badge keeps its place on the title line at every
+  // density.
+  projectShortcutBadgeOverlay: (rowDensity: SidebarRowDensity) => ({
     position: "absolute",
-    top: theme.spacing[2] + 1,
+    top: sidebarRowMetrics(theme, rowDensity).paddingVertical + 1,
     right: theme.spacing[2],
-  },
+  }),
   workspaceRow: {
     minHeight: density.rowHeight,
     marginBottom: theme.spacing[0.5],
@@ -2896,6 +2928,8 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[1],
     userSelect: "none",
   },
+  workspaceRowDensity: (rowDensity: SidebarRowDensity) =>
+    sidebarRowMetrics(theme, rowDensity).stackedRow,
   workspaceRowMain: {
     flexDirection: "row",
     alignItems: "center",

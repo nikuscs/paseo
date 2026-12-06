@@ -9,6 +9,8 @@ import {
 import { useTranslation } from "react-i18next";
 import type { PressableStateCallbackType } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import ArrowDownAZ from "lucide-react-native/icons/arrow-down-a-z";
+import CalendarPlus from "lucide-react-native/icons/calendar-plus";
 import Captions from "lucide-react-native/icons/captions";
 import Circle from "lucide-react-native/icons/circle";
 import CircleCheck from "lucide-react-native/icons/circle-check";
@@ -20,6 +22,12 @@ import Folder from "lucide-react-native/icons/folder";
 import GitBranch from "lucide-react-native/icons/git-branch";
 import GitPullRequest from "lucide-react-native/icons/git-pull-request";
 import Globe from "lucide-react-native/icons/globe";
+import GripVertical from "lucide-react-native/icons/grip-vertical";
+import Hourglass from "lucide-react-native/icons/hourglass";
+import MessageSquare from "lucide-react-native/icons/message-square";
+import Rows2 from "lucide-react-native/icons/rows-2";
+import Rows3 from "lucide-react-native/icons/rows-3";
+import Rows4 from "lucide-react-native/icons/rows-4";
 import Server from "lucide-react-native/icons/server";
 import Settings2 from "lucide-react-native/icons/settings-2";
 import Tag from "lucide-react-native/icons/tag";
@@ -47,11 +55,17 @@ import {
   hasActiveSidebarLabelFilter,
   SIDEBAR_UNLABELLED_LABEL_KEY,
   type SidebarGroupMode,
+  type SidebarWorkspaceSort,
 } from "@/stores/sidebar-view-store";
 import { workspaceLabelKey, type WorkspaceLabelColor } from "@getpaseo/protocol/workspace-labels";
 import type { WorkspaceTitleSource } from "@/hooks/use-settings";
 import { SIDEBAR_CHECKS_DISPLAYS, type SidebarChecksDisplay } from "./checks-display";
 import { useSidebarDisplayPreferences, type SidebarTrailingChoice } from "./model";
+import {
+  SIDEBAR_RECENTLY_DONE_WINDOWS,
+  type SidebarRecentlyDoneWindowMinutes,
+} from "./recently-done";
+import { SIDEBAR_ROW_DENSITIES, type SidebarRowDensity } from "./row-density";
 import { SIDEBAR_ROW_ITEMS, type SidebarRowItem } from "./row-items";
 import { useWorkspaceLabelProjection } from "@/workspace-labels";
 import { WorkspaceLabelDot } from "@/workspace-labels/swatch";
@@ -92,6 +106,14 @@ const GROUPING_ICONS: Record<SidebarGroupMode, OptionIcon> = {
   status: withUnistyles(CircleDashed),
 };
 
+const SORT_ICONS: Record<SidebarWorkspaceSort, OptionIcon> = {
+  manual: withUnistyles(GripVertical),
+  name: withUnistyles(ArrowDownAZ),
+  activity: withUnistyles(Clock),
+  created: withUnistyles(CalendarPlus),
+  lastPrompt: withUnistyles(MessageSquare),
+};
+
 const TITLE_SOURCE_ICONS: Record<WorkspaceTitleSource, OptionIcon> = {
   title: withUnistyles(Type),
   branch: withUnistyles(GitBranch),
@@ -121,13 +143,38 @@ const TRAILING_ICONS: Record<SidebarTrailingChoice, OptionIcon> = {
   timestamp: withUnistyles(Clock),
 };
 
+// One more row per step down: the mark is how many fit, not what a row is.
+const ROW_DENSITY_ICONS: Record<SidebarRowDensity, OptionIcon> = {
+  comfortable: withUnistyles(Rows2),
+  compact: withUnistyles(Rows3),
+  dense: withUnistyles(Rows4),
+};
+
+const ROW_DENSITY_LABEL_KEYS: Record<SidebarRowDensity, string> = {
+  comfortable: "sidebar.display.density.comfortable",
+  compact: "sidebar.display.density.compact",
+  dense: "sidebar.display.density.dense",
+};
+
 const GROUPING_MODES: readonly SidebarGroupMode[] = ["project", "status"];
+// The client sorts work on any host. The host sorts need its sort times, so they sit under a
+// separator and turn into an update notice when a host is too old.
+const CLIENT_SORTS: readonly SidebarWorkspaceSort[] = ["manual", "name", "activity"];
+const HOST_SORTS: readonly SidebarWorkspaceSort[] = ["created", "lastPrompt"];
 const TITLE_SOURCES: readonly WorkspaceTitleSource[] = ["title", "branch"];
 const TRAILING_CHOICES: readonly SidebarTrailingChoice[] = ["diff", "timestamp"];
 
 const GROUPING_LABEL_KEYS: Record<SidebarGroupMode, string> = {
   project: "sidebar.display.grouping.project",
   status: "sidebar.display.grouping.status",
+};
+
+const SORT_LABEL_KEYS: Record<SidebarWorkspaceSort, string> = {
+  manual: "sidebar.display.sort.manual",
+  name: "sidebar.display.sort.name",
+  activity: "sidebar.display.sort.activity",
+  created: "sidebar.display.sort.created",
+  lastPrompt: "sidebar.display.sort.lastPrompt",
 };
 
 const TITLE_SOURCE_LABEL_KEYS: Record<WorkspaceTitleSource, string> = {
@@ -154,6 +201,16 @@ const TRAILING_LABEL_KEYS: Record<SidebarTrailingChoice, string> = {
   diff: "sidebar.display.show.diff",
   timestamp: "sidebar.display.show.timestamp",
 };
+
+const ThemedHourglass = withUnistyles(Hourglass);
+
+/** Off, then the windows, in the order they grow. */
+function recentlyDoneLabelKey(minutes: SidebarRecentlyDoneWindowMinutes): string {
+  if (minutes === 0) return "sidebar.display.recentlyDone.off";
+  return minutes === 60
+    ? "sidebar.display.recentlyDone.hour"
+    : "sidebar.display.recentlyDone.minutes";
+}
 
 /**
  * What the sidebar shows and how it is arranged.
@@ -183,6 +240,15 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
   );
 
   const showHostFilter = hosts.length > 1;
+  // Grouping picks which of the next two rows there is anything to decide. Project mode is the
+  // only one that orders a flat list, and status mode is the only one that draws status groups,
+  // so each row would otherwise configure something the sidebar is not showing.
+  const showSorting = preferences.grouping === "project";
+  const showRecentlyDone = preferences.grouping === "status";
+  const sortLabel =
+    workspaceSortSupported || !HOST_SORTS.includes(preferences.workspaceSort)
+      ? t(SORT_LABEL_KEYS[preferences.workspaceSort])
+      : t("sidebar.display.sort.updateHost");
   // One project is the whole sidebar, so filtering to it is a no-op with a menu row attached.
   const showProjectFilter = allProjects.length > 1;
   // Nothing to filter by means no row at all. The active-filter half is not redundant: the merged
@@ -221,6 +287,20 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
         ),
       },
       {
+        id: "density",
+        title: t("sidebar.display.density.label"),
+        content: (
+          <OptionList
+            values={SIDEBAR_ROW_DENSITIES}
+            icons={ROW_DENSITY_ICONS}
+            labelKeys={ROW_DENSITY_LABEL_KEYS}
+            selectedValue={preferences.rowDensity}
+            onSelect={preferences.setRowDensity}
+            testIDPrefix="sidebar-row-density"
+          />
+        ),
+      },
+      {
         id: "show",
         title: t("sidebar.display.show.label"),
         content: <ShowPage preferences={preferences} />,
@@ -241,7 +321,7 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
       },
     ];
 
-    if (preferences.grouping === "project") {
+    if (showSorting) {
       definitions.push({
         id: "sort",
         title: t("sidebar.display.sort.label"),
@@ -250,7 +330,13 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
         ),
       });
     }
-
+    if (showRecentlyDone) {
+      definitions.push({
+        id: "recentlyDone",
+        title: t("sidebar.display.recentlyDone.label"),
+        content: <RecentlyDonePage preferences={preferences} />,
+      });
+    }
     if (showHostFilter) {
       definitions.push({
         id: "hostFilter",
@@ -288,6 +374,8 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
     hosts,
     showHostFilter,
     showProjectFilter,
+    showSorting,
+    showRecentlyDone,
     allProjects,
     resolvedProjectFilters,
     showLabelFilter,
@@ -324,16 +412,20 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
           >
             {t("sidebar.display.grouping.label")}
           </MenuSubTrigger>
-          {preferences.grouping === "project" ? (
-            <MenuSubTrigger
-              id="sort"
-              value={
-                workspaceSortSupported || preferences.workspaceSort === "manual"
-                  ? t(`sidebar.display.sort.${preferences.workspaceSort}`)
-                  : undefined
-              }
-            >
+          {showSorting ? (
+            <MenuSubTrigger id="sort" value={sortLabel} testID="sidebar-display-sort">
               {t("sidebar.display.sort.label")}
+            </MenuSubTrigger>
+          ) : null}
+          {showRecentlyDone ? (
+            <MenuSubTrigger
+              id="recentlyDone"
+              value={t(recentlyDoneLabelKey(preferences.recentlyDoneWindowMinutes), {
+                count: preferences.recentlyDoneWindowMinutes,
+              })}
+              testID="sidebar-display-recently-done"
+            >
+              {t("sidebar.display.recentlyDone.label")}
             </MenuSubTrigger>
           ) : null}
           <MenuSubTrigger
@@ -342,6 +434,13 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
             testID="sidebar-display-title-source"
           >
             {t("sidebar.display.titleSource.label")}
+          </MenuSubTrigger>
+          <MenuSubTrigger
+            id="density"
+            value={t(ROW_DENSITY_LABEL_KEYS[preferences.rowDensity])}
+            testID="sidebar-display-density"
+          >
+            {t("sidebar.display.density.label")}
           </MenuSubTrigger>
           <MenuSubTrigger id="show" testID="sidebar-display-show">
             {t("sidebar.display.show.label")}
@@ -410,27 +509,23 @@ function SortPage({
   automaticSortSupported: boolean;
 }): ReactElement {
   const { t } = useTranslation();
-  const { setWorkspaceSort } = preferences;
-  const selectManual = useCallback(() => setWorkspaceSort("manual"), [setWorkspaceSort]);
-  const selectCreated = useCallback(() => setWorkspaceSort("created"), [setWorkspaceSort]);
-  const selectLastPrompt = useCallback(() => setWorkspaceSort("lastPrompt"), [setWorkspaceSort]);
+  const renderOption = (sort: SidebarWorkspaceSort) => (
+    <OptionItem
+      key={sort}
+      value={sort}
+      icon={SORT_ICONS[sort]}
+      label={t(SORT_LABEL_KEYS[sort])}
+      selected={preferences.workspaceSort === sort}
+      onSelect={preferences.setWorkspaceSort}
+      testID={`sidebar-sort-${sort}`}
+    />
+  );
   return (
     <>
-      <MenuItem selected={preferences.workspaceSort === "manual"} onSelect={selectManual}>
-        {t("sidebar.display.sort.manual")}
-      </MenuItem>
+      {CLIENT_SORTS.map(renderOption)}
+      <MenuSeparator />
       {automaticSortSupported ? (
-        <>
-          <MenuItem selected={preferences.workspaceSort === "created"} onSelect={selectCreated}>
-            {t("sidebar.display.sort.created")}
-          </MenuItem>
-          <MenuItem
-            selected={preferences.workspaceSort === "lastPrompt"}
-            onSelect={selectLastPrompt}
-          >
-            {t("sidebar.display.sort.lastPrompt")}
-          </MenuItem>
-        </>
+        HOST_SORTS.map(renderOption)
       ) : (
         <MenuItem disabled>{t("sidebar.display.sort.updateHost")}</MenuItem>
       )}
@@ -687,6 +782,57 @@ function PluginRowBadgeItemOption({
       testID={`sidebar-row-badge-item-plugin-${item.pluginId}-${item.itemId}`}
     >
       {item.title}
+    </MenuItem>
+  );
+}
+
+/**
+ * How long a finished workspace keeps its own group, Off first.
+ *
+ * Not an `OptionList`: the values are minutes, and its label lookup is a record keyed by the
+ * value. One glyph for every row, because the rows differ by a number rather than by a kind.
+ */
+function RecentlyDonePage({ preferences }: { preferences: Preferences }): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <>
+      {SIDEBAR_RECENTLY_DONE_WINDOWS.map((minutes) => (
+        <RecentlyDoneItem
+          key={minutes}
+          minutes={minutes}
+          label={t(recentlyDoneLabelKey(minutes), { count: minutes })}
+          selected={minutes === preferences.recentlyDoneWindowMinutes}
+          onSelect={preferences.setRecentlyDoneWindowMinutes}
+        />
+      ))}
+    </>
+  );
+}
+
+function RecentlyDoneItem({
+  minutes,
+  label,
+  selected,
+  onSelect,
+}: {
+  minutes: SidebarRecentlyDoneWindowMinutes;
+  label: string;
+  selected: boolean;
+  onSelect: (minutes: SidebarRecentlyDoneWindowMinutes) => void;
+}): ReactElement {
+  const handleSelect = useCallback(() => onSelect(minutes), [minutes, onSelect]);
+  const leading = useMemo(
+    () => <ThemedHourglass size={OPTION_ICON_SIZE} uniProps={mutedIconMapping} />,
+    [],
+  );
+  return (
+    <MenuItem
+      selected={selected}
+      leading={leading}
+      onSelect={handleSelect}
+      testID={`sidebar-recently-done-${minutes}`}
+    >
+      {label}
     </MenuItem>
   );
 }

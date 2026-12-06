@@ -1354,6 +1354,8 @@ export const ar: TranslationResources = {
         label: "الترتيب",
         created: "تاريخ الإنشاء",
         manual: "يدوي",
+        name: "الاسم",
+        activity: "النشاط الأخير",
         lastPrompt: "آخر طلب",
         updateHost: "حدّث المضيفين لترتيب مساحات العمل",
       },
@@ -1367,6 +1369,18 @@ export const ar: TranslationResources = {
         label: "العنوان",
         title: "العنوان",
         branch: "اسم الفرع",
+      },
+      density: {
+        label: "الكثافة",
+        comfortable: "مريحة",
+        compact: "مضغوطة",
+        dense: "كثيفة",
+      },
+      recentlyDone: {
+        label: "المكتملة حديثًا",
+        off: "إيقاف",
+        minutes: "{{count}} دقيقة",
+        hour: "ساعة واحدة",
       },
       show: {
         label: "إظهار",

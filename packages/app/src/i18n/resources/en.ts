@@ -1361,6 +1361,8 @@ export const en = {
         label: "Sort",
         created: "Created",
         manual: "Manual",
+        name: "Name",
+        activity: "Recent activity",
         lastPrompt: "Last prompt",
         updateHost: "Update hosts to sort workspaces",
       },
@@ -1374,6 +1376,18 @@ export const en = {
         label: "Title",
         title: "Title",
         branch: "Branch name",
+      },
+      density: {
+        label: "Density",
+        comfortable: "Comfortable",
+        compact: "Compact",
+        dense: "Dense",
+      },
+      recentlyDone: {
+        label: "Recently done",
+        off: "Off",
+        minutes: "{{count}} min",
+        hour: "1 hour",
       },
       show: {
         label: "Show",

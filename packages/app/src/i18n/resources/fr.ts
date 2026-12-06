@@ -1380,6 +1380,8 @@ export const fr: TranslationResources = {
         label: "Tri",
         created: "Création",
         manual: "Manuel",
+        name: "Nom",
+        activity: "Activité récente",
         lastPrompt: "Dernier prompt",
         updateHost: "Mettez les hôtes à jour pour trier les espaces de travail",
       },
@@ -1393,6 +1395,18 @@ export const fr: TranslationResources = {
         label: "Titre",
         title: "Titre",
         branch: "Nom de branche",
+      },
+      density: {
+        label: "Densité",
+        comfortable: "Confortable",
+        compact: "Compacte",
+        dense: "Dense",
+      },
+      recentlyDone: {
+        label: "Terminés récemment",
+        off: "Désactivé",
+        minutes: "{{count}} min",
+        hour: "1 heure",
       },
       show: {
         label: "Afficher",

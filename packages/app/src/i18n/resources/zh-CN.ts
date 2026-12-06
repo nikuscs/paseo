@@ -1342,6 +1342,8 @@ export const zhCN: TranslationResources = {
         label: "排序",
         created: "创建时间",
         manual: "手动",
+        name: "名称",
+        activity: "最近活动",
         lastPrompt: "最近提示词",
         updateHost: "请更新主机以排序工作区",
       },
@@ -1355,6 +1357,18 @@ export const zhCN: TranslationResources = {
         label: "标题",
         title: "标题",
         branch: "分支名称",
+      },
+      density: {
+        label: "行高",
+        comfortable: "标准",
+        compact: "紧凑",
+        dense: "密集",
+      },
+      recentlyDone: {
+        label: "最近完成",
+        off: "关闭",
+        minutes: "{{count}} 分钟",
+        hour: "1 小时",
       },
       show: {
         label: "显示",

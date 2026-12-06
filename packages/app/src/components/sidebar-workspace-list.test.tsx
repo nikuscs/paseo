@@ -13,7 +13,7 @@ import type { ReactElement } from "react";
 import { createProjectViewKey } from "@/projects/workspace-structure";
 
 vi.hoisted(() => {
-  (globalThis as unknown as { __DEV__: boolean }).__DEV__ = false;
+  vi.stubGlobal("__DEV__", false);
 });
 
 const pathnameState = vi.hoisted(() => ({
@@ -187,6 +187,10 @@ function resetCounts(counts: RenderCounts): void {
   counts.rowSelection = {};
 }
 
+function incrementFrameCount(counts: RenderCounts): void {
+  counts.frame += 1;
+}
+
 function incrementRecord(record: Record<string, number>, key: string): void {
   record[key] = (record[key] ?? 0) + 1;
 }
@@ -256,7 +260,7 @@ function WorkspaceSelectionProbe({
 }
 
 function SidebarFrameProbe({ counts }: { counts: RenderCounts }): ReactElement {
-  counts.frame += 1;
+  incrementFrameCount(counts);
   const { projects } = useSidebarWorkspacesList({ hostFilters: [SERVER_ID] });
 
   return (
@@ -644,7 +648,10 @@ describe("sidebar group visibility", () => {
         serverId: SERVER_ID,
         workspace: descriptor,
         workspaceAgentActivity: new Map([
-          [descriptor.id, { agentId: "agent", status, enteredAt: null }],
+          [
+            descriptor.id,
+            { agentId: "agent", status, enteredAt: null, activityAt: new Date(1234) },
+          ],
         ]),
       });
       expect(last.statusBucket).toBe(status);

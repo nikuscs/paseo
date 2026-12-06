@@ -645,11 +645,15 @@ function SidebarChrome({
     overlay,
     isMobileActive,
   );
+  const {
+    settings: { workspaceTitleSource },
+  } = useAppSettings();
   const hardwareKeyboardPresent = useHardwareKeyboardPresent();
   return (
     <SidebarModelProvider
       active={active}
       keyboardNavigationActive={keyboardShortcutsEnabled && hardwareKeyboardPresent}
+      workspaceTitleSource={workspaceTitleSource}
     >
       {mounted || presentation === "suspended" ? (
         <LeftSidebar active={active} desktopOverlay={overlay && !isCompactLayout} />

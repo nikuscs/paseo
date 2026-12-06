@@ -6,6 +6,41 @@ export interface WorkspaceAgentActivity {
   agentId: string;
   status: WorkspaceDescriptor["status"];
   enteredAt: Date | null;
+  activityAt: Date;
+}
+
+function isActiveWorkspaceRootAgent(agent: Agent, agents: ReadonlyMap<string, Agent>): boolean {
+  const parentAgent = agent.parentAgentId ? agents.get(agent.parentAgentId) : undefined;
+  return Boolean(
+    !agent.archivedAt &&
+    !agent.background &&
+    agent.workspaceId &&
+    isWorkspaceRootAgent(agent, parentAgent),
+  );
+}
+
+function reconcileWorkspaceAgentActivity(
+  activity: WorkspaceAgentActivity,
+  latestActivityAt: Date,
+  previous: WorkspaceAgentActivity | undefined,
+  hasAttention: boolean,
+): WorkspaceAgentActivity {
+  // A working agent bumps `updatedAt` on every usage update, so with two of them in one
+  // workspace the latest one alternates. Only an attention event is a new entry time; an
+  // `updatedAt` bump keeps the time the workspace entered this status.
+  const keepsEntry =
+    previous?.status === activity.status &&
+    (previous.agentId === activity.agentId || !hasAttention);
+  const enteredAt = keepsEntry && previous ? previous.enteredAt : activity.enteredAt;
+  if (
+    previous?.agentId === activity.agentId &&
+    previous.status === activity.status &&
+    previous.enteredAt === enteredAt &&
+    previous.activityAt.getTime() === latestActivityAt.getTime()
+  ) {
+    return previous;
+  }
+  return { ...activity, enteredAt, activityAt: latestActivityAt };
 }
 
 function workspaceAgentStatus(agent: Agent): Agent["status"] {
@@ -18,25 +53,25 @@ export function buildWorkspaceAgentActivityIndex(
   previous?: ReadonlyMap<string, WorkspaceAgentActivity>,
 ): Map<string, WorkspaceAgentActivity> {
   const activityByWorkspaceId = new Map<string, WorkspaceAgentActivity>();
+  const latestStatusAtByWorkspaceId = new Map<string, Date>();
   const latestActivityAtByWorkspaceId = new Map<string, Date>();
 
   for (const agent of agents.values()) {
-    const parentAgent = agent.parentAgentId ? agents.get(agent.parentAgentId) : undefined;
-    if (
-      agent.archivedAt ||
-      agent.background ||
-      !agent.workspaceId ||
-      !isWorkspaceRootAgent(agent, parentAgent)
-    ) {
+    if (!isActiveWorkspaceRootAgent(agent, agents) || !agent.workspaceId) {
       continue;
     }
 
-    const enteredAt = agent.attentionTimestamp ?? agent.updatedAt;
     const latestActivityAt = latestActivityAtByWorkspaceId.get(agent.workspaceId);
-    if (latestActivityAt && enteredAt <= latestActivityAt) {
+    if (!latestActivityAt || agent.lastActivityAt > latestActivityAt) {
+      latestActivityAtByWorkspaceId.set(agent.workspaceId, agent.lastActivityAt);
+    }
+
+    const enteredAt = agent.attentionTimestamp ?? agent.updatedAt;
+    const latestStatusAt = latestStatusAtByWorkspaceId.get(agent.workspaceId);
+    if (latestStatusAt && enteredAt <= latestStatusAt) {
       continue;
     }
-    latestActivityAtByWorkspaceId.set(agent.workspaceId, enteredAt);
+    latestStatusAtByWorkspaceId.set(agent.workspaceId, enteredAt);
 
     const status = deriveSidebarStateBucket({
       status: workspaceAgentStatus(agent),
@@ -49,25 +84,20 @@ export function buildWorkspaceAgentActivityIndex(
       agentId: agent.id,
       status,
       enteredAt,
+      activityAt: agent.lastActivityAt,
     });
   }
 
   for (const [workspaceId, activity] of activityByWorkspaceId) {
-    const previousActivity = previous?.get(workspaceId);
-    if (previousActivity?.status !== activity.status) continue;
-    if (previousActivity.agentId === activity.agentId) {
-      activityByWorkspaceId.set(workspaceId, previousActivity);
-      continue;
-    }
-    // A working agent bumps `updatedAt` on every usage update, so with two of them in one
-    // workspace the latest one alternates. Only an attention event is a new entry time; an
-    // `updatedAt` bump keeps the time the workspace entered this status.
-    if (!agents.get(activity.agentId)?.attentionTimestamp) {
-      activityByWorkspaceId.set(workspaceId, {
-        ...activity,
-        enteredAt: previousActivity.enteredAt,
-      });
-    }
+    activityByWorkspaceId.set(
+      workspaceId,
+      reconcileWorkspaceAgentActivity(
+        activity,
+        latestActivityAtByWorkspaceId.get(workspaceId) ?? activity.activityAt,
+        previous?.get(workspaceId),
+        Boolean(agents.get(activity.agentId)?.attentionTimestamp),
+      ),
+    );
   }
 
   if (previous && areWorkspaceAgentActivityIndexesIdentical(previous, activityByWorkspaceId)) {

@@ -1357,6 +1357,8 @@ export const ko: TranslationResources = {
         label: "정렬",
         created: "생성일",
         manual: "수동",
+        name: "이름",
+        activity: "최근 활동",
         lastPrompt: "마지막 프롬프트",
         updateHost: "작업 공간을 정렬하려면 호스트를 업데이트하세요",
       },
@@ -1370,6 +1372,18 @@ export const ko: TranslationResources = {
         label: "제목",
         title: "제목",
         branch: "브랜치 이름",
+      },
+      density: {
+        label: "행 높이",
+        comfortable: "기본",
+        compact: "좁게",
+        dense: "최소",
+      },
+      recentlyDone: {
+        label: "최근 완료",
+        off: "끔",
+        minutes: "{{count}}분",
+        hour: "1시간",
       },
       show: {
         label: "표시 항목",

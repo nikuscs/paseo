@@ -1364,6 +1364,8 @@ export const ja: TranslationResources = {
         label: "並び順",
         created: "作成日時",
         manual: "手動",
+        name: "名前",
+        activity: "最近のアクティビティ",
         lastPrompt: "最後のプロンプト",
         updateHost: "ワークスペースを並べ替えるにはホストを更新してください",
       },
@@ -1377,6 +1379,18 @@ export const ja: TranslationResources = {
         label: "タイトル",
         title: "タイトル",
         branch: "ブランチ名",
+      },
+      density: {
+        label: "行の高さ",
+        comfortable: "標準",
+        compact: "コンパクト",
+        dense: "最小",
+      },
+      recentlyDone: {
+        label: "最近完了",
+        off: "オフ",
+        minutes: "{{count}}分",
+        hour: "1時間",
       },
       show: {
         label: "表示項目",

@@ -2,18 +2,23 @@ import { View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { SPACING, type Theme } from "@/styles/theme";
-import { inlineUnistylesStyle } from "@/styles/unistyles-inline-style";
 
 // Shared presentation primitives for the app's directory trees. Both the Files
 // explorer (server-loaded listings) and the Changes view (client-built from diff
 // paths) render different data, but their ROWS should look identical — same
-// indentation, guides, density, name emphasis, and chevron. Keep those here so the two trees can't
+// indentation, density, name emphasis, and chevron. Keep those here so the two trees can't
 // drift apart.
-export const TREE_INDENT_PER_LEVEL = 16;
-export const WORKSPACE_FILE_ROW_VERTICAL_PADDING = SPACING[1.5];
+export const TREE_INDENT_PER_LEVEL = 12;
+export const WORKSPACE_FILE_ROW_VERTICAL_PADDING = SPACING[1];
 export const WORKSPACE_TREE_ICON_SIZE = 16;
+export const WORKSPACE_TREE_FOLDER_ICON_SIZE = 12;
 export const WORKSPACE_TREE_LOADING_ICON_SIZE = 14;
-export const WORKSPACE_TREE_ICON_LABEL_GAP = SPACING[2];
+export const WORKSPACE_TREE_ICON_LABEL_GAP = SPACING[1];
+/** A directory chevron sits tight against its folder glyph; the row gap still spaces the label. */
+export const WORKSPACE_TREE_CHEVRON_ICON_GAP = SPACING[0.5];
+/** Pull applied after the chevron slot so the row gap shrinks to the chevron-to-icon gap. */
+export const WORKSPACE_TREE_CHEVRON_TRAILING_MARGIN =
+  WORKSPACE_TREE_CHEVRON_ICON_GAP - WORKSPACE_TREE_ICON_LABEL_GAP;
 /**
  * Trailing glyph rail shared with the explorer X and Changes options chevron.
  * The extra 2px is optical: text ink ends inside its layout box, while the
@@ -25,29 +30,6 @@ export const WORKSPACE_PANE_TRAILING_GLYPH_RAIL = SPACING[2];
 /** Left padding for a row in either workspace tree. */
 export function treeRowPaddingLeft(depth: number): number {
   return SPACING[3] + depth * TREE_INDENT_PER_LEVEL;
-}
-
-const INDENT_GUIDE_WIDTH = 1;
-
-/** Left edge of each guide on a row at `depth`: one per ancestor, centred under its chevron. */
-export function treeIndentGuideOffsets(depth: number): number[] {
-  const chevronCenter = (WORKSPACE_TREE_ICON_SIZE - INDENT_GUIDE_WIDTH) / 2;
-  return Array.from({ length: depth }, (_, level) => treeRowPaddingLeft(level) + chevronCenter);
-}
-
-/**
- * The ancestor lines of a tree row. Render it first inside the element that paints the row's
- * hover and selection fill, so the lines span the row and stay above the fill.
- */
-export function TreeIndentGuides({ depth }: { depth: number }) {
-  return treeIndentGuideOffsets(depth).map((left) => (
-    <View
-      key={left}
-      pointerEvents="none"
-      style={[styles.indentGuide, inlineUnistylesStyle({ left })]}
-      testID="tree-indent-guide"
-    />
-  ));
 }
 
 const foregroundExtraMutedIconColorMapping = (theme: Theme) => ({
@@ -83,14 +65,7 @@ export const workspaceTreeRowStyles = StyleSheet.create((theme: Theme) => ({
   nameHovered: { opacity: 1 },
 }));
 
-const styles = StyleSheet.create((theme: Theme) => ({
-  indentGuide: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    width: INDENT_GUIDE_WIDTH,
-    backgroundColor: theme.colors.treeGuide,
-  },
+const styles = StyleSheet.create({
   chevron: {
     width: WORKSPACE_TREE_ICON_SIZE,
     height: WORKSPACE_TREE_ICON_SIZE,
@@ -101,4 +76,4 @@ const styles = StyleSheet.create((theme: Theme) => ({
   chevronExpanded: {
     transform: [{ rotate: "90deg" }],
   },
-}));
+});

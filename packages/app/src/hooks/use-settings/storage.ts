@@ -24,6 +24,16 @@ import {
   type SidebarRowItems,
 } from "@/components/sidebar/display-preferences/row-items";
 import {
+  DEFAULT_SIDEBAR_RECENTLY_DONE_WINDOW,
+  SIDEBAR_RECENTLY_DONE_WINDOWS,
+  type SidebarRecentlyDoneWindowMinutes,
+} from "@/components/sidebar/display-preferences/recently-done";
+import {
+  DEFAULT_SIDEBAR_ROW_DENSITY,
+  SIDEBAR_ROW_DENSITIES,
+  type SidebarRowDensity,
+} from "@/components/sidebar/display-preferences/row-density";
+import {
   initialContentFontSize,
   initialUiBaseFontSize,
   resolvePresentationCapabilities,
@@ -111,6 +121,9 @@ export interface AppSettings {
   sidebarWorkspaceTrailing: SidebarWorkspaceTrailing;
   sidebarRowItems: SidebarRowItems;
   sidebarChecksDisplay: SidebarChecksDisplay;
+  sidebarRowDensity: SidebarRowDensity;
+  /** Minutes a finished workspace keeps its own status group. 0 is off. */
+  sidebarRecentlyDoneWindowMinutes: SidebarRecentlyDoneWindowMinutes;
   /** Plugin workspace row badge items by `<pluginId>/<itemId>`; a missing key shows. */
   sidebarPluginRowBadgeItems: Record<string, boolean>;
   /** Top-level sidebar rows in display order; empty means the default order, all visible. */
@@ -174,6 +187,8 @@ export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   sidebarWorkspaceTrailing: "timestamp",
   sidebarRowItems: DEFAULT_SIDEBAR_ROW_ITEMS,
   sidebarChecksDisplay: DEFAULT_SIDEBAR_CHECKS_DISPLAY,
+  sidebarRowDensity: DEFAULT_SIDEBAR_ROW_DENSITY,
+  sidebarRecentlyDoneWindowMinutes: DEFAULT_SIDEBAR_RECENTLY_DONE_WINDOW,
   sidebarPluginRowBadgeItems: {},
   sidebarNavItems: [],
   sidebarFooterItems: [],
@@ -275,6 +290,10 @@ const StoredAppSettingsSchema = z
       .enum(["iconAndText", "icon", "none"])
       .optional()
       .catch(DEFAULT_SIDEBAR_CHECKS_DISPLAY),
+    sidebarRowDensity: z.enum(SIDEBAR_ROW_DENSITIES).catch(DEFAULT_SIDEBAR_ROW_DENSITY),
+    sidebarRecentlyDoneWindowMinutes: z
+      .literal(SIDEBAR_RECENTLY_DONE_WINDOWS)
+      .catch(DEFAULT_SIDEBAR_RECENTLY_DONE_WINDOW),
     sidebarPluginRowBadgeItems: z.record(z.string(), z.boolean()).catch({}),
     sidebarNavItems: z.array(z.object({ key: z.string(), visible: z.boolean() })).catch([]),
     sidebarFooterItems: z.array(z.object({ key: z.string(), visible: z.boolean() })).catch([]),

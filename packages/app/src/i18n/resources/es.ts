@@ -1388,6 +1388,8 @@ export const es: TranslationResources = {
         label: "Orden",
         created: "Creación",
         manual: "Manual",
+        name: "Nombre",
+        activity: "Actividad reciente",
         lastPrompt: "Último prompt",
         updateHost: "Actualiza los hosts para ordenar los espacios de trabajo",
       },
@@ -1401,6 +1403,18 @@ export const es: TranslationResources = {
         label: "Título",
         title: "Título",
         branch: "Nombre de rama",
+      },
+      density: {
+        label: "Densidad",
+        comfortable: "Cómoda",
+        compact: "Compacta",
+        dense: "Densa",
+      },
+      recentlyDone: {
+        label: "Terminados hace poco",
+        off: "Desactivado",
+        minutes: "{{count}} min",
+        hour: "1 hora",
       },
       show: {
         label: "Mostrar",

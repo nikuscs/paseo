@@ -21,6 +21,7 @@ export interface SearchFieldProps {
   /** Falls back to `placeholder`, which already names the field. */
   accessibilityLabel?: string;
   clearAccessibilityLabel: string;
+  autoFocus?: boolean;
   /** Fill the container, for a search that heads one list. Defaults to the filter rail's width. */
   fullWidth?: boolean;
   /** `sm` heads a list in tight chrome such as a sidebar pane. */
@@ -52,6 +53,7 @@ export const SearchField = forwardRef<EditingTextInputHandle, SearchFieldProps>(
       placeholder,
       accessibilityLabel,
       clearAccessibilityLabel,
+      autoFocus = false,
       fullWidth = false,
       size = "md",
       variant = "default",
@@ -111,6 +113,7 @@ export const SearchField = forwardRef<EditingTextInputHandle, SearchFieldProps>(
         autoCapitalize="none"
         autoCorrect={false}
         returnKeyType="search"
+        autoFocus={autoFocus}
         onKeyPress={clearOnEscape ? handleKeyPress : undefined}
         role={role}
         aria-activedescendant={ariaActiveDescendant}

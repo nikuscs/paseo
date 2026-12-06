@@ -8,9 +8,21 @@ import { createValidatedPersistStorage } from "@/storage/validated-persist-stora
 
 export type SidebarGroupMode = "project" | "status";
 
+/**
+ * How project grouping orders the sidebar. The host structure sorts (`WorkspaceSort`) order
+ * workspaces inside their project and leave projects in the drag order. "name" and "activity"
+ * reorder projects and workspaces in the sidebar model, on top of the manual structure, because
+ * they need the displayed title and agent activity that only the sidebar entries carry.
+ */
+export type SidebarWorkspaceSort = WorkspaceSort | "name" | "activity";
+
+export function isSidebarModelSort(sort: SidebarWorkspaceSort): sort is "name" | "activity" {
+  return sort === "name" || sort === "activity";
+}
+
 const SIDEBAR_VIEW_STORAGE_KEY = "sidebar-view";
 const LEGACY_SIDEBAR_GROUP_MODE_STORAGE_KEY = "sidebar-group-mode";
-const SIDEBAR_VIEW_STORE_VERSION = 8;
+const SIDEBAR_VIEW_STORE_VERSION = 9;
 
 /**
  * The key standing for "this workspace carries no labels at all".
@@ -48,7 +60,7 @@ function toggleFilterEntry(list: readonly string[], key: string): string[] {
 
 interface SidebarViewStoreState {
   groupMode: SidebarGroupMode;
-  workspaceSort: WorkspaceSort;
+  workspaceSort: SidebarWorkspaceSort;
   showBackground: boolean;
   // Empty means "all hosts". A non-empty list pins the sidebar to those hosts.
   hostFilters: string[];
@@ -66,7 +78,7 @@ interface SidebarViewStoreState {
   labelFilter: SidebarLabelFilter;
   toggleBackground: () => void;
   setGroupMode: (mode: SidebarGroupMode) => void;
-  setWorkspaceSort: (sort: WorkspaceSort) => void;
+  setWorkspaceSort: (sort: SidebarWorkspaceSort) => void;
   toggleHostFilter: (serverId: string) => void;
   clearHostFilters: () => void;
   focusHost: (serverId: string) => void;
@@ -80,7 +92,7 @@ interface SidebarViewStoreState {
 
 interface SidebarViewPersistedState {
   groupMode: SidebarGroupMode;
-  workspaceSort: WorkspaceSort;
+  workspaceSort: SidebarWorkspaceSort;
   showBackground: boolean;
   hostFilters: string[];
   projectFilters: string[];
@@ -92,9 +104,11 @@ const SidebarLabelFilterSchema = z.object({
   labels: z.array(z.string()),
 });
 const SidebarViewPersistedStateSchema = z.strictObject({
-  workspaceSort: z.enum(["manual", "created", "lastPrompt"]).optional(),
+  workspaceSort: z.enum(["manual", "created", "lastPrompt", "name", "activity"]).optional(),
   showBackground: z.boolean().optional(),
   groupMode: PersistedSidebarGroupModeSchema.optional(),
+  // Earlier builds of this sort kept name/activity in a second field; read only to migrate it.
+  sortMode: z.enum(["manual", "name", "activity"]).optional(),
   hostFilters: z.array(z.string()).optional(),
   hostFilter: z.string().nullable().optional(),
   projectFilters: z.array(z.string()).optional(),
@@ -157,13 +171,22 @@ export function migrateSidebarViewState(persistedState: unknown): SidebarViewPer
   return {
     showBackground: state.showBackground ?? false,
     groupMode: state.groupMode === "status" ? "status" : "project",
-    workspaceSort: state.workspaceSort ?? "created",
+    workspaceSort: readWorkspaceSort(state),
     hostFilters: readHostFilters(state),
     projectFilters: state.projectFilters ?? [],
     labelFilter: state.labelFilter
       ? normalizeSidebarLabelFilter(state.labelFilter)
       : emptyLabelFilter(),
   };
+}
+
+function readWorkspaceSort(persistedState: SidebarViewStorageState): SidebarWorkspaceSort {
+  const { sortMode, workspaceSort } = persistedState;
+  if (sortMode === "name" || sortMode === "activity") {
+    return sortMode;
+  }
+  // State from the two-field builds always had a sortMode, and their default was manual.
+  return workspaceSort ?? (sortMode ? "manual" : "created");
 }
 
 /**

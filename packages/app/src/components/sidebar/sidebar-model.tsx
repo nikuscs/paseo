@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import React, { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 import {
+  sortSidebarProjects,
   useSidebarWorkspacesList,
   type SidebarProjectEntry,
   type SidebarWorkspaceEntry,
@@ -8,18 +9,23 @@ import {
 } from "@/hooks/use-sidebar-workspaces-list";
 import { useSidebarWorkspaceEntries } from "@/hooks/use-sidebar-workspace-entries";
 import { usePinnedSidebarKeys, type PinnedSidebarGroups } from "@/hooks/use-sidebar-pins";
+import type { WorkspaceTitleSource } from "@/hooks/use-settings/storage";
 import { useSidebarCollapsedSectionsStore } from "@/stores/sidebar-collapsed-sections-store";
 import {
   hasActiveSidebarLabelFilter,
+  isSidebarModelSort,
   useSidebarViewStore,
   type SidebarGroupMode,
 } from "@/stores/sidebar-view-store";
 import { useSidebarOrderStore } from "@/stores/sidebar-order-store";
 import type { SidebarShortcutModel } from "@/utils/sidebar-shortcuts";
+import { useRecentlyDoneWindow } from "./display-preferences/model";
+import { useNowTick } from "@/hooks/use-now-tick";
 import { buildSidebarProjection } from "./sidebar-projection";
 import type { SidebarProjectIconTarget } from "@/utils/sidebar-project-row-model";
 import { filterWorkspacesByLabels, type SidebarWorkspaceGroup } from "./sidebar-labels";
 import { filterWorkspacesByProjects, resolveActiveProjectFilters } from "./sidebar-project-filter";
+import { resolveSidebarWorkspacePrimaryLabel } from "./sidebar-workspace-title";
 import {
   hasAuthoritativeWorkspaceLabelCatalog,
   useWorkspaceLabelProjection,
@@ -50,10 +56,12 @@ const SidebarModelContext = createContext<SidebarModel | null>(null);
 
 export function SidebarModelProvider({
   active,
+  workspaceTitleSource = "title",
   keyboardNavigationActive = false,
   children,
 }: {
   active?: boolean;
+  workspaceTitleSource?: WorkspaceTitleSource;
   keyboardNavigationActive?: boolean;
   children: ReactNode;
 }) {
@@ -62,6 +70,7 @@ export function SidebarModelProvider({
   const list = useSidebarWorkspacesList({ enabled: modelActive });
   const showBackground = useSidebarViewStore((state) => state.showBackground);
   const groupMode = useSidebarViewStore((state) => state.groupMode);
+  const workspaceSort = useSidebarViewStore((state) => state.workspaceSort);
   const labelFilter = useSidebarViewStore((state) => state.labelFilter);
   const projectFilters = useSidebarViewStore((state) => state.projectFilters);
   const reconcileLabelFilter = useSidebarViewStore((state) => state.reconcileLabelFilter);
@@ -102,7 +111,8 @@ export function SidebarModelProvider({
   // live session-store subscription over every workspace on every visible host, so widening this
   // for a filter that does not need it costs a retained-but-inactive sidebar real work.
   // Hardware keyboard navigation needs the same filtered targets while the sidebar is hidden.
-  const needsWorkspaceEntries = groupMode !== "project" || hasActiveLabelFilter;
+  const needsWorkspaceEntries =
+    groupMode !== "project" || hasActiveLabelFilter || isSidebarModelSort(workspaceSort);
   const workspaceEntriesByKey = useSidebarWorkspaceEntries(
     list.workspacePlacements,
     modelActive || needsWorkspaceEntries,
@@ -151,15 +161,43 @@ export function SidebarModelProvider({
     list.projects,
     visibleWorkspaceKeys,
   ]);
-  const pinnedKeys = usePinnedSidebarKeys(filteredProjects);
+  const sortKeys = useMemo(() => {
+    const labelByKey = new Map<string, string>();
+    const activityByKey = new Map<string, number>();
+    for (const [workspaceKey, entry] of filteredWorkspaceEntriesByKey) {
+      labelByKey.set(
+        workspaceKey,
+        resolveSidebarWorkspacePrimaryLabel({ workspace: entry, workspaceTitleSource }),
+      );
+      activityByKey.set(workspaceKey, entry.activityAt?.getTime() ?? 0);
+    }
+    return { labelByKey, activityByKey };
+  }, [filteredWorkspaceEntriesByKey, workspaceTitleSource]);
+  const sortedProjects = useMemo(
+    () =>
+      sortSidebarProjects({
+        projects: filteredProjects,
+        workspaceSort,
+        labelByKey: sortKeys.labelByKey,
+        activityByKey: sortKeys.activityByKey,
+      }),
+    [filteredProjects, workspaceSort, sortKeys],
+  );
+  const pinnedKeys = usePinnedSidebarKeys(sortedProjects);
+  // Only status mode draws the group, so project mode schedules no timer and re-groups nothing.
+  const { windowMs, tickIntervalMs } = useRecentlyDoneWindow();
+  const isStatusMode = groupMode === "status";
+  const now = useNowTick(isStatusMode ? tickIntervalMs : null);
+  const recentlyDoneSince = isStatusMode && windowMs > 0 ? now - windowMs : null;
   const projectionInput = useMemo(
     () => ({
-      projects: filteredProjects,
+      projects: sortedProjects,
       pinnedKeys,
       pinnedWorkspaceOrder,
       workspaceEntriesByKey: filteredWorkspaceEntriesByKey,
       projectNamesByViewKey: list.projectNamesByViewKey,
       groupMode,
+      recentlyDoneSince,
       pinnedCollapsed,
       collapsedProjectKeys,
       collapsedWorkspaceGroupKeys,
@@ -170,10 +208,11 @@ export function SidebarModelProvider({
       collapsedWorkspaceGroupKeys,
       groupMode,
       list.projectNamesByViewKey,
-      filteredProjects,
+      sortedProjects,
       pinnedCollapsed,
       pinnedKeys,
       pinnedWorkspaceOrder,
+      recentlyDoneSince,
       filteredWorkspaceEntriesByKey,
       t,
     ],
@@ -182,7 +221,7 @@ export function SidebarModelProvider({
   const value = useMemo(
     () => ({
       ...list,
-      projects: filteredProjects,
+      projects: sortedProjects,
       allProjects: list.projects,
       resolvedProjectFilters,
       hasProjectsBeforeFilter: list.projects.length > 0,
@@ -200,7 +239,7 @@ export function SidebarModelProvider({
       collapsedProjectKeys,
       groupMode,
       list,
-      filteredProjects,
+      sortedProjects,
       projection,
       toggleProjectCollapsed,
       filteredWorkspaceEntriesByKey,
