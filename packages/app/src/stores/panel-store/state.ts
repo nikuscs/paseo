@@ -220,6 +220,9 @@ export function migratePanelState(persistedState: unknown, version: number): Mig
   if (typeof state.explorerShowHiddenFiles !== "boolean") {
     state.explorerShowHiddenFiles = true;
   }
+  if (typeof state.explorerShowGitIgnoredFiles !== "boolean") {
+    state.explorerShowGitIgnoredFiles = false;
+  }
   migrateTreeRailWidth(state, version);
   if (typeof state.fileTreeVisible !== "boolean") {
     state.fileTreeVisible = true;

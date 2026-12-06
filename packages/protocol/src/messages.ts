@@ -3315,7 +3315,6 @@ const FileExplorerEntrySchema = z.object({
   kind: z.enum(["file", "directory"]),
   size: z.number(),
   modifiedAt: z.string(),
-  // COMPAT(fsEntryGitIgnored): added in v0.19.4, remove gate after 2027-06-06.
   // Present and true only when Git ignores the entry; absent means not ignored or unknown.
   ignored: z.boolean().optional(),
 });

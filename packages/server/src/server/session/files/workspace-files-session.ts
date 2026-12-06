@@ -309,6 +309,7 @@ export class WorkspaceFilesSession {
           ...listed,
           entries: await markGitIgnoredEntries({
             root: cwd,
+            directoryPath: listed.path,
             entries: listed.entries.filter((entry) => !this.reachesDaemonState(cwd, entry.path)),
           }),
         };

@@ -315,7 +315,8 @@ describe("refreshExplorerDirectories", () => {
     await refreshExplorerDirectories({
       hasWorkspaceScope: true,
       expandedPaths: new Set(["."]),
-      showHiddenFiles: false,
+      directories: explorer.directories,
+      visibility: { showHiddenFiles: false, showGitIgnoredFiles: true },
       requestDirectoryListing: explorer.requestDirectoryListing,
       invalidateDirectoryListings: explorer.invalidateDirectoryListings,
     });
@@ -334,7 +335,8 @@ describe("refreshExplorerDirectories", () => {
     await refreshExplorerDirectories({
       hasWorkspaceScope: true,
       expandedPaths: new Set([".", "src"]),
-      showHiddenFiles: false,
+      directories: explorer.directories,
+      visibility: { showHiddenFiles: false, showGitIgnoredFiles: true },
       requestDirectoryListing: explorer.requestDirectoryListing,
       invalidateDirectoryListings: explorer.invalidateDirectoryListings,
     });
@@ -342,6 +344,50 @@ describe("refreshExplorerDirectories", () => {
     expect(explorer.directories.get("src")?.entries.map((entry) => entry.name)).toEqual([
       "a.ts",
       "b.ts",
+    ]);
+  });
+});
+
+describe("refreshing with git-ignored folders hidden", () => {
+  function listing(path: string, entries: ExplorerEntry[]): ExplorerDirectory {
+    return { path, entries };
+  }
+
+  async function refreshedPaths(showGitIgnoredFiles: boolean): Promise<string[]> {
+    const directories = new Map<string, ExplorerDirectory>([
+      [
+        ".",
+        listing(".", [makeDirectoryEntry("src", "src"), makeDirectoryEntry("dist", "dist", true)]),
+      ],
+      ["src", listing("src", [makeDirectoryEntry("gen", "src/gen", true)])],
+      ["dist", listing("dist", [makeDirectoryEntry("assets", "dist/assets", true)])],
+    ]);
+    const listed: string[] = [];
+    await refreshExplorerDirectories({
+      hasWorkspaceScope: true,
+      expandedPaths: new Set([".", "src", "src/gen", "dist", "dist/assets"]),
+      directories,
+      visibility: { showHiddenFiles: true, showGitIgnoredFiles },
+      requestDirectoryListing: async (path) => {
+        listed.push(path);
+        return null;
+      },
+      invalidateDirectoryListings: () => {},
+    });
+    return listed.sort();
+  }
+
+  it("re-lists only the expanded folders the tree shows", async () => {
+    await expect(refreshedPaths(false)).resolves.toEqual([".", "src"]);
+  });
+
+  it("re-lists every expanded folder once git-ignored files are shown", async () => {
+    await expect(refreshedPaths(true)).resolves.toEqual([
+      ".",
+      "dist",
+      "dist/assets",
+      "src",
+      "src/gen",
     ]);
   });
 });

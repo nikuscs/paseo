@@ -402,6 +402,7 @@ type ChangesToolbarMode =
       kind: "diff";
       options: ChangesToolbarDiffOptions;
       refresh: ChangesToolbarRefreshAction | null;
+      hideTestFiles: ChangesToolbarHideTestFilesToggle;
     }
   | {
       kind: "combined";
@@ -464,7 +465,7 @@ function buildChangesToolbarMode(input: {
     onToggleWrapLines: input.onToggleWrapLines,
   };
   if (input.presentation === "diff") {
-    return { kind: "diff", options, refresh };
+    return { kind: "diff", options, refresh, hideTestFiles: input.hideTestFiles };
   }
   return {
     kind: "combined",
@@ -821,6 +822,7 @@ function ChangesToolbarActions({ mode, compact }: { mode: ChangesToolbarMode; co
       <>
         {mode.refresh ? <ChangesRefreshButton refresh={mode.refresh} compact={compact} /> : null}
         <ChangesDiffToolbar options={mode.options} compact={compact} />
+        <ChangesHideTestFilesButton toggle={mode.hideTestFiles} compact={compact} />
       </>
     );
   }
@@ -836,6 +838,34 @@ function ChangesToolbarActions({ mode, compact }: { mode: ChangesToolbarMode; co
       {mode.refresh ? <ChangesRefreshButton refresh={mode.refresh} compact={compact} /> : null}
       <ChangesOptionsMenu mode={mode} compact={compact} />
     </>
+  );
+}
+
+/** The Diff tab has no options menu, so its test file filter is a toolbar toggle. */
+function ChangesHideTestFilesButton({
+  toggle,
+  compact,
+}: {
+  toggle: ChangesToolbarHideTestFilesToggle;
+  compact: boolean;
+}) {
+  const { t } = useTranslation();
+  const label = toggle.value
+    ? t("workspace.git.diff.showTestFiles")
+    : t("workspace.git.diff.hideTestFiles");
+  return (
+    <ToolbarButton
+      compact={compact}
+      label={label}
+      selected={toggle.value}
+      testID="changes-toggle-hide-test-files"
+      onPress={toggle.onToggle}
+    >
+      <ThemedFlaskConical
+        size={paneContentToolbarIconSize(compact)}
+        uniProps={extraMutedIconColorMapping}
+      />
+    </ToolbarButton>
   );
 }
 
@@ -1293,6 +1323,27 @@ function resolveChangesEmptyState(input: {
     emptyMessage: input.testFilesHiddenLabel,
     emptyAction: { label: input.showTestFilesLabel, onPress: input.onShowTestFiles },
   };
+}
+
+/**
+ * How many files the body is listing right now. The tree presentation lists the tree whatever the
+ * diff is doing; the others list the diff once it has loaded. Loading, error and not-a-repository
+ * states list nothing.
+ */
+function shownFileCount(input: {
+  presentation: ChangesPresentation;
+  isStatusLoading: boolean;
+  statusErrorMessage: string | null;
+  notGit: boolean;
+  isDiffLoading: boolean;
+  diffErrorMessage: string | null;
+  diffFileCount: number;
+  treeFileCount: number;
+}): number {
+  if (input.presentation === "tree") return input.treeFileCount;
+  if (input.isStatusLoading || input.statusErrorMessage || input.notGit) return 0;
+  if (input.isDiffLoading || input.diffErrorMessage) return 0;
+  return input.diffFileCount;
 }
 
 /** Sits above a list that still has files; an emptied list says the same in its empty state. */
@@ -2075,7 +2126,16 @@ export function ChangesSurface({
 
       <HiddenTestFilesHint
         hiddenCount={hiddenTestFileCount}
-        shownCount={Math.max(files.length, treeFiles.length)}
+        shownCount={shownFileCount({
+          presentation,
+          isStatusLoading,
+          statusErrorMessage,
+          notGit,
+          isDiffLoading,
+          diffErrorMessage,
+          diffFileCount: files.length,
+          treeFileCount: treeFiles.length,
+        })}
         onShow={handleToggleHideTestFiles}
       />
 

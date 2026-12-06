@@ -24,25 +24,35 @@ const TEST_DIRECTORIES = new Set([
   "e2e",
   "cypress",
   "playwright",
+  // Android instrumented tests: src/androidTest/
+  "androidtest",
 ]);
 
-const SUFFIX_TEST_EXTENSIONS =
+const TEST_SUFFIX_EXTENSIONS =
   "java|kt|kts|scala|sc|groovy|cs|fs|vb|swift|m|mm|php|dart|cpp|cc|cxx|c|h|hpp";
+// Kotest and ScalaTest name suites `FooSpec`; elsewhere `Spec` is too common a word (RN codegen
+// emits `FooSpec.h`).
+const SPEC_SUFFIX_EXTENSIONS = "scala|sc|groovy|kt|kts";
+// Maven Failsafe integration tests.
+const INTEGRATION_TEST_SUFFIX_EXTENSIONS = "java|kt|kts|scala|groovy";
 
 const TEST_FILE_NAME_PATTERNS: readonly RegExp[] = [
-  // foo.test.ts, foo.spec.jsx, foo.e2e.ts, foo.cy.ts (Cypress), foo.test.d.ts
-  /\.(test|spec|e2e|cy)\.[^.]+(\.[^.]+)*$/i,
-  // foo_test.go, foo_test.py, foo_test.exs, foo_spec.rb
-  /_(test|spec)\.[^.]+$/i,
+  // foo.test.ts, foo.spec.jsx, foo.test-d.ts (type tests), foo.e2e.ts, foo.cy.ts (Cypress)
+  /\.(test|spec)(-d)?\.[^.]+(\.[^.]+)*$/i,
+  /\.(e2e|cy)\.[^.]+(\.[^.]+)*$/i,
+  // foo_test.go, foo_test.py, foo_tests.rs, foo_unittest.cc, foo_spec.rb
+  /_(tests?|unittest|spec)\.[^.]+$/i,
   // test_foo.py (pytest)
   /^test_.+\.py$/i,
-  // FooTest.java, FooTests.cs, FooSpec.scala, FooIT.java: a capitalised suffix after a word.
-  new RegExp(`[a-z0-9](Tests?|Specs?|IT)\\.(${SUFFIX_TEST_EXTENSIONS})$`),
+  // FooTest.java, FooTests.cs, MyAppUITests.swift, APITest.java. `HitTest` is a hit-testing API.
+  new RegExp(`[A-Za-z0-9](?<!Hit)Tests?\\.(${TEST_SUFFIX_EXTENSIONS})$`),
+  new RegExp(`[A-Za-z0-9]Specs?\\.(${SPEC_SUFFIX_EXTENSIONS})$`),
+  new RegExp(`[a-z0-9]IT\\.(${INTEGRATION_TEST_SUFFIX_EXTENSIONS})$`),
   // Jest snapshots
   /\.snap$/i,
-  // Test runner configuration and setup
+  // Test runner configuration and setup, e.g. vitest.config.ts, playwright.profile.config.ts
   /^conftest\.py$/,
-  /^(jest|vitest|playwright|cypress|karma)\.(config|setup|conf)\.[^/]+$/i,
+  /^(jest|vitest|playwright|cypress|karma)(\.[^.]+)*\.(config|setup|conf)\.[^.]+$/i,
 ];
 
 /** The files to show, and how many test files `hideTestFiles` took out. */

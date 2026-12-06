@@ -205,26 +205,34 @@ export async function listDirectoryEntries({
 }
 
 /**
- * Marks the entries Git ignores with `ignored: true`. Tracked files are never marked, since
- * `git check-ignore` skips paths in the index. Outside a repository, or when Git fails, the
- * entries come back unmarked: the explorer then shows everything, which is the safe side.
+ * Marks the entries Git ignores with `ignored: true`. Every entry must come from the listing of
+ * `directoryPath`. Tracked files are never marked, since `git check-ignore` skips paths in the
+ * index. Outside a repository, or when Git fails, the entries come back unmarked: the explorer
+ * then shows everything, which is the safe side.
  */
 export async function markGitIgnoredEntries({
   root,
+  directoryPath,
   entries,
 }: {
   root: string;
+  directoryPath: string;
   entries: FileExplorerEntry[];
 }): Promise<FileExplorerEntry[]> {
   if (entries.length === 0) return entries;
-  // A trailing slash makes directory-only patterns such as `build/` match the directory itself.
+  // Git runs in the listed directory's real path, so the repository that owns that directory
+  // answers: a nested repository, a submodule, or a repo under a workspace root that is not one.
+  const { resolvedPath } = await resolveScopedPath({ root, relativePath: directoryPath });
+  if (!(await isInsideGitWorkTree(resolvedPath))) return entries;
+  // `./` keeps a name such as `:(top)` or `:!x` from being read as pathspec magic. A trailing
+  // slash makes directory-only patterns such as `build/` match the directory itself.
   const queries = entries.map((entry) =>
-    entry.kind === "directory" ? `${entry.path}/` : entry.path,
+    entry.kind === "directory" ? `./${entry.name}/` : `./${entry.name}`,
   );
   let stdout: string;
   try {
     const result = await runGitCommand(["check-ignore", "-z", "--stdin"], {
-      cwd: expandUserPath(root),
+      cwd: resolvedPath,
       input: `${queries.join("\0")}\0`,
       envOverlay: { GIT_OPTIONAL_LOCKS: "0" },
       timeout: 10_000,
@@ -235,14 +243,28 @@ export async function markGitIgnoredEntries({
   } catch {
     return entries;
   }
-  const ignored = new Set(
+  const ignoredNames = new Set(
     stdout
       .split("\0")
       .filter(Boolean)
-      .map((query) => query.replace(/\/+$/, "")),
+      .map((query) => query.replace(/^\.\//, "").replace(/\/+$/, "")),
   );
-  if (ignored.size === 0) return entries;
-  return entries.map((entry) => (ignored.has(entry.path) ? { ...entry, ignored: true } : entry));
+  if (ignoredNames.size === 0) return entries;
+  return entries.map((entry) =>
+    ignoredNames.has(entry.name) ? { ...entry, ignored: true } : entry,
+  );
+}
+
+/** Looks for a `.git` file or folder upward, so listings outside a repository spawn nothing. */
+async function isInsideGitWorkTree(directory: string): Promise<boolean> {
+  let current = directory;
+  for (;;) {
+    const marker = await fs.lstat(path.join(current, ".git")).catch(() => null);
+    if (marker) return true;
+    const parent = path.dirname(current);
+    if (parent === current) return false;
+    current = parent;
+  }
 }
 
 export async function readExplorerFile({

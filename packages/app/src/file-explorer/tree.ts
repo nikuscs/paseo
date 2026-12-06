@@ -301,6 +301,32 @@ export async function revealExplorerEntry({
 }
 
 /**
+ * Whether the tree can show `path`: no folder on the way to it is filtered out. A folder whose
+ * parent listing is not cached counts as visible, since nothing says otherwise.
+ */
+function isExplorerPathVisible({
+  path,
+  directories,
+  visibility,
+}: {
+  path: string;
+  directories: ReadonlyMap<string, ExplorerDirectory>;
+  visibility: ExplorerVisibility;
+}): boolean {
+  if (path === ".") return true;
+  if (!visibility.showHiddenFiles && isHiddenExplorerPath(path)) return false;
+  if (visibility.showGitIgnoredFiles) return true;
+  const segments = path.split("/");
+  return segments.every((_, index) => {
+    const ancestorPath = segments.slice(0, index + 1).join("/");
+    const entry = directories
+      .get(parentExplorerPath(ancestorPath))
+      ?.entries.find((candidate) => candidate.path === ancestorPath);
+    return entry?.ignored !== true;
+  });
+}
+
+/**
  * Files Refresh: re-lists the expanded directories (and the root), and drops the cached
  * listing of every other directory. Expanding a directory only fetches when it has no
  * cached listing, so keeping a collapsed directory's old listing would show it as it was
@@ -309,13 +335,16 @@ export async function revealExplorerEntry({
 export async function refreshExplorerDirectories({
   hasWorkspaceScope,
   expandedPaths,
-  showHiddenFiles,
+  directories,
+  visibility,
   requestDirectoryListing,
   invalidateDirectoryListings,
 }: {
   hasWorkspaceScope: boolean;
   expandedPaths: Set<string>;
-  showHiddenFiles: boolean;
+  /** The cached listings, which say which expanded folders Git ignores. */
+  directories: ReadonlyMap<string, ExplorerDirectory>;
+  visibility: ExplorerVisibility;
   requestDirectoryListing: (
     path: string,
     opts?: { recordHistory?: boolean; setCurrentPath?: boolean },
@@ -325,8 +354,8 @@ export async function refreshExplorerDirectories({
   if (!hasWorkspaceScope) {
     return null;
   }
-  const directoryPaths = Array.from(expandedPaths).filter(
-    (path) => showHiddenFiles || !isHiddenExplorerPath(path),
+  const directoryPaths = Array.from(expandedPaths).filter((path) =>
+    isExplorerPathVisible({ path, directories, visibility }),
   );
   if (!directoryPaths.includes(".")) {
     directoryPaths.unshift(".");

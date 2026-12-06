@@ -936,12 +936,16 @@ export function FileExplorerPane({
     setSortOption(SORT_OPTIONS[nextIndex].value);
   }, [sortOption, setSortOption]);
 
-  /** Hiding only filters rows; showing also lists the persisted expanded folders it reveals. */
-  const changeVisibility = useCallback(
-    (nextVisibility: ExplorerVisibility, applyVisibility: () => void) => {
-      const reveals =
-        (nextVisibility.showHiddenFiles && !visibility.showHiddenFiles) ||
-        (nextVisibility.showGitIgnoredFiles && !visibility.showGitIgnoredFiles);
+  /**
+   * Hiding only filters rows; showing also lists the persisted expanded folders it reveals. The
+   * store, not the render, says what is shown: the checkbox menu stays open, so a second press
+   * can land before the first one re-renders.
+   */
+  const toggleVisibility = useCallback(
+    (key: keyof ExplorerVisibility, applyVisibility: () => void) => {
+      const nextVisibility = readExplorerVisibility();
+      nextVisibility[key] = !nextVisibility[key];
+      const reveals = nextVisibility[key];
       const rootDirectory = directories.get(".");
       if (!reveals || !rootDirectory || !workspaceStateKey) {
         applyVisibility();
@@ -973,35 +977,35 @@ export function FileExplorerPane({
       expandedPaths,
       requestDirectoryListing,
       setExpandedPathsForWorkspace,
-      visibility,
       workspaceStateKey,
     ],
   );
 
   const handleToggleHiddenFiles = useCallback(() => {
-    changeVisibility(
-      { ...visibility, showHiddenFiles: !visibility.showHiddenFiles },
-      toggleExplorerShowHiddenFiles,
-    );
-  }, [changeVisibility, toggleExplorerShowHiddenFiles, visibility]);
+    toggleVisibility("showHiddenFiles", toggleExplorerShowHiddenFiles);
+  }, [toggleVisibility, toggleExplorerShowHiddenFiles]);
 
   const handleToggleGitIgnoredFiles = useCallback(() => {
-    changeVisibility(
-      { ...visibility, showGitIgnoredFiles: !visibility.showGitIgnoredFiles },
-      toggleExplorerShowGitIgnoredFiles,
-    );
-  }, [changeVisibility, toggleExplorerShowGitIgnoredFiles, visibility]);
+    toggleVisibility("showGitIgnoredFiles", toggleExplorerShowGitIgnoredFiles);
+  }, [toggleVisibility, toggleExplorerShowGitIgnoredFiles]);
 
   const refreshExplorer = useCallback(
     () =>
       refreshExplorerDirectories({
         hasWorkspaceScope,
         expandedPaths,
-        showHiddenFiles: usePanelStore.getState().explorerShowHiddenFiles,
+        directories,
+        visibility: readExplorerVisibility(),
         requestDirectoryListing,
         invalidateDirectoryListings,
       }),
-    [invalidateDirectoryListings, expandedPaths, hasWorkspaceScope, requestDirectoryListing],
+    [
+      directories,
+      invalidateDirectoryListings,
+      expandedPaths,
+      hasWorkspaceScope,
+      requestDirectoryListing,
+    ],
   );
   const { refetch: refetchExplorer, isFetching: isRefreshFetching } = useQuery({
     queryKey: ["fileExplorerRefresh", serverId, workspaceStateKey],
@@ -1765,6 +1769,14 @@ function replaceExplorerPathPrefix(
   nextPrefix: string,
 ): string {
   return `${nextPrefix}${candidatePath.slice(previousPrefix.length)}`;
+}
+
+function readExplorerVisibility(): ExplorerVisibility {
+  const panel = usePanelStore.getState();
+  return {
+    showHiddenFiles: panel.explorerShowHiddenFiles,
+    showGitIgnoredFiles: panel.explorerShowGitIgnoredFiles,
+  };
 }
 
 async function initializeExplorer({

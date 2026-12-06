@@ -1100,6 +1100,7 @@ export const zhCN: TranslationResources = {
         options: "Diff 选项",
         inlineDiff: "内联 Diff",
         hideTestFiles: "隐藏测试文件",
+        testFilesHidden: "已隐藏 {{count}} 个测试文件",
         testFilesHidden_one: "已隐藏 {{count}} 个测试文件",
         testFilesHidden_other: "已隐藏 {{count}} 个测试文件",
         showTestFiles: "显示测试文件",

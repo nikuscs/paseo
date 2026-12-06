@@ -1122,6 +1122,7 @@ export const ja: TranslationResources = {
         options: "差分オプション",
         inlineDiff: "インライン差分",
         hideTestFiles: "テストファイルを非表示",
+        testFilesHidden: "テストファイル {{count}} 件を非表示中",
         testFilesHidden_one: "テストファイル {{count}} 件を非表示中",
         testFilesHidden_other: "テストファイル {{count}} 件を非表示中",
         showTestFiles: "テストファイルを表示",

@@ -5,7 +5,9 @@ describe("isTestFilePath", () => {
   it.each([
     "src/utils/format.test.ts",
     "src/components/button.spec.tsx",
-    "src/types.test-d.ts.snap",
+    "src/types.test-d.ts",
+    "src/types.spec-d.ts",
+    "src/view.test.tsx.snap",
     "src/types.test.d.ts",
     "app/login.e2e.ts",
     "cypress-free/login.cy.ts",
@@ -36,6 +38,17 @@ describe("isTestFilePath", () => {
     "jest.setup.js",
     "playwright.config.ts",
     "cypress.config.mjs",
+    "playwright.profile.config.ts",
+    "vitest.browser.setup.ts",
+    "MyAppUITests/LoginUITests.swift",
+    "Sources/MyAppUITests.swift",
+    "src/main/java/com/acme/APITest.java",
+    "app/src/androidTest/java/com/acme/LoginFlow.kt",
+    "src/lib/parser_tests.rs",
+    "base/strings_unittest.cc",
+    "src/main/kotlin/UserSpec.kt",
+    "src/main/groovy/UserSpec.groovy",
+    "src/main/kotlin/UserServiceIT.kt",
   ])("treats %s as a test file", (path) => {
     expect(isTestFilePath(path)).toBe(true);
   });
@@ -58,6 +71,16 @@ describe("isTestFilePath", () => {
     "src/main/java/com/acme/Manifest.java",
     "src/latest_version.go",
     "src/snapshot.ts",
+    "packages/markdown/cpp/EnrichedMarkdownTextSpec.h",
+    "packages/markdown/cpp/EnrichedMarkdownTextSpec.cpp",
+    "packages/markdown/ios/ENRMTextHitTest.h",
+    "packages/markdown/ios/ENRMTextHitTest.m",
+    "src/main/java/com/acme/AUDIT.java",
+    "src/main/swift/FormSpec.swift",
+    "src/main/java/com/acme/RequestSpec.java",
+    "src/main/cpp/HitTests.cpp",
+    "playwright-report/index.html",
+    "src/vitest-utils.ts",
     "",
   ])("treats %s as an ordinary file", (path) => {
     expect(isTestFilePath(path)).toBe(false);

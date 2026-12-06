@@ -1115,6 +1115,7 @@ export const ko: TranslationResources = {
         options: "Diff 옵션",
         inlineDiff: "인라인 Diff",
         hideTestFiles: "테스트 파일 숨기기",
+        testFilesHidden: "테스트 파일 {{count}}개 숨김",
         testFilesHidden_one: "테스트 파일 {{count}}개 숨김",
         testFilesHidden_other: "테스트 파일 {{count}}개 숨김",
         showTestFiles: "테스트 파일 표시",

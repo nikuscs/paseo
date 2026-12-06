@@ -1119,6 +1119,7 @@ export const en = {
         options: "Diff options",
         inlineDiff: "Inline diff",
         hideTestFiles: "Hide test files",
+        testFilesHidden: "{{count}} test files hidden",
         testFilesHidden_one: "{{count}} test file hidden",
         testFilesHidden_other: "{{count}} test files hidden",
         showTestFiles: "Show test files",
@@ -4017,6 +4018,7 @@ type TranslationResourcesBase = WidenStringLeaves<typeof en>;
 type PluralCategory = "zero" | "one" | "two" | "few" | "many" | "other";
 type DurationPluralKey = `${"days" | "hours" | "minutes"}_${PluralCategory}`;
 type AgoPluralKey = `${"daysAgo" | "hoursAgo" | "minutesAgo"}_${PluralCategory}`;
+type TestFilesHiddenPluralKey = `testFilesHidden_${PluralCategory}`;
 
 // i18next plural categories differ by locale, so locale catalogs may add the
 // explicit v4 suffixes they need while retaining the canonical fallback keys.
@@ -4026,5 +4028,11 @@ export type TranslationResources = TranslationResourcesBase & {
       Partial<Record<DurationPluralKey, string>>;
     timing: TranslationResourcesBase["providerUsage"]["timing"] &
       Partial<Record<AgoPluralKey, string>>;
+  };
+  workspace: TranslationResourcesBase["workspace"] & {
+    git: TranslationResourcesBase["workspace"]["git"] & {
+      diff: TranslationResourcesBase["workspace"]["git"]["diff"] &
+        Partial<Record<TestFilesHiddenPluralKey, string>>;
+    };
   };
 };

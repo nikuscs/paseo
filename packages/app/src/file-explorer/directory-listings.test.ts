@@ -169,7 +169,8 @@ it.each([false, true])(
     await refreshExplorerDirectories({
       hasWorkspaceScope: true,
       expandedPaths: saved,
-      showHiddenFiles: hidden,
+      directories: new Map([[".", root]]),
+      visibility: { showHiddenFiles: hidden, showGitIgnoredFiles: true },
       invalidateDirectoryListings: model.refresh,
       requestDirectoryListing: (path) =>
         model.load(path, Promise.resolve(path === "." ? root : fresh)),
