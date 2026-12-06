@@ -687,6 +687,7 @@ function WorkspaceRowRightGroup({
     showScrim,
     renderSlot,
     reserveSlotWidth,
+    inlineActions,
   } = resolveTrailingActionVisibility({
     workspace,
     trailing,
@@ -705,7 +706,7 @@ function WorkspaceRowRightGroup({
         <Text style={styles.workspaceCreatingText}>{t("sidebar.workspace.status.creating")}</Text>
       ) : null}
       {renderSlot ? (
-        <SidebarWorkspaceTrailingActionSlot reserveWidth={reserveSlotWidth}>
+        <SidebarWorkspaceTrailingActionSlot reserveWidth={reserveSlotWidth} inline={inlineActions}>
           <SidebarWorkspaceTrailingActionBase presentation={trailingPresentation}>
             <SidebarWorkspaceTrailingContent
               workspace={workspace}
@@ -719,6 +720,7 @@ function WorkspaceRowRightGroup({
             workspaceKey={workspace.workspaceKey}
             onArchiveButtonPress={showArchiveButton ? onArchive : undefined}
             showArchiveIndicator={showArchivingSpinner}
+            inline={inlineActions}
           >
             {onArchive ? (
               <SidebarWorkspaceMenu

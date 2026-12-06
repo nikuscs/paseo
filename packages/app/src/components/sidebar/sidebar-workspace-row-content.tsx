@@ -411,6 +411,15 @@ export const sidebarWorkspaceRowStyles = StyleSheet.create((theme) => ({
     alignItems: "flex-end",
     justifyContent: "flex-start",
   },
+  trailingActionSlotInline: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: theme.spacing[1],
+  },
+  trailingActionInline: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+  },
   trailingActionOverlay: {
     position: "absolute",
     top: 0,
@@ -437,8 +446,8 @@ export type SidebarWorkspaceTrailingPresentation = "visible" | "hidden" | "absen
  * others stopped.
  *
  * The trailing content survives the kebab on hover and fades under the scrim instead of
- * blinking out. Touch has no hover, so its permanent kebab still hides the content outright
- * rather than scrimming an unhovered row whose background doesn't match the gradient.
+ * blinking out. Touch has no hover, so its permanent kebab sits inline after the content
+ * rather than over it: scrimming an unhovered row would fade to the wrong background.
  */
 export function resolveTrailingActionVisibility({
   workspace,
@@ -466,17 +475,20 @@ export function resolveTrailingActionVisibility({
   showScrim: boolean;
   renderSlot: boolean;
   reserveSlotWidth: boolean;
+  inlineActions: boolean;
 } {
   const hasTrailing = hasSidebarWorkspaceTrailing({ workspace, trailing });
   const allowRowActions = hasArchiveAction && !isSelectionMode;
-  // Touch permanently replaces the stats with the menu. Only temporary shortcut hints and the
-  // archiving spinner conceal content while retaining its width, so desktop rows do not shift.
-  const hasContent = hasTrailing && !(allowRowActions && isTouchPlatform);
+  // Only temporary shortcut hints and the archiving spinner conceal content while retaining
+  // its width, so rows do not shift.
+  const hasContent = hasTrailing;
+  // Touch shows its permanent kebab (or the archiving spinner) beside the content, not over it.
+  const inlineActions = allowRowActions && isTouchPlatform;
   // The slot only holds width for something that permanently sits in it. Trailing content
   // does; the kebab only does on touch, where there is no hover for it to appear on and so
   // no scrim to let it overlay the title. Keeping this invariant across archiving ensures the
   // title column never changes width.
-  const reserveSlotWidth = hasContent || (allowRowActions && isTouchPlatform);
+  const reserveSlotWidth = hasContent || inlineActions;
 
   if (showArchiveIndicator) {
     return {
@@ -489,6 +501,7 @@ export function resolveTrailingActionVisibility({
       showScrim: !hasContent && !isTouchPlatform,
       renderSlot: true,
       reserveSlotWidth,
+      inlineActions,
     };
   }
 
@@ -508,23 +521,28 @@ export function resolveTrailingActionVisibility({
     showScrim: showKebab && isHovered,
     renderSlot: allowRowActions || hasTrailing,
     reserveSlotWidth,
+    inlineActions,
   };
 }
 
 export function SidebarWorkspaceTrailingActionSlot({
   reserveWidth,
+  inline = false,
   children,
 }: {
   reserveWidth: boolean;
+  /** Lays the content and the actions out side by side instead of overlaying them. */
+  inline?: boolean;
   children: ReactNode;
 }) {
   return (
     <View
-      style={
+      style={[
         reserveWidth
           ? sidebarWorkspaceRowStyles.trailingActionSlotReserved
-          : sidebarWorkspaceRowStyles.trailingActionSlot
-      }
+          : sidebarWorkspaceRowStyles.trailingActionSlot,
+        inline && sidebarWorkspaceRowStyles.trailingActionSlotInline,
+      ]}
     >
       {children}
     </View>
@@ -552,6 +570,7 @@ export function SidebarWorkspaceTrailingActionOverlay({
   workspaceKey,
   onArchiveButtonPress,
   showArchiveIndicator = false,
+  inline = false,
   children,
 }: {
   visible: boolean;
@@ -565,9 +584,14 @@ export function SidebarWorkspaceTrailingActionOverlay({
   onArchiveButtonPress?: () => void;
   /** Replaces hover actions with a neutral spinner in the same trailing slot. */
   showArchiveIndicator?: boolean;
+  /** Sits in flow after the trailing content instead of over it. */
+  inline?: boolean;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
+  const actionsStyle = inline
+    ? sidebarWorkspaceRowStyles.trailingActionInline
+    : sidebarWorkspaceRowStyles.trailingActionOverlay;
   if (showArchiveIndicator) {
     return (
       <>
@@ -578,10 +602,7 @@ export function SidebarWorkspaceTrailingActionOverlay({
             testID="sidebar-workspace-trailing-scrim"
           />
         ) : null}
-        <View
-          style={sidebarWorkspaceRowStyles.trailingActionOverlay}
-          testID="workspace-archive-pending-indicator"
-        >
+        <View style={actionsStyle} testID="workspace-archive-pending-indicator">
           <View style={styles.archivingSpinnerSlot}>
             <ThemedLoadingSpinner
               size={14}
@@ -603,7 +624,7 @@ export function SidebarWorkspaceTrailingActionOverlay({
           testID="sidebar-workspace-trailing-scrim"
         />
       ) : null}
-      <View style={sidebarWorkspaceRowStyles.trailingActionOverlay}>
+      <View style={actionsStyle}>
         {onArchiveButtonPress ? (
           <SidebarWorkspaceArchiveButton
             workspaceKey={workspaceKey}

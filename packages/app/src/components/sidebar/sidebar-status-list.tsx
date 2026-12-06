@@ -983,6 +983,7 @@ function StatusWorkspaceRowInnerContent({
           showScrim,
           renderSlot,
           reserveSlotWidth,
+          inlineActions,
         } = resolveTrailingActionVisibility({
           workspace,
           trailing,
@@ -1079,6 +1080,7 @@ function StatusWorkspaceRowInnerContent({
                     showArchivingSpinner={showArchivingSpinner}
                     showScrim={showScrim}
                     reserveSlotWidth={reserveSlotWidth}
+                    inlineActions={inlineActions}
                     isPinned={isPinned}
                     onTogglePin={onTogglePin}
                     onCopyPath={onCopyPath}
@@ -1114,6 +1116,7 @@ function StatusWorkspaceActionSlot({
   showArchivingSpinner,
   showScrim,
   reserveSlotWidth,
+  inlineActions,
   isPinned,
   onTogglePin,
   onCopyPath,
@@ -1137,6 +1140,7 @@ function StatusWorkspaceActionSlot({
   showArchivingSpinner: boolean;
   showScrim: boolean;
   reserveSlotWidth: boolean;
+  inlineActions: boolean;
   isPinned?: boolean;
   onTogglePin?: () => void;
   onCopyPath?: () => void;
@@ -1153,7 +1157,7 @@ function StatusWorkspaceActionSlot({
 }) {
   const kebab = useOpenKebabMenuVisibility(showKebab);
   return (
-    <SidebarWorkspaceTrailingActionSlot reserveWidth={reserveSlotWidth}>
+    <SidebarWorkspaceTrailingActionSlot reserveWidth={reserveSlotWidth} inline={inlineActions}>
       <SidebarWorkspaceTrailingActionBase presentation={trailingPresentation}>
         <SidebarWorkspaceTrailingContent
           workspace={workspace}
@@ -1167,6 +1171,7 @@ function StatusWorkspaceActionSlot({
         workspaceKey={workspace.workspaceKey}
         onArchiveButtonPress={showArchiveButton ? onArchive : undefined}
         showArchiveIndicator={showArchivingSpinner}
+        inline={inlineActions}
       >
         {kebab.showKebab && onArchive ? (
           <SidebarWorkspaceMenu
