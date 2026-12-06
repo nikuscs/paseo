@@ -1,5 +1,5 @@
 import type { ComposerBadgeSpec, ComposerTextRange } from "@/composer/mentions";
-import { badgeSpecFromAttrs, buildDocJsonFromPlainText } from "./composer-editor-model";
+import { badgeSpecFromAttrs, buildDocJsonFromPlainText } from "./editor-model";
 
 /**
  * The native composer's document. The native rich input (react-native-enriched-html) speaks

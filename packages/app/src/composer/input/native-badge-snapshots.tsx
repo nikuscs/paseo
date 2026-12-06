@@ -5,7 +5,7 @@ import { View, type LayoutChangeEvent } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { ComposerBadgePill } from "@/composer/badge-pill";
 import type { ComposerBadgeSpec } from "@/composer/mentions";
-import type { NativeBadgeImage } from "./native-composer-document";
+import type { NativeBadgeImage } from "./native-document";
 
 /**
  * Snapshots of composer badges for the native rich input, which lays images out inline but

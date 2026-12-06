@@ -98,7 +98,7 @@ import {
   type ComposerEditorKeyDownEvent,
   type ComposerEditorProps,
   type ComposerEditorSelection,
-} from "./composer-editor";
+} from "./editor";
 import type { ComposerBadgeSpec, ComposerTextRange } from "@/composer/mentions";
 import {
   resolveSendTooltipLabel,

@@ -12,7 +12,7 @@ import {
   textToDisplayOffset,
   type NativeBadgeImage,
   type NativeComposerSegment,
-} from "./native-composer-document";
+} from "./native-document";
 
 const SKILL: ComposerBadgeSpec = { kind: "skill", label: "review", text: "/review" };
 const MODEL: ComposerBadgeSpec = {

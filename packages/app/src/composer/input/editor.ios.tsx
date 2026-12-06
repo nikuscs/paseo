@@ -30,7 +30,7 @@ import {
   type ComposerEditorHandle,
   type ComposerEditorProps,
   type ComposerEditorSelection,
-} from "./composer-editor-model";
+} from "./editor-model";
 import { badgeForSnapshot, useBadgeSnapshots } from "./native-badge-snapshots";
 import {
   badgeTextRanges,
@@ -43,7 +43,7 @@ import {
   serializeSegments,
   textToDisplayOffset,
   type NativeComposerSegment,
-} from "./native-composer-document";
+} from "./native-document";
 
 // Badges by the text they send, kept across launches so a restored draft shows the same badges
 // (icons included) and its commands as badges.
@@ -78,7 +78,7 @@ function textAsBadgesMissing(
 /**
  * The composer on iOS: a native rich input whose badges are snapshots of the same
  * pill web shows (see `native-badge-snapshots.tsx`). The input speaks HTML in displayed
- * characters; `native-composer-document.ts` maps that to the text a message sends.
+ * characters; `native-document.ts` maps that to the text a message sends.
  */
 const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNativeProps>(
   function ComposerEditorNative(
@@ -407,4 +407,4 @@ export type {
   ComposerEditorKeyDownEvent,
   ComposerEditorProps,
   ComposerEditorSelection,
-} from "./composer-editor-model";
+} from "./editor-model";

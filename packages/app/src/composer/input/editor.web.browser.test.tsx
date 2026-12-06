@@ -5,7 +5,7 @@ import {
   ComposerEditor,
   type ComposerEditorHandle,
   type ComposerEditorKeyDownEvent,
-} from "./composer-editor.web";
+} from "./editor.web";
 
 interface MountedEditor {
   root: Root;

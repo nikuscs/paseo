@@ -6,9 +6,9 @@ import {
   type ComposerEditorHandle,
   type ComposerEditorProps,
   type EditorKeyPressEvent,
-} from "./composer-editor-model";
+} from "./editor-model";
 
-/** A plain text composer: Android and GPUI. iOS has the rich one (`composer-editor.ios.tsx`). */
+/** A plain text composer: Android and GPUI. iOS has the rich one (`editor.ios.tsx`). */
 export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorProps>(
   function ComposerEditorPlain(
     {
@@ -112,4 +112,4 @@ export type {
   ComposerEditorKeyDownEvent,
   ComposerEditorProps,
   ComposerEditorSelection,
-} from "./composer-editor-model";
+} from "./editor-model";

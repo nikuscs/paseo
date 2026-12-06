@@ -42,7 +42,7 @@ import {
   type ComposerEditorHandle,
   type ComposerEditorKeyDownEvent,
   type ComposerEditorProps,
-} from "./composer-editor-model";
+} from "./editor-model";
 import {
   formatBadgeTooltip,
   type ComposerBadgeSpec,
@@ -684,4 +684,4 @@ export type {
   ComposerEditorKeyDownEvent,
   ComposerEditorProps,
   ComposerEditorSelection,
-} from "./composer-editor-model";
+} from "./editor-model";

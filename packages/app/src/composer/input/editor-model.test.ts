@@ -13,7 +13,7 @@ import {
   pmPosToTextOffset,
   serializeDocText,
   textOffsetToPmPos,
-} from "./composer-editor-model";
+} from "./editor-model";
 
 const testSchema = new Schema({
   nodes: {
