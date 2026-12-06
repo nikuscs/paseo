@@ -11,7 +11,6 @@ import { ForegroundProviderIcon, MentionProjectIcon } from "@/composer/mention-u
 import { splitMentionTags, type ComposerBadgeSpec } from "@/composer/mentions";
 import { useSessionStore } from "@/stores/session-store";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
-import { mixHexColors } from "@/utils/color";
 
 /**
  * The inline badge a composer tag shows. Web renders it inside the Tiptap editor; native
@@ -138,8 +137,8 @@ const styles = StyleSheet.create((theme) => ({
   },
   // Commands and skills carry a soft accent tint; the label keeps full text contrast.
   commandPill: {
-    backgroundColor: mixHexColors(theme.colors.surface2, theme.colors.accent, 0.16),
-    borderColor: mixHexColors(theme.colors.border, theme.colors.accent, 0.4),
+    backgroundColor: theme.colors.accentTintSurface,
+    borderColor: theme.colors.accentTintBorder,
   },
   icon: {
     alignItems: "center",

@@ -1,6 +1,6 @@
 import { Platform, type ViewStyle } from "react-native";
 import { isWeb } from "@/constants/platform";
-import { paintHexOver } from "@/utils/color";
+import { mixHexColors, paintHexOver } from "@/utils/color";
 import { darkHighlightColors, lightHighlightColors } from "@getpaseo/highlight";
 import {
   deriveBorderFocus,
@@ -312,6 +312,9 @@ export function buildLightSemanticColors(tint: LightThemeConfig) {
 
     accent: tint.accent,
     accentBright: tint.accentBright,
+    // Composer command and skill badges: a soft accent tint over `surface2` and `border`.
+    accentTintSurface: mixHexColors(tint.surface2, tint.accent, 0.16),
+    accentTintBorder: mixHexColors(tint.border, tint.accent, 0.4),
     accentForeground: tint.accentForeground ?? tint.surface0,
 
     destructive: tint.destructive,
@@ -458,6 +461,9 @@ export function buildDarkSemanticColors(tint: DarkThemeConfig) {
 
     accent: tint.accent,
     accentBright: tint.accentBright,
+    // Composer command and skill badges: a soft accent tint over `surface2` and `border`.
+    accentTintSurface: mixHexColors(tint.surface2, tint.accent, 0.16),
+    accentTintBorder: mixHexColors(tint.border, tint.accent, 0.4),
     accentForeground: tint.accentForeground ?? "#ffffff",
 
     destructive: tint.destructive,
