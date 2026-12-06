@@ -5,6 +5,9 @@ import { createValidatedPersistStorage } from "@/storage/validated-persist-stora
 import {
   type CollapsedProjectsState,
   type PersistedCollapsedProjects,
+  type SidebarSectionKeys,
+  collapseAllSections,
+  expandAllSections,
   mergePersistedCollapsedProjects,
   PersistedCollapsedProjectsSchema,
   serializeCollapsedProjects,
@@ -19,6 +22,8 @@ interface SidebarCollapsedSectionsState extends CollapsedProjectsState {
   setProjectCollapsed: (projectKey: string, collapsed: boolean) => void;
   toggleWorkspaceGroupCollapsed: (workspaceGroupKey: string) => void;
   togglePinnedCollapsed: () => void;
+  collapseAllSections: (sections: SidebarSectionKeys) => void;
+  expandAllSections: () => void;
 }
 
 export const useSidebarCollapsedSectionsStore = create<SidebarCollapsedSectionsState>()(
@@ -34,6 +39,8 @@ export const useSidebarCollapsedSectionsStore = create<SidebarCollapsedSectionsS
       toggleWorkspaceGroupCollapsed: (workspaceGroupKey) =>
         set((state) => toggleWorkspaceGroupCollapsed(state, workspaceGroupKey)),
       togglePinnedCollapsed: () => set((state) => togglePinnedCollapsed(state)),
+      collapseAllSections: (sections) => set((state) => collapseAllSections(state, sections)),
+      expandAllSections: () => set((state) => expandAllSections(state)),
     }),
     {
       name: "sidebar-collapsed-sections",

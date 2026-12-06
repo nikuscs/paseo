@@ -1359,6 +1359,8 @@ export const en = {
     },
     display: {
       showBackground: "Show background",
+      collapseAll: "Collapse all",
+      expandAll: "Expand all",
       trigger: "Display preferences",
       heading: "Display",
       sort: {

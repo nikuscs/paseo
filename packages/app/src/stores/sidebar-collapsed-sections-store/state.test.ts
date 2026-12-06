@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   type CollapsedProjectsState,
+  collapseAllSections,
+  expandAllSections,
   mergePersistedCollapsedProjects,
   serializeCollapsedProjects,
   setProjectCollapsed,
@@ -28,6 +30,30 @@ describe("sidebar collapsed projects transitions", () => {
 
     expect(Array.from(state.collapsedProjectKeys)).toEqual(["project-b"]);
     expect(Array.from(state.collapsedWorkspaceGroupKeys)).toEqual(["running"]);
+  });
+
+  it("collapses every listed section and Pinned, keeping what was already collapsed", () => {
+    const state = collapseAllSections(setProjectCollapsed(emptyState(), "project-a", true), {
+      projectKeys: ["project-b", "project-c"],
+      workspaceGroupKeys: ["running", "done"],
+    });
+
+    expect(Array.from(state.collapsedProjectKeys)).toEqual(["project-a", "project-b", "project-c"]);
+    expect(Array.from(state.collapsedWorkspaceGroupKeys)).toEqual(["running", "done"]);
+    expect(state.collapsedPinned).toBe(true);
+  });
+
+  it("expands every section and Pinned", () => {
+    const collapsed = collapseAllSections(emptyState(), {
+      projectKeys: ["project-a"],
+      workspaceGroupKeys: ["running"],
+    });
+
+    expect(serializeCollapsedProjects(expandAllSections(collapsed))).toEqual({
+      collapsedProjectKeys: [],
+      collapsedWorkspaceGroupKeys: [],
+      collapsedPinned: false,
+    });
   });
 
   it("serializes collapsed project keys for preference storage", () => {

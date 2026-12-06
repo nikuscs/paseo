@@ -66,6 +66,36 @@ export function setProjectCollapsed(
   return { ...state, collapsedProjectKeys: next };
 }
 
+export interface SidebarSectionKeys {
+  projectKeys: readonly string[];
+  workspaceGroupKeys: readonly string[];
+}
+
+/** Collapses the listed sections and Pinned; sections already collapsed stay collapsed. */
+export function collapseAllSections(
+  state: CollapsedProjectsState,
+  sections: SidebarSectionKeys,
+): CollapsedProjectsState {
+  return {
+    ...state,
+    collapsedProjectKeys: new Set([...state.collapsedProjectKeys, ...sections.projectKeys]),
+    collapsedWorkspaceGroupKeys: new Set([
+      ...state.collapsedWorkspaceGroupKeys,
+      ...sections.workspaceGroupKeys,
+    ]),
+    collapsedPinned: true,
+  };
+}
+
+export function expandAllSections(state: CollapsedProjectsState): CollapsedProjectsState {
+  return {
+    ...state,
+    collapsedProjectKeys: new Set(),
+    collapsedWorkspaceGroupKeys: new Set(),
+    collapsedPinned: false,
+  };
+}
+
 export function serializeCollapsedProjects(state: CollapsedProjectsState): {
   collapsedProjectKeys: string[];
   collapsedWorkspaceGroupKeys: string[];

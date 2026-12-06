@@ -45,6 +45,7 @@ import { HostMenuItem } from "@/components/hosts/host-menu-item";
 import { isWeb } from "@/constants/platform";
 import { useHosts } from "@/runtime/host-runtime";
 import { useSidebarModel } from "@/components/sidebar/sidebar-model";
+import { useSidebarCollapsedSectionsStore } from "@/stores/sidebar-collapsed-sections-store";
 import { ProjectIconView } from "@/components/project-icon-view";
 import { useProjectIcons } from "@/projects/icons";
 import { resolveSidebarProjectIconTargets } from "@/utils/sidebar-project-row-model";
@@ -225,7 +226,20 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
   const hosts = useHosts();
   // `allProjects`, never `projects`: the model's `projects` is already filtered, so a picker fed
   // from it would lose the row that undoes the filter as soon as the filter narrowed to one.
-  const { allProjects, resolvedProjectFilters, workspaceSortSupported } = useSidebarModel();
+  const { allProjects, resolvedProjectFilters, workspaceSortSupported, workspaceGroups } =
+    useSidebarModel();
+  const collapseAllSections = useSidebarCollapsedSectionsStore(
+    (state) => state.collapseAllSections,
+  );
+  const expandAllSections = useSidebarCollapsedSectionsStore((state) => state.expandAllSections);
+  const collapseAll = useCallback(
+    () =>
+      collapseAllSections({
+        projectKeys: allProjects.map((project) => project.viewKey),
+        workspaceGroupKeys: workspaceGroups.map((group) => group.key),
+      }),
+    [allProjects, collapseAllSections, workspaceGroups],
+  );
   const { labels } = useWorkspaceLabelProjection();
   const [managerOpen, setManagerOpen] = useState(false);
   const openManager = useCallback(() => setManagerOpen(true), []);
@@ -493,6 +507,13 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
             onSelect={preferences.toggleBackground}
           >
             {t("sidebar.display.showBackground")}
+          </MenuItem>
+          <MenuSeparator />
+          <MenuItem onSelect={collapseAll} testID="sidebar-display-collapse-all">
+            {t("sidebar.display.collapseAll")}
+          </MenuItem>
+          <MenuItem onSelect={expandAllSections} testID="sidebar-display-expand-all">
+            {t("sidebar.display.expandAll")}
           </MenuItem>
         </MenuSurface>
       </MenuRoot>

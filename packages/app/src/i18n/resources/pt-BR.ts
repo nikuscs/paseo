@@ -1376,6 +1376,8 @@ export const ptBR: TranslationResources = {
     },
     display: {
       showBackground: "Mostrar espaços em segundo plano",
+      collapseAll: "Recolher tudo",
+      expandAll: "Expandir tudo",
       trigger: "Preferências de exibição",
       heading: "Exibição",
       sort: {

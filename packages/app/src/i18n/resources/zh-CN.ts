@@ -1340,6 +1340,8 @@ export const zhCN: TranslationResources = {
     },
     display: {
       showBackground: "显示后台工作区",
+      collapseAll: "全部折叠",
+      expandAll: "全部展开",
       trigger: "显示偏好",
       heading: "显示",
       sort: {
