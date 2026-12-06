@@ -2,6 +2,7 @@ import { buildPluginSettingsRoute } from "./settings/routes";
 import { router } from "expo-router";
 import type { PluginPanelLocation } from "@getpaseo/plugin/client";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
+import { usePanelStore } from "@/stores/panel-store";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { buildPluginSurfaceRoute } from "./routes";
 import type { PluginNavigation } from "./actions";
@@ -21,9 +22,11 @@ export function createPluginNavigation(input: {
   }
   return {
     openSettings(pluginId, screenId) {
+      usePanelStore.getState().showMobileAgent();
       router.push(buildPluginSettingsRoute(serverId, pluginId, screenId));
     },
     openSurface(pluginId, surfaceId, params) {
+      usePanelStore.getState().showMobileAgent();
       router.push(
         buildPluginSurfaceRoute(serverId, pluginId, { kind: "surface", id: surfaceId }, params),
       );
