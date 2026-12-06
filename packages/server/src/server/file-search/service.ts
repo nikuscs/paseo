@@ -106,10 +106,6 @@ interface BoundedLineContent {
   start: number;
 }
 
-const defaultSearchCommandRunner: SearchCommandRunner = {
-  run: runSearchCommand,
-};
-
 export async function searchWorkspaceFiles(
   input: SearchInput,
   options: SearchWorkspaceFilesOptions = {},
@@ -148,9 +144,20 @@ export async function searchWorkspaceFiles(
       searchOptions,
       accumulator,
       state,
-      runner: options.runner ?? defaultSearchCommandRunner,
+      runner: options.runner ?? { run: runSearchCommand },
     });
-    validateSearchCompletion(commandResult, state.stopReason);
+    if (state.stopReason === "cancelled") {
+      throw new WorkspaceFileSearchError("cancelled", "Search cancelled");
+    }
+    if (state.stopReason === "timeout") {
+      throw new WorkspaceFileSearchError("timeout", "Search timed out");
+    }
+    const commandSucceeded = commandResult.exitCode === 0 || commandResult.exitCode === 1;
+    if (state.stopReason !== "limit" && !commandSucceeded) {
+      const detail = commandResult.stderr.trim();
+      const message = detail ? `Search command failed: ${detail}` : "Search command failed";
+      throw new WorkspaceFileSearchError("command_failed", message);
+    }
     return {
       files: Array.from(accumulator.files, ([filePath, matches]) => ({ path: filePath, matches })),
       totalMatches: accumulator.totalMatches,
@@ -201,23 +208,6 @@ function stopSearch(
   if (state.stopReason) return;
   state.stopReason = reason;
   state.controller.abort();
-}
-
-function validateSearchCompletion(
-  commandResult: SearchCommandResult,
-  stopReason: SearchRunState["stopReason"],
-): void {
-  if (stopReason === "cancelled") {
-    throw new WorkspaceFileSearchError("cancelled", "Search cancelled");
-  }
-  if (stopReason === "timeout") {
-    throw new WorkspaceFileSearchError("timeout", "Search timed out");
-  }
-  const commandSucceeded = commandResult.exitCode === 0 || commandResult.exitCode === 1;
-  if (stopReason === "limit" || commandSucceeded) return;
-  const detail = commandResult.stderr.trim();
-  const message = detail ? `Search command failed: ${detail}` : "Search command failed";
-  throw new WorkspaceFileSearchError("command_failed", message);
 }
 
 async function resolveWorkspaceRoot(cwd: string): Promise<string> {
@@ -278,12 +268,6 @@ function buildGitGrepArgs(query: string, options: SearchOptions): string[] {
   if (!options.caseSensitive) args.push("-i");
   if (options.wholeWord) args.push("-w");
   args.push(options.useRegex ? "--extended-regexp" : "--fixed-strings", "-e", query, "--");
-  const pathspecs = buildGitPathspecs(options);
-  args.push(...(pathspecs.length > 0 ? pathspecs : ["."]));
-  return args;
-}
-
-function buildGitPathspecs(options: SearchOptions): string[] {
   const pathspecs: string[] = [];
   for (const pattern of splitGlobPatterns(options.includePattern ?? "")) {
     const recursivePattern = pattern.includes("/") ? pattern : `**/${pattern}`;
@@ -293,7 +277,8 @@ function buildGitPathspecs(options: SearchOptions): string[] {
     const recursivePattern = pattern.includes("/") ? pattern : `**/${pattern}`;
     pathspecs.push(`:(exclude,glob)${recursivePattern}`);
   }
-  return pathspecs;
+  args.push(...(pathspecs.length > 0 ? pathspecs : ["."]));
+  return args;
 }
 
 function splitGlobPatterns(patterns: string): string[] {
@@ -326,7 +311,12 @@ function ingestRipgrepLine(
   accumulator: SearchAccumulator,
 ): "continue" | "stop" {
   if (!line) return "continue";
-  const parsed = parseRipgrepLine(line);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(line);
+  } catch {
+    return "continue";
+  }
   if (!isRipgrepMatch(parsed)) return "continue";
 
   const relativePath = normalizeResultPath(cwd, parsed.data.path.text);
@@ -346,14 +336,6 @@ function ingestRipgrepLine(
     if (outcome === "stop") return "stop";
   }
   return "continue";
-}
-
-function parseRipgrepLine(line: string): unknown {
-  try {
-    return JSON.parse(line) as unknown;
-  } catch {
-    return null;
-  }
 }
 
 function isRipgrepMatch(value: unknown): value is RipgrepMatchMessage {
