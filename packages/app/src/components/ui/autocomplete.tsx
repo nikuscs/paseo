@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState, type ReactElement } from "react";
 import {
   FlatList,
   Text,
@@ -43,8 +43,8 @@ export interface AutocompleteOption {
   id: string;
   label: string;
   icon: AutocompleteOptionIcon;
-  /** Optional custom icon element (e.g., provider brand mark or profile glyph) overriding `icon`. */
-  leading?: React.ReactElement;
+  /** Custom icon element, such as a provider brand mark or profile glyph, replacing `icon`. */
+  leading?: ReactElement;
   /** Spans of `label` the query matched. */
   labelMatches?: readonly MatchRange[];
   argumentHint?: string;

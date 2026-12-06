@@ -11,10 +11,9 @@ import {
   filterAndRankModelAutocompleteEntries,
   resolveAgentMentionScope,
   type AgentMentionEntry,
-  type AgentMentionRange,
   type MentionTagKind,
   type ModelAutocompleteEntry,
-  type ModelMentionRange,
+  type TriggerMentionRange,
 } from "@/composer/mentions";
 import { projectIconDataUri, useProjectIcon } from "@/projects/icons";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
@@ -90,12 +89,12 @@ const AUTOCOMPLETE_PROVIDER_ICON_SIZE = 14;
 export type ModelAutocompleteOption = AutocompleteOption & {
   type: "model_entry";
   entry: ModelAutocompleteEntry;
-  mention: ModelMentionRange;
+  mention: TriggerMentionRange;
 };
 
 export function buildModelAutocompleteOptions(input: {
   entries: readonly ModelAutocompleteEntry[];
-  mention: ModelMentionRange;
+  mention: TriggerMentionRange;
   serverId: string;
   t: TFunction;
 }): ModelAutocompleteOption[] {
@@ -141,7 +140,7 @@ const MAX_OPTIONS = 100;
 export type AgentMentionOption = AutocompleteOption & {
   type: "agent_mention";
   entry: AgentMentionEntry;
-  mention: AgentMentionRange;
+  mention: TriggerMentionRange;
 };
 
 function renderLeading(entry: AgentMentionEntry, serverId: string) {
@@ -190,7 +189,7 @@ function resolveDescription(entry: AgentMentionEntry, isScoped: boolean, t: TFun
 
 export function buildAgentMentionOptions(input: {
   entries: readonly AgentMentionEntry[];
-  mention: AgentMentionRange;
+  mention: TriggerMentionRange;
   serverId: string;
   t: TFunction;
 }): AgentMentionOption[] {

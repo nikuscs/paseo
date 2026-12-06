@@ -15,15 +15,14 @@ import {
 import {
   type ComposerBadgeSpec,
   type ComposerTextRange,
-  applyModelMentionReplacement,
+  applyTriggerMentionReplacement,
   buildModelAutocompleteEntries,
   findActiveModelMention,
-  type ModelMentionRange,
   buildAgentMentionEntries,
   findActiveAgentMention,
   opensProjectWorkspaces,
   type AgentMentionEntry,
-  type AgentMentionRange,
+  type TriggerMentionRange,
 } from "@/composer/mentions";
 import {
   useAutocompleteCommands,
@@ -116,8 +115,8 @@ interface AgentAutocompleteSnapshot {
   text: string;
   slashCommand: SlashCommandRange | null;
   fileMention: FileMentionRange | null;
-  modelMention: ModelMentionRange | null;
-  agentMention: AgentMentionRange | null;
+  modelMention: TriggerMentionRange | null;
+  agentMention: TriggerMentionRange | null;
 }
 
 function excludeOccupiedRange<TRange extends ComposerTextRange>(
@@ -134,8 +133,8 @@ function resolveAgentAutocompleteSnapshot(input: {
   cursorIndex: number;
   activeSlashCommand: SlashCommandRange | null;
   activeFileMention: FileMentionRange | null;
-  activeModelMention: ModelMentionRange | null;
-  activeAgentMention: AgentMentionRange | null;
+  activeModelMention: TriggerMentionRange | null;
+  activeAgentMention: TriggerMentionRange | null;
   occupiedRanges: readonly ComposerTextRange[];
 }): AgentAutocompleteSnapshot {
   if (!input.input) {
@@ -570,8 +569,8 @@ function resolveActiveTriggers(input: {
 }): {
   slashCommand: SlashCommandRange | null;
   fileMention: FileMentionRange | null;
-  modelMention: ModelMentionRange | null;
-  agentMention: AgentMentionRange | null;
+  modelMention: TriggerMentionRange | null;
+  agentMention: TriggerMentionRange | null;
 } {
   return {
     slashCommand: excludeOccupiedRange(
@@ -694,7 +693,7 @@ function applyModelSelection(args: {
     )
   ) {
     setUserInput(
-      applyModelMentionReplacement({
+      applyTriggerMentionReplacement({
         text: current.text,
         mention: current.modelMention,
         emitText: selected.entry.emitText,
@@ -741,7 +740,7 @@ function applyAgentMentionSelection(args: {
   );
   if (!inserted) {
     setUserInput(
-      applyModelMentionReplacement({ text: current.text, mention, emitText: entry.emitText }),
+      applyTriggerMentionReplacement({ text: current.text, mention, emitText: entry.emitText }),
     );
   }
   onAutocompleteApplied?.();
@@ -860,8 +859,8 @@ function resolveActiveTokenKey(
   ranges: {
     slashCommand: SlashCommandRange | null;
     fileMention: FileMentionRange | null;
-    modelMention: ModelMentionRange | null;
-    agentMention: AgentMentionRange | null;
+    modelMention: TriggerMentionRange | null;
+    agentMention: TriggerMentionRange | null;
   },
 ): string | null {
   const range = {

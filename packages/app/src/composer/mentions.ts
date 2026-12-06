@@ -262,8 +262,6 @@ export function badgeSpecFromTag(tag: MentionTagSegment): ComposerBadgeSpec {
 
 // `#` models and profiles
 
-export type ModelMentionRange = TriggerMentionRange;
-
 export interface ModelAutocompleteEntry {
   kind: "model" | "profile";
   id: string;
@@ -279,9 +277,9 @@ export interface ModelAutocompleteEntry {
   profileColor?: string;
 }
 
-interface ApplyModelMentionReplacementInput {
+interface ApplyTriggerMentionReplacementInput {
   text: string;
-  mention: ModelMentionRange;
+  mention: TriggerMentionRange;
   emitText: string;
 }
 
@@ -289,11 +287,11 @@ interface ApplyModelMentionReplacementInput {
 export function findActiveModelMention(input: {
   text: string;
   cursorIndex: number;
-}): ModelMentionRange | null {
+}): TriggerMentionRange | null {
   return findActiveTriggerMention({ ...input, trigger: "#" });
 }
 
-export function applyModelMentionReplacement(input: ApplyModelMentionReplacementInput): string {
+export function applyTriggerMentionReplacement(input: ApplyTriggerMentionReplacementInput): string {
   const before = input.text.slice(0, input.mention.start);
   const after = input.text.slice(input.mention.end);
   const replacement = `${before}${input.emitText}${after}`;
@@ -432,8 +430,6 @@ export function buildModelAutocompleteEntries(input: {
 
 // `$` agents, workspaces and projects
 
-export type AgentMentionRange = TriggerMentionRange;
-
 export interface AgentMentionEntry {
   kind: "agent" | "workspace" | "project";
   id: string;
@@ -492,7 +488,7 @@ export interface MentionableProject {
 export function findActiveAgentMention(input: {
   text: string;
   cursorIndex: number;
-}): AgentMentionRange | null {
+}): TriggerMentionRange | null {
   // A bare `$` lists the closest agents and every project.
   return findActiveTriggerMention({ ...input, trigger: "$", allowEmptyQuery: true });
 }

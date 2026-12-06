@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyModelMentionReplacement,
+  applyTriggerMentionReplacement,
   buildAgentMentionEntries,
   filterAndRankAgentMentionEntries,
   filterAndRankModelAutocompleteEntries,
@@ -69,7 +69,7 @@ describe("model-mention-autocomplete", () => {
   it("replaces active #mention range cleanly", () => {
     const mention = findActiveModelMention({ text: "ask #cod", cursorIndex: 8 })!;
     expect(
-      applyModelMentionReplacement({
+      applyTriggerMentionReplacement({
         text: "ask #cod",
         mention,
         emitText: "[[model:codex/gpt-5.4|GPT-5.4]]",
