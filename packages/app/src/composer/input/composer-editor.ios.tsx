@@ -70,7 +70,7 @@ interface ComposerEditorNativeProps extends ComposerEditorProps {
 }
 
 /**
- * The composer on iOS and Android: a native rich input whose badges are snapshots of the same
+ * The composer on iOS: a native rich input whose badges are snapshots of the same
  * pill web shows (see `native-badge-snapshots.tsx`). The input speaks HTML in displayed
  * characters; `native-composer-document.ts` maps that to the text a message sends.
  */
