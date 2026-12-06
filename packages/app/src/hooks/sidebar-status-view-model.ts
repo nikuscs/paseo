@@ -25,7 +25,7 @@ export function getStatusBucketLabel(bucket: StatusBucket, t: TFunction): string
  */
 export type StatusGroupKey = StatusBucket | "recently_done";
 
-export const STATUS_GROUP_ORDER: readonly StatusGroupKey[] = [
+const STATUS_GROUP_ORDER: readonly StatusGroupKey[] = [
   "needs_input",
   "failed",
   "attention",

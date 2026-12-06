@@ -4,9 +4,6 @@
  * Minutes rather than a boolean, because the useful window depends on how you work: a window
  * long enough to survive a coffee is noise for someone watching a queue. `0` is off, and is the
  * default, so the sidebar groups exactly as it does today until you ask for the split.
- *
- * Pure on purpose, like `row-items.ts` and `checks-display.ts`: `hooks/use-settings/storage.ts`
- * validates the persisted value through `parseSidebarRecentlyDoneWindowMinutes`.
  */
 
 export const SIDEBAR_RECENTLY_DONE_WINDOWS = [0, 1, 5, 15, 30, 60] as const;
@@ -26,13 +23,6 @@ const MS_PER_MINUTE = 60_000;
  */
 const MIN_RECENTLY_DONE_TICK_MS = 5_000;
 const MAX_RECENTLY_DONE_TICK_MS = 60_000;
-
-export function parseSidebarRecentlyDoneWindowMinutes(
-  value: unknown,
-): SidebarRecentlyDoneWindowMinutes {
-  const match = SIDEBAR_RECENTLY_DONE_WINDOWS.find((option) => option === value);
-  return match ?? DEFAULT_SIDEBAR_RECENTLY_DONE_WINDOW;
-}
 
 export function recentlyDoneWindowMs(minutes: SidebarRecentlyDoneWindowMinutes): number {
   return minutes * MS_PER_MINUTE;

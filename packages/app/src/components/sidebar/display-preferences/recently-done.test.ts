@@ -1,30 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  DEFAULT_SIDEBAR_RECENTLY_DONE_WINDOW,
-  parseSidebarRecentlyDoneWindowMinutes,
-  recentlyDoneWindowMs,
-  resolveRecentlyDoneTickMs,
-  SIDEBAR_RECENTLY_DONE_WINDOWS,
-} from "./recently-done";
-
-describe("parseSidebarRecentlyDoneWindowMinutes", () => {
-  it("is off by default, so the sidebar groups as it does today until asked", () => {
-    expect(DEFAULT_SIDEBAR_RECENTLY_DONE_WINDOW).toBe(0);
-  });
-
-  it.each(SIDEBAR_RECENTLY_DONE_WINDOWS)("keeps the offered window %s", (minutes) => {
-    expect(parseSidebarRecentlyDoneWindowMinutes(minutes)).toBe(minutes);
-  });
-
-  it.each([[7], [-5], [null], [undefined], ["15"], [[15]], [{}]])(
-    "falls back to off for %s",
-    (value) => {
-      expect(parseSidebarRecentlyDoneWindowMinutes(value)).toBe(
-        DEFAULT_SIDEBAR_RECENTLY_DONE_WINDOW,
-      );
-    },
-  );
-});
+import { recentlyDoneWindowMs, resolveRecentlyDoneTickMs } from "./recently-done";
 
 describe("resolveRecentlyDoneTickMs", () => {
   it("schedules no timer while the window is off", () => {
