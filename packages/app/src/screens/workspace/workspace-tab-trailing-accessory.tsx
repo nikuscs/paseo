@@ -8,6 +8,7 @@ import Copy from "lucide-react-native/icons/copy";
 import CopyX from "lucide-react-native/icons/copy-x";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
 import Pencil from "lucide-react-native/icons/pencil";
+import PanelTopClose from "lucide-react-native/icons/panel-top-close";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
 import X from "lucide-react-native/icons/x";
 import Pin from "lucide-react-native/icons/pin";
@@ -30,6 +31,7 @@ const ThemedArrowLeftToLine = withUnistyles(ArrowLeftToLine);
 const ThemedArrowRightToLine = withUnistyles(ArrowRightToLine);
 const ThemedCopyX = withUnistyles(CopyX);
 const ThemedPencil = withUnistyles(Pencil);
+const ThemedPanelTopClose = withUnistyles(PanelTopClose);
 const ThemedPin = withUnistyles(Pin);
 const ThemedPinOff = withUnistyles(PinOff);
 const ThemedX = withUnistyles(X);
@@ -64,6 +66,8 @@ function MobileTabDropdownMenuItem({
         return <ThemedPin size={16} uniProps={mutedColorMapping} />;
       case "pin-off":
         return <ThemedPinOff size={16} uniProps={mutedColorMapping} />;
+      case "panel-top-close":
+        return <ThemedPanelTopClose size={16} uniProps={mutedColorMapping} />;
       case "pencil":
         return <ThemedPencil size={16} uniProps={mutedColorMapping} />;
       case "x":

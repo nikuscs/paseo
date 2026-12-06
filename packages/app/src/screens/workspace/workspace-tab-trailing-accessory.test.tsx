@@ -84,14 +84,17 @@ vi.mock("@/components/ui/dropdown-menu", () => ({
   DropdownMenuSeparator: () => <div role="separator" />,
   DropdownMenuItem: ({
     children,
+    leading,
     onSelect,
     testID,
   }: {
     children: React.ReactNode;
+    leading?: React.ReactNode;
     onSelect?: () => void;
     testID?: string;
   }) => (
     <button type="button" data-testid={testID} onClick={onSelect}>
+      <span data-testid={`${testID}-leading`}>{leading}</span>
       {children}
     </button>
   ),
@@ -216,5 +219,16 @@ describe("MobileTabTrailingAccessory", () => {
     fireEvent.click(renameButton as HTMLElement);
 
     expect(onRenameTab).toHaveBeenCalledWith(terminalTab());
+  });
+
+  it("shows a leading icon on the Close editor tabs row", () => {
+    const rendered = renderAccessory(agentTab(), vi.fn());
+    current = rendered;
+
+    const leading = document.querySelector(
+      `[data-testid="${rendered.base}-close-editor-tabs-leading"]`,
+    );
+    expect(leading).not.toBeNull();
+    expect(leading?.childElementCount).toBeGreaterThan(0);
   });
 });
