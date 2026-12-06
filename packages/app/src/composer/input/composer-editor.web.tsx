@@ -20,7 +20,10 @@ import {
   useEditor,
   type NodeViewProps,
 } from "@tiptap/react";
-import { File, Folder, Sparkles, SquareSlash } from "lucide-react-native";
+import File from "lucide-react-native/icons/file";
+import Folder from "lucide-react-native/icons/folder";
+import Sparkles from "lucide-react-native/icons/sparkles";
+import SquareSlash from "lucide-react-native/icons/square-slash";
 import { withUnistyles } from "react-native-unistyles";
 import { AgentProfileGlyph } from "@/agent-profiles";
 import { ForegroundProviderIcon, MentionProjectIcon } from "@/composer/mention-ui";

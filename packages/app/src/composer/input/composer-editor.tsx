@@ -1,12 +1,7 @@
 import React, { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 import type { NativeSyntheticEvent, TextInputSelectionChangeEventData } from "react-native";
-import { withUnistyles } from "react-native-unistyles";
 import { EditingTextInput, type EditingTextInputHandle } from "@/components/ui/text-input";
 import type { ComposerEditorHandle, ComposerEditorProps } from "./composer-editor-model";
-
-const ThemedEditingTextInput = withUnistyles(EditingTextInput, (theme) => ({
-  placeholderTextColor: theme.colors.foregroundExtraMuted,
-}));
 
 export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorProps>(
   function ComposerEditorNative(
@@ -22,6 +17,7 @@ export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorPro
       accessibilityLabel,
       editable,
       scrollEnabled,
+      submitBehavior,
       autoFocus,
       style,
       dataSet,
@@ -68,8 +64,9 @@ export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorPro
     );
 
     return (
-      <ThemedEditingTextInput
+      <EditingTextInput
         ref={inputRef}
+        placeholderTone="extraMuted"
         dataSet={dataSet}
         testID={testID}
         initialValue={initialValue}
@@ -86,6 +83,7 @@ export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorPro
         autoFocus={autoFocus}
         style={style}
         multiline
+        submitBehavior={submitBehavior}
       />
     );
   },

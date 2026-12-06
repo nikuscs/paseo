@@ -47,6 +47,7 @@ export interface ComposerEditorProps {
   accessibilityLabel?: string;
   editable?: boolean;
   scrollEnabled?: boolean;
+  submitBehavior?: EditingTextInputProps["submitBehavior"];
   autoFocus?: boolean;
   isMonospace?: boolean;
   minHeight?: number;
