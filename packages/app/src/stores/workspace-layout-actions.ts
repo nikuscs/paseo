@@ -2048,14 +2048,9 @@ export function toggleTabPinnedInLayout(input: {
       paneId: pane.id,
       updater: (current) => ({
         ...current,
-        tabs: current.tabs.map((tab) => {
-          if (tab.tabId !== input.tabId) return tab;
-          if (tab.pinned) {
-            const { pinned: _pinned, ...rest } = tab;
-            return rest;
-          }
-          return { ...tab, pinned: true };
-        }),
+        tabs: current.tabs.map((tab) =>
+          tab.tabId === input.tabId ? { ...tab, pinned: !tab.pinned } : tab,
+        ),
       }),
     }),
   };
