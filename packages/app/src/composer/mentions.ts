@@ -148,15 +148,42 @@ const MENTION_TAG_KINDS: readonly MentionTagKind[] = [
   "profile",
 ];
 
+/** Percent escapes for the ref characters that would end a tag early, and `%` itself. */
+const REF_ESCAPES: Readonly<Record<string, string>> = {
+  "%": "%25",
+  "]": "%5D",
+  "|": "%7C",
+  "\n": "%0A",
+  "\r": "%0D",
+};
+const REF_UNESCAPES: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(REF_ESCAPES).map(([char, escape]) => [escape, char]),
+);
+
+function encodeMentionRef(ref: string): string {
+  return ref.replace(/[%\]|\n\r]/g, (char) => REF_ESCAPES[char]!);
+}
+
+function decodeMentionRef(ref: string): string {
+  return ref.replace(/%(?:25|5D|7C|0A|0D)/gi, (escape) => REF_UNESCAPES[escape.toUpperCase()]!);
+}
+
 /**
  * `[[agent:3c0d8390-…|Fix login]]`: what the tag points at (an id, folder or model) before the
  * bar, the name people read after it. Not markdown, so no renderer turns it into a link, and one
- * pattern finds it in sent messages. Brackets and bars in the name become plain characters so
- * the tag always closes where the pattern expects.
+ * pattern finds it in sent messages. The ref percent-escapes `%`, `]`, `|` and line breaks, which
+ * `splitMentionTags` reverses. The name is only read, so its whitespace collapses to spaces and
+ * its brackets and bars become plain characters. Either way the tag closes where the pattern
+ * expects.
  */
 export function formatMentionTag(kind: MentionTagKind, ref: string, name: string): string {
-  const safeName = name.trim().replace(/\|/g, "/").replace(/\[/g, "(").replace(/\]/g, ")");
-  return `[[${kind}:${ref}|${safeName}]]`;
+  const safeName = name
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\|/g, "/")
+    .replace(/\[/g, "(")
+    .replace(/\]/g, ")");
+  return `[[${kind}:${encodeMentionRef(ref)}|${safeName}]]`;
 }
 
 const MENTION_TAG_PATTERN =
@@ -193,7 +220,13 @@ export function splitMentionTags(text: string): Array<MentionTextSegment | Menti
     const index = match.index ?? 0;
     if (!isMentionTagKind(match[1])) continue;
     if (index > cursor) segments.push({ type: "text", text: text.slice(cursor, index) });
-    segments.push({ type: "tag", kind: match[1], ref: match[2], name: match[3], raw: match[0] });
+    segments.push({
+      type: "tag",
+      kind: match[1],
+      ref: decodeMentionRef(match[2]),
+      name: match[3],
+      raw: match[0],
+    });
     cursor = index + match[0].length;
   }
   if (cursor < text.length) segments.push({ type: "text", text: text.slice(cursor) });

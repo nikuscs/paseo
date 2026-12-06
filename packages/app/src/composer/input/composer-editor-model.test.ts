@@ -8,6 +8,8 @@ import {
   computeMinimalTextDiff,
   createBadgeMemory,
   getDocBadgeRanges,
+  keyDownEventFromKeyPress,
+  type ComposerKeyPressEvent,
   pmPosToTextOffset,
   serializeDocText,
   textOffsetToPmPos,
@@ -233,5 +235,59 @@ describe("buildDocJsonFromPlainText", () => {
         { type: "text", text: " now" },
       ],
     });
+  });
+});
+
+describe("keyDownEventFromKeyPress", () => {
+  function keyPress(nativeEvent: ComposerKeyPressEvent["nativeEvent"]) {
+    const calls = { preventDefault: 0 };
+    const event = {
+      nativeEvent,
+      preventDefault: () => {
+        calls.preventDefault += 1;
+      },
+    } as ComposerKeyPressEvent;
+    return { event, calls };
+  }
+
+  it("carries the key, modifiers and IME state", () => {
+    const { event } = keyPress({
+      key: "Enter",
+      shiftKey: false,
+      metaKey: true,
+      ctrlKey: false,
+      altKey: true,
+      isComposing: true,
+      keyCode: 229,
+    });
+    const { preventDefault: _preventDefault, ...mapped } = keyDownEventFromKeyPress(event);
+    expect(mapped).toEqual({
+      key: "Enter",
+      shiftKey: false,
+      metaKey: true,
+      ctrlKey: false,
+      altKey: true,
+      isComposing: true,
+      keyCode: 229,
+    });
+  });
+
+  it("reads missing modifiers as released", () => {
+    const { event } = keyPress({ key: "ArrowUp" });
+    const mapped = keyDownEventFromKeyPress(event);
+    expect([mapped.shiftKey, mapped.metaKey, mapped.ctrlKey, mapped.altKey]).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect(mapped.isComposing).toBe(false);
+    expect(mapped.keyCode).toBeUndefined();
+  });
+
+  it("prevents the original key press", () => {
+    const { event, calls } = keyPress({ key: "Enter" });
+    keyDownEventFromKeyPress(event).preventDefault();
+    expect(calls.preventDefault).toBe(1);
   });
 });

@@ -3,6 +3,7 @@ import { Platform, type StyleProp, type TextStyle } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { AppearanceText } from "@/appearance/text";
 import { ComposerBadgePill, composerLineHeight } from "@/composer/badge-pill";
+import { isWeb } from "@/constants/platform";
 import {
   badgeSpecFromTag,
   parseMentionSegments,
@@ -22,6 +23,12 @@ function sentBadge(
   return spec;
 }
 
+function inlineBadgeStyle() {
+  if (Platform.OS === "ios") return styles.iosInlineBadge;
+  if (isWeb) return styles.webInlineBadge;
+  return undefined;
+}
+
 /**
  * A sent message with its tags drawn as the same badges the composer shows. The text stays the
  * message: copying it copies what the agent received.
@@ -38,9 +45,10 @@ export const MentionText = memo(function MentionText({
   style: StyleProp<TextStyle>;
   dataSet?: Record<string, string>;
 }) {
+  const segments = parseMentionSegments(text);
   // Keys are text offsets: stable for a sent message and unique per segment.
   let offset = 0;
-  const children: ReactNode[] = parseMentionSegments(text).map((segment) => {
+  const children: ReactNode[] = segments.map((segment) => {
     const key = String(offset);
     if (segment.type === "text") {
       offset += segment.text.length;
@@ -51,12 +59,21 @@ export const MentionText = memo(function MentionText({
       <ComposerBadgePill
         key={key}
         badge={sentBadge(segment, serverId)}
-        style={Platform.OS === "ios" ? styles.iosInlineBadge : undefined}
+        style={inlineBadgeStyle()}
       />
     );
   });
+  // Screen readers read each badge by its name, as the message shows it.
+  const accessibilityLabel = segments
+    .map((segment) => (segment.type === "text" ? segment.text : sentBadge(segment, serverId).label))
+    .join("");
   return (
-    <AppearanceText selectable style={style} dataSet={dataSet}>
+    <AppearanceText
+      selectable
+      style={style}
+      dataSet={dataSet}
+      accessibilityLabel={accessibilityLabel}
+    >
       {children}
     </AppearanceText>
   );
@@ -76,5 +93,11 @@ const styles = StyleSheet.create((theme) => ({
         translateY: (composerLineHeight(theme) - 2) / 2 - theme.fontSize.content * GLYPH_CENTER_EM,
       },
     ],
+  },
+  // The web composer's badge alignment (`.paseo-composer-badge-wrapper`): a baseline-aligned
+  // badge sits at a height set by its icon, so lettered and drawn icons would not line up.
+  webInlineBadge: {
+    verticalAlign: "top",
+    marginTop: 1,
   },
 }));

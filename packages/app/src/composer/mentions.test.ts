@@ -8,6 +8,7 @@ import {
   findActiveModelMention,
   formatAgentMentionText,
   formatBadgeTooltip,
+  formatMentionTag,
   formatModelMentionText,
   formatProfileMentionText,
   formatProjectMentionText,
@@ -15,6 +16,7 @@ import {
   opensProjectWorkspaces,
   parseMentionSegments,
   projectMentionSlug,
+  splitMentionTags,
   type MentionableAgent,
   type MentionableProject,
   type MentionableWorkspace,
@@ -413,5 +415,35 @@ describe("parseMentionSegments", () => {
     expect(parseMentionSegments("[[note:x|y]] and [[agent:a1|open")).toEqual([
       { type: "text", text: "[[note:x|y]] and [[agent:a1|open" },
     ]);
+  });
+});
+
+describe("formatMentionTag", () => {
+  it.each([
+    ["a folder with brackets", "/x/app[2]", "app[2]"],
+    ["a ref with bars and percent signs", "/x/a|b%5D%", "a|b"],
+    ["a ref and name with line breaks", "/x/line\nbreak\r\nhere", "line\nbreak\r\n  here"],
+    ["a model ref", "codex/gpt-5.4", "GPT-5.4"],
+  ])("round-trips %s", (_case, ref, name) => {
+    const raw = formatMentionTag("project", ref, name);
+    expect(raw).not.toMatch(/[\n\r]/);
+    const segments = splitMentionTags(`see ${raw} now`);
+    expect(segments).toEqual([
+      { type: "text", text: "see " },
+      {
+        type: "tag",
+        kind: "project",
+        ref,
+        name: name.replace(/\s+/g, " ").replace(/\[/g, "(").replace(/\]/g, ")").replace(/\|/g, "/"),
+        raw,
+      },
+      { type: "text", text: " now" },
+    ]);
+  });
+
+  it("escapes only the characters that would end the tag", () => {
+    expect(formatMentionTag("project", "/x/app[2]", "app[2]")).toBe(
+      "[[project:/x/app[2%5D|app(2)]]",
+    );
   });
 });

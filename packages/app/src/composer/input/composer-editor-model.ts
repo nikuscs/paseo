@@ -1,4 +1,5 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import type { NativeSyntheticEvent, TextInputKeyPressEventData } from "react-native";
 import { z } from "zod";
 import type { EditingTextInputHandle, EditingTextInputProps } from "@/components/ui/text-input";
 import {
@@ -25,6 +26,34 @@ export interface ComposerEditorKeyDownEvent {
   isComposing: boolean;
   keyCode?: number;
   preventDefault: () => void;
+}
+
+/** `TextInput.onKeyPress` as react-native-web and GPUI fire it: the DOM keyboard event's fields. */
+export type ComposerKeyPressEvent = NativeSyntheticEvent<
+  TextInputKeyPressEventData & {
+    shiftKey?: boolean;
+    metaKey?: boolean;
+    ctrlKey?: boolean;
+    altKey?: boolean;
+    /** Set while an IME composes (CJK input). */
+    isComposing?: boolean;
+    keyCode?: number;
+  }
+>;
+
+/** Maps a plain `TextInput` key press to the editor's key-down contract. */
+export function keyDownEventFromKeyPress(event: ComposerKeyPressEvent): ComposerEditorKeyDownEvent {
+  const { key, shiftKey, metaKey, ctrlKey, altKey, isComposing, keyCode } = event.nativeEvent;
+  return {
+    key,
+    shiftKey: shiftKey ?? false,
+    metaKey: metaKey ?? false,
+    ctrlKey: ctrlKey ?? false,
+    altKey: altKey ?? false,
+    isComposing: isComposing ?? false,
+    keyCode,
+    preventDefault: () => event.preventDefault(),
+  };
 }
 
 export interface ComposerEditorHandle extends EditingTextInputHandle {

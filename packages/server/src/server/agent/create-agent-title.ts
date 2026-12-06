@@ -5,7 +5,8 @@ const MAX_INITIAL_AGENT_TITLE_CHARS = Math.min(60, MAX_EXPLICIT_AGENT_TITLE_CHAR
 
 /**
  * The composer sends tags as `[[kind:ref|name]]` (packages/app/src/composer/mentions.ts).
- * A title reads the name, not the id or folder behind it.
+ * A title reads the name, not the id or folder behind it. Refs percent-escape `]`, `|` and line
+ * breaks, so the pattern never has to decode them.
  */
 const MENTION_TAG_PATTERN =
   /\[\[(?:agent|workspace|project|model|profile):[^|\]\n]+\|([^\]\n]*)\]\]/g;

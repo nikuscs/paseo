@@ -206,3 +206,72 @@ describe("ComposerEditor web (Tiptap)", () => {
     expect(mounted.editorRef.current?.getText()).toBe("hello");
   });
 });
+
+function paste(mounted: MountedEditor, data: Record<string, string>): void {
+  const clipboardData = new DataTransfer();
+  for (const [type, value] of Object.entries(data)) clipboardData.setData(type, value);
+  const dom = mounted.editorRef.current!.getNativeRef() as HTMLElement;
+  act(() => {
+    mounted.editorRef.current!.focus();
+    dom.dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }),
+    );
+  });
+}
+
+function mountAtEnd(initialValue: string): MountedEditor {
+  const mounted = mountEditor({ initialValue });
+  act(() => {
+    mounted.editorRef.current!.setSelection({
+      start: initialValue.length,
+      end: initialValue.length,
+    });
+  });
+  return mounted;
+}
+
+describe("ComposerEditor web paste", () => {
+  it("keeps blank lines in pasted plain text", () => {
+    const mounted = mountAtEnd("Notes: ");
+    paste(mounted, { "text/plain": "first\r\n\r\nsecond\n\n\nthird" });
+    expect(mounted.editorRef.current!.getText()).toBe("Notes: first\n\nsecond\n\n\nthird");
+  });
+
+  it("keeps every line of pasted code from HTML", () => {
+    const mounted = mountAtEnd("");
+    const code = "function add(a, b) {\n  return a + b;\n}";
+    paste(mounted, { "text/plain": code, "text/html": `<pre><code>${code}</code></pre>` });
+    expect(mounted.editorRef.current!.getText()).toBe(code);
+  });
+
+  it("pastes a single line inline", () => {
+    const mounted = mountEditor({ initialValue: "ab" });
+    act(() => {
+      mounted.editorRef.current!.setSelection({ start: 1, end: 1 });
+    });
+    paste(mounted, { "text/plain": "XYZ" });
+    expect(mounted.editorRef.current!.getText()).toBe("aXYZb");
+  });
+
+  it("turns a pasted tag into a badge", async () => {
+    const mounted = mountAtEnd("See ");
+    const tag = "[[project:/x/app|app]]";
+    paste(mounted, { "text/plain": `${tag} now` });
+    expect(mounted.editorRef.current!.getText()).toBe(`See ${tag} now`);
+    expect(mounted.editorRef.current!.getBadgeRanges?.()).toEqual([
+      { start: 4, end: 4 + tag.length },
+    ]);
+    await expect
+      .poll(() => mounted.container.querySelector('[data-testid="composer-badge-project"]'))
+      .not.toBeNull();
+  });
+
+  it("leaves a slice copied inside the editor to ProseMirror", () => {
+    const mounted = mountAtEnd("");
+    paste(mounted, {
+      "text/plain": "one\n\ntwo",
+      "text/html": '<p data-pm-slice="1 1 []">one</p><p>two</p>',
+    });
+    expect(mounted.editorRef.current!.getText()).toBe("one\ntwo");
+  });
+});

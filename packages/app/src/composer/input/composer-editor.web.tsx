@@ -12,6 +12,7 @@ import { Document } from "@tiptap/extension-document";
 import { Paragraph } from "@tiptap/extension-paragraph";
 import { Text as TiptapText } from "@tiptap/extension-text";
 import { Placeholder, UndoRedo } from "@tiptap/extensions";
+import { Slice } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import {
   EditorContent,
@@ -368,18 +369,26 @@ const TiptapEditorInner = forwardRef<ComposerEditorHandle, TiptapEditorInnerProp
           return defaultPrevented;
         },
         handlePaste: (view, event) => {
-          const markdownText = extractLinkedClipboardMarkdown(event.clipboardData);
-          if (markdownText === null) return false;
+          const clipboard = event.clipboardData;
+          // A slice copied inside a ProseMirror editor keeps its badges through the default paste.
+          if (!clipboard || clipboard.getData("text/html").includes("data-pm-slice")) return false;
+          // The schema has only paragraphs, so the default paste would merge blank lines and turn
+          // `<pre>`/`<br>` breaks into spaces. Every line becomes its own paragraph instead.
+          const text = (
+            extractLinkedClipboardMarkdown(clipboard) ?? clipboard.getData("text/plain")
+          ).replace(/\r\n?/g, "\n");
+          if (text.length === 0) return false;
           event.preventDefault();
-          const current = editorRef.current;
-          if (current) {
-            const doc = buildDocJsonFromPlainText(markdownText, rememberedBadges);
-            if (doc.content.length === 1) {
-              view.dispatch(view.state.tr.insertText(markdownText));
-            } else {
-              current.commands.insertContent(doc.content);
-            }
-          }
+          const doc = view.state.schema.nodeFromJSON(
+            buildDocJsonFromPlainText(text, rememberedBadges),
+          );
+          view.dispatch(
+            view.state.tr
+              .replaceSelection(new Slice(doc.content, 1, 1))
+              .scrollIntoView()
+              .setMeta("paste", true)
+              .setMeta("uiEvent", "paste"),
+          );
           return true;
         },
       },

@@ -1,7 +1,12 @@
 import React, { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 import type { NativeSyntheticEvent, TextInputSelectionChangeEventData } from "react-native";
 import { EditingTextInput, type EditingTextInputHandle } from "@/components/ui/text-input";
-import type { ComposerEditorHandle, ComposerEditorProps } from "./composer-editor-model";
+import {
+  keyDownEventFromKeyPress,
+  type ComposerEditorHandle,
+  type ComposerEditorProps,
+  type ComposerKeyPressEvent,
+} from "./composer-editor-model";
 
 /** A plain text composer: Android and GPUI. iOS has the rich one (`composer-editor.ios.tsx`). */
 export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorProps>(
@@ -10,6 +15,7 @@ export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorPro
       initialValue,
       onChangeText,
       onSelectionChange,
+      onKeyDown,
       onFocus,
       onBlur,
       onPasteImages,
@@ -64,6 +70,11 @@ export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorPro
       [onSelectionChange],
     );
 
+    const handleKeyPress = useCallback(
+      (event: ComposerKeyPressEvent) => onKeyDown?.(keyDownEventFromKeyPress(event)),
+      [onKeyDown],
+    );
+
     return (
       <EditingTextInput
         ref={inputRef}
@@ -73,6 +84,7 @@ export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorPro
         initialValue={initialValue}
         onChangeText={onChangeText}
         onSelectionChange={handleSelectionChange}
+        onKeyPress={onKeyDown ? handleKeyPress : undefined}
         onFocus={onFocus}
         onBlur={onBlur}
         onPasteImages={onPasteImages}
