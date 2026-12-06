@@ -32,6 +32,7 @@ describe("resolveThemeCatalog", () => {
       theme: "dark",
       pluginThemes: [PLUGIN_THEME],
       selectedPluginTheme: null,
+      isPluginThemePainted: false,
       labelForBuiltIn: (name) => `label:${name}`,
       onSelectBuiltIn: (name) => selected.push(`built-in:${name}`),
       onSelectPlugin: (option) => selected.push(`plugin:${option.id}`),
@@ -60,6 +61,7 @@ describe("resolveThemeCatalog", () => {
       theme: "plugin",
       pluginThemes: [PLUGIN_THEME],
       selectedPluginTheme: PLUGIN_THEME,
+      isPluginThemePainted: true,
       labelForBuiltIn: (name) => name,
       onSelectBuiltIn: () => undefined,
       onSelectPlugin: () => undefined,
@@ -72,6 +74,7 @@ describe("resolveThemeCatalog", () => {
       theme: "plugin",
       pluginThemes: [],
       selectedPluginTheme: null,
+      isPluginThemePainted: false,
       labelForBuiltIn: (name) => name,
       onSelectBuiltIn: (name) => selected.push(name),
       onSelectPlugin: () => undefined,
@@ -81,6 +84,19 @@ describe("resolveThemeCatalog", () => {
     ]);
     missingPlugin.find((option) => option.id === "auto")?.select();
     expect(selected).toEqual(["auto"]);
+  });
+
+  it("ticks no theme while a saved plugin theme paints before its host loads", () => {
+    const options = resolveThemeCatalog({
+      theme: "plugin",
+      pluginThemes: [],
+      selectedPluginTheme: null,
+      isPluginThemePainted: true,
+      labelForBuiltIn: (name) => name,
+      onSelectBuiltIn: () => undefined,
+      onSelectPlugin: () => undefined,
+    });
+    expect(options.filter((option) => option.selected)).toEqual([]);
   });
 
   it("maps auto and missing plugin fallback to system chrome appearance across Light -> Dark -> System", () => {

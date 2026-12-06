@@ -10,7 +10,11 @@ import {
   parsePluginThemeContribution,
   rememberPluginThemeHost,
 } from "./themes";
-import { savedPluginThemeFor, savedThemeStandIn } from "./themes/saved-theme";
+import {
+  parseSavedPluginTheme,
+  savedPluginThemeFor,
+  savedThemeStandIn,
+} from "./themes/saved-theme";
 import { toPluginTheme } from "./theme";
 import type { InstalledPlugin } from "./types";
 
@@ -378,7 +382,8 @@ describe("collectPluginThemes", () => {
   it("paints the saved theme until its host's catalog loads", () => {
     const option = collectPluginThemes([installed("host-a", [MOCHA])], SUPPORTED)[0];
     const saved = savedPluginThemeFor(option);
-    expect(saved).toMatchObject({ id: option.id, serverId: "host-a" });
+    expect(saved).toEqual({ id: option.id, serverId: "host-a", contribution: MOCHA });
+    expect(parseSavedPluginTheme(JSON.stringify(saved))).toEqual(saved);
     expect(buildPluginTheme(saved.contribution)).toEqual(option.theme);
 
     const standIn = (catalogStatus: "loading" | "ready" | "error", pluginThemeId = option.id) =>
@@ -389,5 +394,20 @@ describe("collectPluginThemes", () => {
     // A loaded catalog decides, so a removed theme falls back instead of sticking.
     expect(standIn("ready")).toBeNull();
     expect(standIn("loading", "other/theme/x")).toBeNull();
+  });
+
+  it("reads a missing, corrupt or outdated saved theme as none", () => {
+    expect(parseSavedPluginTheme(null)).toBeNull();
+    expect(parseSavedPluginTheme("{not json")).toBeNull();
+    expect(parseSavedPluginTheme(JSON.stringify({ id: "x", serverId: "host-a" }))).toBeNull();
+    expect(
+      parseSavedPluginTheme(
+        JSON.stringify({
+          id: "x",
+          serverId: "host-a",
+          contribution: { ...MOCHA, colors: { ...MOCHA.colors, background: "red" } },
+        }),
+      ),
+    ).toBeNull();
   });
 });

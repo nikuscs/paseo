@@ -14,14 +14,12 @@ import {
   useAppSettings,
   type AppSettings,
 } from "@/hooks/use-settings";
-import { usePluginCatalogStatus } from "@/plugins/registry";
 import {
-  buildPluginTheme,
   rememberPluginThemeHost,
   usePluginThemeCatalog,
   type PluginThemeOption,
 } from "@/plugins/themes";
-import { savedThemeStandIn, useSavedPluginTheme } from "@/plugins/themes/saved-theme";
+import { useSavedThemeStandIn } from "@/plugins/themes/saved-theme";
 import type { Theme } from "@/styles/theme";
 import { PLUGIN_THEME_NAMES, PLUGIN_THEME_PREFERENCE, THEME_TO_UNISTYLES } from "@/styles/theme";
 import { applyAppearance } from "./apply";
@@ -31,7 +29,7 @@ interface ContributedThemes {
   options: PluginThemeOption[];
   selected: PluginThemeOption | null;
   /** A plugin theme is painted: the selected one, or the saved one while its host loads. */
-  painted: boolean;
+  isPluginThemePainted: boolean;
   select: (option: PluginThemeOption) => void;
 }
 
@@ -73,23 +71,14 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
 
   // Boot paints the last plugin theme until its host's catalog loads, instead of flashing the
   // default theme first.
-  const savedTheme = useSavedPluginTheme();
-  const { save: saveTheme } = savedTheme;
-  const savedCatalogStatus = usePluginCatalogStatus(savedTheme.saved?.serverId ?? "");
-  const standIn = savedThemeStandIn({
-    pluginThemeId: settings.theme === PLUGIN_THEME_PREFERENCE ? settings.pluginThemeId : null,
-    saved: savedTheme.saved,
-    catalogStatus: savedCatalogStatus,
-  });
-  const standInContribution = selected ? null : (standIn?.contribution ?? null);
-  const pluginTheme = useMemo(
-    () => selected?.theme ?? (standInContribution ? buildPluginTheme(standInContribution) : null),
-    [selected, standInContribution],
-  );
+  const pluginThemeId = settings.theme === PLUGIN_THEME_PREFERENCE ? settings.pluginThemeId : null;
+  const { state: standInState, save: saveTheme } = useSavedThemeStandIn(pluginThemeId);
+  const standInTheme = standInState.status === "ready" ? standInState.theme : null;
+  const pluginTheme = selected?.theme ?? standInTheme;
   useEffect(() => {
     if (selected) saveTheme(selected);
   }, [saveTheme, selected]);
-  const loading = isLoading || savedTheme.isLoading;
+  const loading = isLoading || standInState.status === "loading";
 
   const contentMaxWidth = resolveContentMaxWidth(settings);
   useEffect(() => {
@@ -128,10 +117,10 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     },
     [updateSettings],
   );
-  const painted = pluginTheme !== null;
+  const isPluginThemePainted = pluginTheme !== null;
   const value = useMemo(
-    () => ({ options, selected, painted, select }),
-    [options, selected, painted, select],
+    () => ({ options, selected, isPluginThemePainted, select }),
+    [options, selected, isPluginThemePainted, select],
   );
 
   // The first settings load changes appearance keys. Mount screens only after applying it

@@ -27,7 +27,7 @@ import {
 import { useInstalledPlugins } from "../registry";
 import type { InstalledPlugin } from "../types";
 
-const contributionSchema: z.ZodType<PluginThemeContribution> = z.strictObject({
+export const pluginThemeContributionSchema: z.ZodType<PluginThemeContribution> = z.strictObject({
   id: z.string(),
   name: z.union([z.string().trim().min(1).max(60), z.custom<PluginMessage>(isPluginMessage)]),
   appearance: z.enum(["light", "dark"]),
@@ -65,7 +65,7 @@ interface PluginThemeTarget {
 }
 
 export function parsePluginThemeContribution(value: unknown): PluginThemeContribution {
-  return contributionSchema.parse(value);
+  return pluginThemeContributionSchema.parse(value);
 }
 
 function buildDarkPluginTheme(contribution: PluginThemeContribution): Theme {

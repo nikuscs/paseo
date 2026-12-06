@@ -698,12 +698,12 @@ function ProvidersWrapper({ children }: { children: ReactNode }) {
 
 function DesktopWindowControlsSync() {
   const { settings, isLoading } = useAppSettings();
-  const { painted: paintsPluginTheme } = useContributedThemes();
+  const { isPluginThemePainted } = useContributedThemes();
   const { theme } = useUnistyles();
   const surface0 = theme.colors.surface0;
   const appearance = resolveWindowChromeAppearance({
     theme: settings.theme,
-    hasContributedTheme: paintsPluginTheme,
+    hasContributedTheme: isPluginThemePainted,
     colorScheme: theme.colorScheme,
   });
 
