@@ -5,6 +5,9 @@ import { StyleSheet } from "react-native-unistyles";
 import { HEADER_INNER_HEIGHT, HEADER_INNER_HEIGHT_MOBILE } from "@/constants/layout";
 import { DensityIcon } from "@/components/ui/density-icon";
 import { Shortcut } from "@/components/ui/shortcut";
+import { useSidebarRowDensity } from "@/components/sidebar/display-preferences/model";
+import type { SidebarRowDensity } from "@/components/sidebar/display-preferences/row-density";
+import { sidebarRowMetrics } from "@/components/sidebar/sidebar-row-metrics";
 import { density, densityIconBox } from "@/styles/density";
 import type { ShortcutKey } from "@/utils/format-shortcut";
 
@@ -24,7 +27,8 @@ interface SidebarHeaderRowProps {
    * "header" (default): a sidebar-height row with its own bottom separator —
    * the lone header at the top of a sidebar (settings "Back to workspace").
    * "compact": a row with no separator, for entries that
-   * sit in a header group whose wrapper owns the single divider.
+   * sit in a header group whose wrapper owns the single divider. It follows the sidebar row
+   * density, so the nav rows tighten with the workspace rows under them.
    * "inline": a full-width row with no inset, for a row inside a padded container such as the
    * sidebar footer.
    */
@@ -61,6 +65,7 @@ export function SidebarHeaderRow({
   const handlePressOut = useCallback(() => setIsPressed(false), []);
   const isHighlighted = isHovered || isActive;
   const iconSize = variant === "header" ? "md" : "sm";
+  const rowDensity = useSidebarRowDensity();
 
   let right = trailing ?? null;
   if (right === null && shortcutKeys && isHovered) {
@@ -85,7 +90,7 @@ export function SidebarHeaderRow({
           accessibilityLabel={accessibilityLabel ?? label}
           accessibilityState={isActive ? SELECTED_STATE : undefined}
           aria-selected={isActive}
-          style={styles.button}
+          style={getButtonStyle(variant, rowDensity)}
         >
           {icon ? (
             <DensityIcon
@@ -142,9 +147,6 @@ const styles = StyleSheet.create((theme) => ({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    // Same row geometry as the settings sidebar items. Shorter than the header
-    // strip so the hover highlight clears the strip's bottom separator.
-    minHeight: density.tightRowHeight,
     borderRadius: theme.borderRadius.lg,
   },
   rowHighlighted: {
@@ -160,11 +162,19 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[2],
+    // Same row geometry as the settings sidebar items, and the row's height. Shorter than the
+    // header strip so the hover highlight clears the strip's bottom separator.
     minHeight: density.tightRowHeight,
     paddingVertical: theme.spacing[1],
     // Match the project rows' inner padding so the icons align on one vertical
     // edge with the list below.
     paddingHorizontal: theme.spacing[2],
+  },
+  // The workspace rows' height and padding at that density. Their gutter stays theirs: these rows
+  // sit flush in their group at every density.
+  buttonDensity: (rowDensity: SidebarRowDensity) => {
+    const { minHeight, paddingVertical } = sidebarRowMetrics(theme, rowDensity).row;
+    return { minHeight, paddingVertical };
   },
   iconSpacer: { width: densityIconBox("md"), height: densityIconBox("md") },
   iconSpacerCompact: { width: densityIconBox("sm"), height: densityIconBox("sm") },
@@ -194,4 +204,10 @@ function getContainerStyle(variant: SidebarHeaderRowVariant) {
     case "inline":
       return styles.containerInline;
   }
+}
+
+function getButtonStyle(variant: SidebarHeaderRowVariant, rowDensity: SidebarRowDensity) {
+  // Comfortable lays nothing over the row, so it keeps the base box as is.
+  if (variant !== "compact" || rowDensity === "comfortable") return styles.button;
+  return [styles.button, styles.buttonDensity(rowDensity)];
 }
