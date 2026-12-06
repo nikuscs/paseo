@@ -10,8 +10,6 @@ import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
 
 interface OpenWorkspaceFileFromExplorerInput {
   filePath: string;
-  lineStart?: number;
-  lineEnd?: number;
   persistenceKey: string | null;
   openWorkspaceTabInFocusedPane: (
     workspaceKey: string,
@@ -25,11 +23,7 @@ export function openWorkspaceFileFromExplorer(input: OpenWorkspaceFileFromExplor
   if (!input.persistenceKey) {
     return;
   }
-  const location = normalizeWorkspaceFileLocation({
-    path: input.filePath,
-    lineStart: input.lineStart,
-    lineEnd: input.lineEnd,
-  });
+  const location = normalizeWorkspaceFileLocation({ path: input.filePath });
   if (!location) {
     return;
   }

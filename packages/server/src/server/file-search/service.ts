@@ -19,7 +19,7 @@ const SEARCH_MAX_COLUMNS = 10_000;
 type SearchInput = Omit<FileSearchRequest, "type" | "requestId"> & { signal?: AbortSignal };
 type SearchResult = Pick<FileSearchResponse["payload"], "files" | "totalMatches" | "truncated">;
 
-export interface SearchCommand {
+interface SearchCommand {
   command: "rg" | "git";
   args: string[];
   cwd: string;
@@ -27,7 +27,7 @@ export interface SearchCommand {
   onStdoutLine(line: string): void;
 }
 
-export interface SearchCommandResult {
+interface SearchCommandResult {
   exitCode: number | null;
   stderr: string;
 }
@@ -36,7 +36,7 @@ export interface SearchCommandRunner {
   run(command: SearchCommand): Promise<SearchCommandResult>;
 }
 
-export interface SearchWorkspaceFilesOptions {
+interface SearchWorkspaceFilesOptions {
   runner?: SearchCommandRunner;
   timeoutMs?: number;
 }

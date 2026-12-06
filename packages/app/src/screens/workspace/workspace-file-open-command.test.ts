@@ -60,29 +60,4 @@ describe("file search destination", () => {
     openFile("existing.ts");
     expect(usePanelStore.getState().mobilePanel.target).toBe("file-explorer");
   });
-
-  it("opens a search match with its target line", () => {
-    openWorkspaceFileFromExplorer({
-      filePath: "src/search.ts",
-      lineStart: 42,
-      lineEnd: 42,
-      persistenceKey: workspaceKey,
-      openWorkspaceTabInFocusedPane: (key, target, placement) => {
-        expect(target).toEqual({
-          kind: "file",
-          path: "src/search.ts",
-          lineStart: 42,
-          lineEnd: 42,
-        });
-        return useWorkspaceLayoutStore
-          .getState()
-          .openTab({ workspaceKey: key, target, placement, intent: "reveal" });
-      },
-      revealWorkspaceTab,
-    });
-
-    expect(useWorkspaceLayoutStore.getState().sheetsByWorkspace[workspaceKey]).toMatchObject([
-      { tab: { target: { kind: "file", path: "src/search.ts", lineStart: 42, lineEnd: 42 } } },
-    ]);
-  });
 });
