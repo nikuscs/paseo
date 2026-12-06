@@ -6,6 +6,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { getDownloadableFileInfo, listDirectoryEntries, readExplorerFile } from "./service.js";
 import { isPlatform } from "../../test-utils/platform.js";
+import { initRepoWithGitignore, listIgnoredNames } from "./test-utils/git-ignore.js";
 
 async function createTempDir(prefix: string): Promise<string> {
   return mkdtemp(path.join(os.tmpdir(), prefix));
@@ -100,6 +101,35 @@ describe.skipIf(isPlatform("win32"))("service POSIX-only", () => {
       expect(info.path).toBe("safe-link.txt");
       expect(info.fileName).toBe("safe-link.txt");
       expect(info.absolutePath).toBe(await realpath(target));
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("marks entries reached through a symlinked folder", async () => {
+    const root = await createTempDir("paseo-file-symlinked-");
+    try {
+      await initRepoWithGitignore(root, "*.log\n");
+      await mkdir(path.join(root, "real"));
+      await writeFile(path.join(root, "real", "debug.log"), "x");
+      await writeFile(path.join(root, "real", "main.ts"), "x");
+      await symlink(path.join(root, "real"), path.join(root, "linked"));
+
+      expect(await listIgnoredNames(root, "linked")).toEqual(["debug.log"]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  // Newlines and `:` are not valid in Windows file names.
+  it("matches names with newlines and pathspec magic", async () => {
+    const root = await createTempDir("paseo-file-odd-names-");
+    const names = ["new\nline.log", ":(top).log", ":!x", ":^x", ":(icase)x", "kept.ts"];
+    try {
+      await initRepoWithGitignore(root, "*.log\n");
+      for (const name of names) await writeFile(path.join(root, name), "x");
+
+      expect(await listIgnoredNames(root, ".")).toEqual([":(top).log", "new\nline.log"].sort());
     } finally {
       await rm(root, { recursive: true, force: true });
     }

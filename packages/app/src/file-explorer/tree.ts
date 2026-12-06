@@ -4,6 +4,7 @@ import { DIRECTORY_LISTING_INVALIDATED, type DirectoryListingResult } from "./di
 import {
   filterVisibleExplorerEntries,
   isExplorerEntryVisible,
+  isExplorerPathVisible,
   isHiddenExplorerPath,
   type ExplorerVisibility,
 } from "./visibility";
@@ -140,6 +141,13 @@ export async function restoreExpandedDirectories({
     }
   }
 
+  // Hidden folders are known by name, so they stay expanded even where the walk never reaches:
+  // under a collapsed parent or below the depth limit.
+  if (!visibility.showHiddenFiles) {
+    for (const path of persistedExpandedPaths) {
+      if (isHiddenExplorerPath(path) && !restoredPathSet.has(path)) restoredPaths.push(path);
+    }
+  }
   return restoredPaths;
 }
 
@@ -307,32 +315,6 @@ export async function revealExplorerEntry({
 export function isListedEntryGitIgnored(listing: DirectoryListingResult, name: string): boolean {
   if (!listing || listing === DIRECTORY_LISTING_INVALIDATED) return false;
   return listing.entries.some((entry) => entry.name === name && entry.ignored === true);
-}
-
-/**
- * Whether the tree can show `path`: no folder on the way to it is filtered out. A folder whose
- * parent listing is not cached counts as visible, since nothing says otherwise.
- */
-function isExplorerPathVisible({
-  path,
-  directories,
-  visibility,
-}: {
-  path: string;
-  directories: ReadonlyMap<string, ExplorerDirectory>;
-  visibility: ExplorerVisibility;
-}): boolean {
-  if (path === ".") return true;
-  if (!visibility.showHiddenFiles && isHiddenExplorerPath(path)) return false;
-  if (visibility.showGitIgnoredFiles) return true;
-  const segments = path.split("/");
-  return segments.every((_, index) => {
-    const ancestorPath = segments.slice(0, index + 1).join("/");
-    const entry = directories
-      .get(parentExplorerPath(ancestorPath))
-      ?.entries.find((candidate) => candidate.path === ancestorPath);
-    return entry?.ignored !== true;
-  });
 }
 
 /**

@@ -86,11 +86,7 @@ import {
   DIRECTORY_LISTING_INVALIDATED,
   type DirectoryListingResult,
 } from "@/file-explorer/directory-listings";
-import {
-  isHiddenExplorerPath,
-  selectExplorerVisibility,
-  type ExplorerVisibility,
-} from "@/file-explorer/visibility";
+import { selectExplorerVisibility, type ExplorerVisibility } from "@/file-explorer/visibility";
 import { extraMutedIconColorMapping } from "@/components/ui/icon-color";
 import { useShallow } from "zustand/shallow";
 import {
@@ -1828,18 +1824,11 @@ async function initializeExplorer({
         setCurrentPath: false,
       }),
   });
-  const hiddenPersistedPaths = visibility.showHiddenFiles
-    ? []
-    : Array.from(persistedExpandedPaths).filter(isHiddenExplorerPath);
-  const restoredPathsWithHidden =
-    restoredPaths === DIRECTORY_LISTING_INVALIDATED
-      ? DIRECTORY_LISTING_INVALIDATED
-      : [...restoredPaths, ...hiddenPersistedPaths];
   setExpandedPathsForWorkspace(workspaceStateKey, (currentPaths) =>
     reconcileRestoredExpandedPaths({
       persistedExpandedPaths,
       currentExpandedPaths: new Set(currentPaths),
-      restoredExpandedPaths: restoredPathsWithHidden,
+      restoredExpandedPaths: restoredPaths,
     }),
   );
 }

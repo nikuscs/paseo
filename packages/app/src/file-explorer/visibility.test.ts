@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ExplorerEntry } from "@/stores/session-store";
-import { filterVisibleExplorerEntries, isHiddenExplorerPath } from "./visibility";
+import {
+  filterVisibleExplorerEntries,
+  isExplorerPathVisible,
+  isHiddenExplorerPath,
+} from "./visibility";
 
 function makeEntry(name: string, kind: ExplorerEntry["kind"]): ExplorerEntry {
   return {
@@ -59,5 +63,32 @@ describe("file explorer visibility", () => {
     expect(isHiddenExplorerPath("src/components")).toBe(false);
     expect(isHiddenExplorerPath(".git")).toBe(true);
     expect(isHiddenExplorerPath("src/.cache/output.json")).toBe(true);
+  });
+
+  it("hides a path when any folder on the way to it is filtered out", () => {
+    const directories = new Map([
+      [".", { path: ".", entries: [{ ...makeEntry("dist", "directory"), ignored: true }] }],
+      [
+        "dist",
+        { path: "dist", entries: [{ ...makeEntry("assets", "directory"), path: "dist/assets" }] },
+      ],
+    ]);
+    const hideIgnored = { showHiddenFiles: false, showGitIgnoredFiles: false };
+
+    expect(isExplorerPathVisible({ path: ".", directories, visibility: hideIgnored })).toBe(true);
+    expect(
+      isExplorerPathVisible({ path: "dist/assets", directories, visibility: hideIgnored }),
+    ).toBe(false);
+    expect(isExplorerPathVisible({ path: ".cache", directories, visibility: hideIgnored })).toBe(
+      false,
+    );
+    expect(isExplorerPathVisible({ path: "src", directories, visibility: hideIgnored })).toBe(true);
+    expect(
+      isExplorerPathVisible({
+        path: "dist/assets",
+        directories,
+        visibility: { showHiddenFiles: true, showGitIgnoredFiles: true },
+      }),
+    ).toBe(true);
   });
 });

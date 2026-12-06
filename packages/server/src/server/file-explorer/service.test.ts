@@ -7,7 +7,6 @@ import {
   readFile,
   rm,
   stat,
-  symlink,
   truncate,
   writeFile,
 } from "node:fs/promises";
@@ -15,6 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { runGitCommand, snapshotGitCommandRuntimeMetrics } from "../../utils/run-git-command.js";
+import { commitAll, initRepoWithGitignore, listIgnoredNames } from "./test-utils/git-ignore.js";
 import {
   createExplorerEntry,
   deleteExplorerEntry,
@@ -806,37 +806,10 @@ describe("file explorer service", () => {
     }
   });
 
-  async function listIgnored(root: string, relativePath: string): Promise<string[]> {
-    const listed = await listDirectoryEntries({ root, relativePath });
-    const marked = await markGitIgnoredEntries({
-      root,
-      directoryPath: listed.path,
-      entries: listed.entries,
-    });
-    return marked
-      .filter((entry) => entry.ignored)
-      .map((entry) => entry.name)
-      .sort();
-  }
-
-  async function initRepo(directory: string, gitignore: string): Promise<void> {
-    await mkdir(directory, { recursive: true });
-    await runGitCommand(["init", "-q"], { cwd: directory });
-    await writeFile(path.join(directory, ".gitignore"), gitignore);
-  }
-
-  async function commitAll(directory: string): Promise<void> {
-    await runGitCommand(["add", "-A"], { cwd: directory });
-    await runGitCommand(
-      ["-c", "user.email=test@example.com", "-c", "user.name=test", "commit", "-qm", "init"],
-      { cwd: directory },
-    );
-  }
-
   it("marks the entries Git ignores and leaves tracked and plain entries unmarked", async () => {
     const root = await createTempDir("paseo-file-ignored-");
     try {
-      await initRepo(root, "build/\n*.log\ntracked.log\n");
+      await initRepoWithGitignore(root, "build/\n*.log\ntracked.log\n");
       await mkdir(path.join(root, "build"));
       await writeFile(path.join(root, "build", "out.js"), "x");
       await mkdir(path.join(root, "src"));
@@ -845,9 +818,9 @@ describe("file explorer service", () => {
       await writeFile(path.join(root, "tracked.log"), "x");
       await runGitCommand(["add", "-f", "tracked.log"], { cwd: root });
 
-      expect(await listIgnored(root, ".")).toEqual(["build", "debug.log"]);
+      expect(await listIgnoredNames(root, ".")).toEqual(["build", "debug.log"]);
       // Everything under an ignored folder is ignored too.
-      expect(await listIgnored(root, "build")).toEqual(["out.js"]);
+      expect(await listIgnoredNames(root, "build")).toEqual(["out.js"]);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -856,14 +829,14 @@ describe("file explorer service", () => {
   it("leaves a folder unmarked when a negation keeps part of it", async () => {
     const root = await createTempDir("paseo-file-negated-");
     try {
-      await initRepo(root, "dist/*\n!dist/keep\nbuild/\n");
+      await initRepoWithGitignore(root, "dist/*\n!dist/keep\nbuild/\n");
       await mkdir(path.join(root, "dist"));
       await writeFile(path.join(root, "dist", "keep"), "x");
       await writeFile(path.join(root, "dist", "out.js"), "x");
       await mkdir(path.join(root, "build"));
 
-      expect(await listIgnored(root, ".")).toEqual(["build"]);
-      expect(await listIgnored(root, "dist")).toEqual(["out.js"]);
+      expect(await listIgnoredNames(root, ".")).toEqual(["build"]);
+      expect(await listIgnoredNames(root, "dist")).toEqual(["out.js"]);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -872,9 +845,9 @@ describe("file explorer service", () => {
   it("leaves the entries of a .git folder unmarked", async () => {
     const root = await createTempDir("paseo-file-git-internals-");
     try {
-      await initRepo(root, "*\n");
+      await initRepoWithGitignore(root, "*\n");
 
-      expect(await listIgnored(root, ".git")).toEqual([]);
+      expect(await listIgnoredNames(root, ".git")).toEqual([]);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -899,16 +872,16 @@ describe("file explorer service", () => {
   it("asks each repository under a workspace root that is not a repository", async () => {
     const root = await createTempDir("paseo-file-multi-repo-");
     try {
-      await initRepo(path.join(root, "repo-a"), "dist/\n");
+      await initRepoWithGitignore(path.join(root, "repo-a"), "dist/\n");
       await mkdir(path.join(root, "repo-a", "dist"));
       await mkdir(path.join(root, "repo-a", "src"));
-      await initRepo(path.join(root, "repo-b"), "*.log\n");
+      await initRepoWithGitignore(path.join(root, "repo-b"), "*.log\n");
       await writeFile(path.join(root, "repo-b", "debug.log"), "x");
       await writeFile(path.join(root, "repo-b", "main.ts"), "x");
 
-      expect(await listIgnored(root, ".")).toEqual([]);
-      expect(await listIgnored(root, "repo-a")).toEqual(["dist"]);
-      expect(await listIgnored(root, "repo-b")).toEqual(["debug.log"]);
+      expect(await listIgnoredNames(root, ".")).toEqual([]);
+      expect(await listIgnoredNames(root, "repo-a")).toEqual(["dist"]);
+      expect(await listIgnoredNames(root, "repo-b")).toEqual(["debug.log"]);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -917,12 +890,12 @@ describe("file explorer service", () => {
   it("applies a nested repository's own rules inside it", async () => {
     const root = await createTempDir("paseo-file-nested-repo-");
     try {
-      await initRepo(root, "*.log\n");
-      await initRepo(path.join(root, "nested"), "keep.txt\n");
+      await initRepoWithGitignore(root, "*.log\n");
+      await initRepoWithGitignore(path.join(root, "nested"), "keep.txt\n");
       await writeFile(path.join(root, "nested", "keep.txt"), "x");
       await writeFile(path.join(root, "nested", "other.log"), "x");
 
-      expect(await listIgnored(root, "nested")).toEqual(["keep.txt"]);
+      expect(await listIgnoredNames(root, "nested")).toEqual(["keep.txt"]);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -932,9 +905,9 @@ describe("file explorer service", () => {
     const root = await createTempDir("paseo-file-submodule-");
     const source = await createTempDir("paseo-file-submodule-source-");
     try {
-      await initRepo(source, "gen/\n");
+      await initRepoWithGitignore(source, "gen/\n");
       await commitAll(source);
-      await initRepo(root, "*.log\n");
+      await initRepoWithGitignore(root, "*.log\n");
       await runGitCommand(
         ["-c", "protocol.file.allow=always", "submodule", "add", "-q", source, "sub"],
         { cwd: root },
@@ -943,48 +916,23 @@ describe("file explorer service", () => {
       await writeFile(path.join(root, "sub", "notes.log"), "x");
       await writeFile(path.join(root, "debug.log"), "x");
 
-      expect(await listIgnored(root, ".")).toEqual(["debug.log"]);
-      expect(await listIgnored(root, "sub")).toEqual(["gen"]);
+      expect(await listIgnoredNames(root, ".")).toEqual(["debug.log"]);
+      expect(await listIgnoredNames(root, "sub")).toEqual(["gen"]);
     } finally {
       await rm(root, { recursive: true, force: true });
       await rm(source, { recursive: true, force: true });
     }
   });
 
-  it("marks entries reached through a symlinked folder", async () => {
-    const root = await createTempDir("paseo-file-symlinked-");
-    try {
-      await initRepo(root, "*.log\n");
-      await mkdir(path.join(root, "real"));
-      await writeFile(path.join(root, "real", "debug.log"), "x");
-      await writeFile(path.join(root, "real", "main.ts"), "x");
-      await symlink(path.join(root, "real"), path.join(root, "linked"));
-
-      expect(await listIgnored(root, "linked")).toEqual(["debug.log"]);
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
-  });
-
-  it("matches names with spaces, unicode, newlines and pathspec magic", async () => {
+  it("matches names with spaces and unicode", async () => {
     const root = await createTempDir("paseo-file-odd-names-");
-    const names = [
-      "sp ace.log",
-      "ünï.log",
-      "new\nline.log",
-      ":(top).log",
-      ":!x",
-      ":^x",
-      ":(icase)x",
-    ];
     try {
-      await initRepo(root, "*.log\n");
-      for (const name of names) await writeFile(path.join(root, name), "x");
-      await writeFile(path.join(root, "kept.ts"), "x");
+      await initRepoWithGitignore(root, "*.log\n");
+      for (const name of ["sp ace.log", "ünï.log", "kept.ts"]) {
+        await writeFile(path.join(root, name), "x");
+      }
 
-      expect(await listIgnored(root, ".")).toEqual(
-        [":(top).log", "new\nline.log", "sp ace.log", "ünï.log"].sort(),
-      );
+      expect(await listIgnoredNames(root, ".")).toEqual(["sp ace.log", "ünï.log"].sort());
     } finally {
       await rm(root, { recursive: true, force: true });
     }

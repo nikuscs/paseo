@@ -74,19 +74,21 @@ const INTEGRATION_TEST_SUFFIX_EXTENSIONS = "java|kt|kts|scala|groovy";
 // `test_foo` modules: pytest, Ruby minitest, C and C++ harnesses, OCaml.
 const TEST_PREFIX_EXTENSIONS = "py|rb|c|cc|cpp|cxx|ml";
 
-// `spec` also names data and documents (openapi.spec.yaml, schema_spec.json), so a spec-named
-// file only counts when it is code.
-const NOT_CODE_EXTENSION = "(?!(ya?ml|json|md|mdx|txt|toml|xml|html)$)";
+// Data and documents named like tests are not tests (openapi.spec.yaml, schema_spec.json,
+// fixtures.test.json): a test or spec name only counts when the final extension is code.
+const DATA_EXTENSION = "ya?ml|json|md|mdx|txt|toml|xml|html";
 
 const TEST_FILE_NAME_PATTERNS: readonly RegExp[] = [
-  // foo.test.ts, foo.test-d.ts (type tests), foo.e2e.ts, foo.cy.ts (Cypress)
-  /\.(test(-d)?|e2e|cy)(\.[^.]+)+$/i,
-  // foo.spec.jsx, foo.spec-d.ts, foo.spec.ts.snap
-  new RegExp(`\\.spec(-d)?\\.${NOT_CODE_EXTENSION}[^.]+(\\.[^.]+)*$`, "i"),
+  // foo.test.ts, foo.spec.jsx, foo.test-d.ts (type tests), foo.spec.ts.snap, foo.e2e.ts
+  new RegExp(`^(?!.*\\.(${DATA_EXTENSION})$).*\\.(test|spec)(-d)?(\\.[^.]+)+$`, "i"),
+  new RegExp(`^(?!.*\\.(${DATA_EXTENSION})$).*\\.e2e(\\.[^.]+)+$`, "i"),
+  // Cypress loads only scripts: foo.cy.ts, foo.cy.jsx, foo.cy.mjs. `.cy.` also marks Welsh
+  // locale data (devise.cy.yml, messages.cy.xlf).
+  /\.cy\.[cm]?[jt]sx?$/i,
   // foo_test.go, foo_test.py, foo_test.clj, foo_tests.rs, foo_unittest.cc
   /_(tests?|unittest)\.[^.]+$/i,
   // foo_spec.rb, foo_spec.lua
-  new RegExp(`_spec\\.${NOT_CODE_EXTENSION}[^.]+$`, "i"),
+  new RegExp(`_spec\\.(?!(${DATA_EXTENSION})$)[^.]+$`, "i"),
   // test_foo.py, test_foo.rb, test_foo.cpp, test_foo.ml
   new RegExp(`^test_.+\\.(${TEST_PREFIX_EXTENSIONS})$`, "i"),
   // R testthat: test-foo.R, test_foo.R

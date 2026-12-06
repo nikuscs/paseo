@@ -247,6 +247,44 @@ describe("file explorer tree", () => {
     expect(expandedPaths).toEqual([".", "dist", "dist/assets", "src"]);
   });
 
+  it("keeps hidden folders expanded wherever they sit while hidden files are off", async () => {
+    const deepParent = "a/b/c/d/e";
+    const rootDirectory = {
+      path: ".",
+      entries: [
+        makeDirectoryEntry(".github", ".github"),
+        makeDirectoryEntry("collapsed", "collapsed"),
+        makeDirectoryEntry("a", "a"),
+      ],
+    };
+    const requestedPaths: string[] = [];
+
+    const expandedPaths = await restoreExpandedDirectories({
+      rootDirectory,
+      persistedExpandedPaths: new Set([
+        ".",
+        ".github",
+        "collapsed/.cache",
+        "a",
+        `${deepParent}/.hidden`,
+      ]),
+      visibility: { showHiddenFiles: false, showGitIgnoredFiles: true },
+      requestDirectoryListing: async (path) => {
+        requestedPaths.push(path);
+        return { path, entries: [] };
+      },
+    });
+
+    expect(requestedPaths).toEqual(["a"]);
+    expect(expandedPaths).toEqual([
+      ".",
+      ".github",
+      "a",
+      "collapsed/.cache",
+      `${deepParent}/.hidden`,
+    ]);
+  });
+
   it("lists the expanded git-ignored folders once they are shown", async () => {
     const rootDirectory = {
       path: ".",
