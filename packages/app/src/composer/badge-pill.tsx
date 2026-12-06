@@ -124,11 +124,11 @@ const styles = StyleSheet.create((theme) => ({
   label: {
     flexShrink: 1,
     // About 24 characters, then an ellipsis.
-    maxWidth: theme.fontSize.base * 13,
+    maxWidth: theme.fontSize.sm * 13,
     color: theme.colors.foreground,
     fontFamily: theme.fontFamily.ui,
-    fontSize: theme.fontSize.base,
+    fontSize: theme.fontSize.sm,
     fontWeight: theme.fontWeight.normal,
-    lineHeight: theme.fontSize.base,
+    lineHeight: theme.fontSize.sm,
   },
 }));

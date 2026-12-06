@@ -1,4 +1,11 @@
-import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from "react";
+import React, {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+} from "react";
 import type { NativeSyntheticEvent } from "react-native";
 import { StyleSheet as NativeStyleSheet } from "react-native";
 import {
@@ -9,11 +16,13 @@ import {
   type OnChangeSelectionEvent,
   type OnPasteImagesEvent,
 } from "react-native-enriched-html";
+import Storage from "expo-sqlite/kv-store";
 import { withUnistyles } from "react-native-unistyles";
 import type { ComposerBadgeSpec, ComposerTextRange } from "@/composer/mentions";
 import type { NativePastedFile } from "@/composer/native-pasted-image";
 import { reportNativeUserActivity } from "@/hooks/native-user-activity";
 import type { Theme } from "@/styles/theme";
+import { composerLineHeight } from "@/composer/badge-pill";
 import {
   createBadgeMemory,
   type ComposerEditorHandle,
@@ -33,8 +42,12 @@ import {
   type NativeComposerSegment,
 } from "./native-composer-document";
 
-// Badges remembered for this app session, so a restored draft shows its commands as badges.
-const badgeMemory = createBadgeMemory(null);
+// Badges by the text they send, kept across launches so a restored draft shows the same badges
+// (icons included) and its commands as badges.
+const badgeMemory = createBadgeMemory({
+  getItem: (key) => Storage.getItemSync(key),
+  setItem: (key, value) => Storage.setItemSync(key, value),
+});
 
 function badgesIn(segments: readonly NativeComposerSegment[]): ComposerBadgeSpec[] {
   return segments.flatMap((segment) => (segment.type === "badge" ? [segment.spec] : []));
@@ -51,6 +64,8 @@ function pastedFiles(event: NativeSyntheticEvent<OnPasteImagesEvent>): NativePas
 
 interface ComposerEditorNativeProps extends ComposerEditorProps {
   placeholderTextColor: string;
+  /** Web's composer line height, so badges have the same room above and below. */
+  lineHeight: number;
   themeName: string;
 }
 
@@ -77,6 +92,7 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
       autoFocus,
       style,
       testID,
+      lineHeight,
       themeName,
     },
     ref,
@@ -228,6 +244,12 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
       [onPasteImages],
     );
 
+    // The composer's text style is a subset the rich input supports.
+    const inputStyle = useMemo(
+      () => ({ ...(NativeStyleSheet.flatten(style) as EnrichedInputStyle), lineHeight }),
+      [lineHeight, style],
+    );
+
     return (
       <>
         {snapshots.renderer}
@@ -241,8 +263,7 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
           scrollEnabled={scrollEnabled}
           submitBehavior={submitBehavior}
           autoFocus={autoFocus}
-          // The composer's text style is a subset the rich input supports.
-          style={NativeStyleSheet.flatten(style) as EnrichedInputStyle}
+          style={inputStyle}
           // Plain text only: no Markdown-style shortcuts, link styling or @ mentions.
           textShortcuts={[]}
           linkRegex={null}
@@ -260,6 +281,7 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
 
 export const ComposerEditor = withUnistyles(ComposerEditorNative, (theme: Theme, rt) => ({
   placeholderTextColor: theme.colors.foregroundExtraMuted,
+  lineHeight: composerLineHeight(theme),
   themeName: rt.themeName ?? "default",
 }));
 

@@ -1,0 +1,112 @@
+diff --git a/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/common/spans/EnrichedImageSpan.kt b/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/common/spans/EnrichedImageSpan.kt
+index ba09436..231d5a2 100644
+--- a/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/common/spans/EnrichedImageSpan.kt
++++ b/node_modules/react-native-enriched-html/android/src/main/java/com/swmansion/enriched/common/spans/EnrichedImageSpan.kt
+@@ -44,8 +44,11 @@ open class EnrichedImageSpan :
+   ) {
+     val drawable = drawable
+     canvas.withSave {
+-      val transY = bottom - drawable.bounds.bottom - paint.fontMetricsInt.descent
+-      translate(x, transY.toFloat())
++      // Paseo: center on the font's glyph box around the baseline `y`.
++      val metrics = paint.fontMetricsInt
++      val center = (metrics.ascent + metrics.descent) / 2f
++      val transY = y + center - drawable.bounds.height() / 2f
++      translate(x, transY)
+       drawable.draw(this)
+     }
+   }
+@@ -69,17 +72,17 @@ open class EnrichedImageSpan :
+     val rect = d.bounds
+ 
+     if (fm != null) {
+-      val imageHeight = rect.bottom - rect.top
+-
+-      // We want the image bottom to sit on the baseline (0).
+-      // Therefore, the image top will be at: -imageHeight.
+-      val targetTop = -imageHeight
+-
+-      // Expand the line UPWARDS if the image is taller than the current font
+-      if (targetTop < fm.ascent) {
+-        fm.ascent = targetTop
+-        fm.top = targetTop
+-      }
++      // Paseo: the image is centered on the font's glyph box (see draw), so
++      // the line grows both ways when the image is taller than the font.
++      val metrics = paint.fontMetricsInt
++      val center = (metrics.ascent + metrics.descent) / 2f
++      val half = (rect.bottom - rect.top) / 2f
++      val targetTop = kotlin.math.floor(center - half).toInt()
++      val targetBottom = kotlin.math.ceil(center + half).toInt()
++      if (targetTop < fm.ascent) fm.ascent = targetTop
++      if (targetTop < fm.top) fm.top = targetTop
++      if (targetBottom > fm.descent) fm.descent = targetBottom
++      if (targetBottom > fm.bottom) fm.bottom = targetBottom
+     }
+ 
+     return rect.right
+diff --git a/node_modules/react-native-enriched-html/ios/interfaces/ImageAttachment.mm b/node_modules/react-native-enriched-html/ios/interfaces/ImageAttachment.mm
+index 491a207..cdfd267 100644
+--- a/node_modules/react-native-enriched-html/ios/interfaces/ImageAttachment.mm
++++ b/node_modules/react-native-enriched-html/ios/interfaces/ImageAttachment.mm
+@@ -62,14 +62,15 @@ - (CGRect)attachmentBoundsForTextContainer:(NSTextContainer *)textContainer
+     return baseBounds;
+   }
+ 
+-  // Extend the layout bounds below the baseline by the font's descender.
+-  // Without this, a line containing only the attachment has no descender space
+-  // below the baseline, but adding a text character introduces it — causing
+-  // the line height to jump.  By reserving descender space upfront the line
+-  // height stays consistent regardless of whether text is present.
+-  CGFloat descender = font.descender;
+-  return CGRectMake(baseBounds.origin.x, descender, baseBounds.size.width,
+-                    baseBounds.size.height - descender);
++  // Paseo: center the image on the font's glyph box, the way an inline badge
++  // sits in a line of text, instead of standing it on the baseline. The bounds
++  // still reach at least the font's descender so a line holding only the
++  // attachment keeps the height a line with text has.
++  CGFloat center = (font.ascender + font.descender) / 2;
++  CGFloat top = center + baseBounds.size.height / 2;
++  CGFloat bottom = MIN(font.descender, center - baseBounds.size.height / 2);
++  return CGRectMake(baseBounds.origin.x, bottom, baseBounds.size.width,
++                    top - bottom);
+ }
+ 
+ - (void)loadAsync {
+diff --git a/node_modules/react-native-enriched-html/ios/utils/AttachmentLayoutUtils.mm b/node_modules/react-native-enriched-html/ios/utils/AttachmentLayoutUtils.mm
+index ace6ee3..8406246 100644
+--- a/node_modules/react-native-enriched-html/ios/utils/AttachmentLayoutUtils.mm
++++ b/node_modules/react-native-enriched-html/ios/utils/AttachmentLayoutUtils.mm
+@@ -111,28 +111,17 @@ + (CGRect)frameForAttachment:(ImageAttachment *)attachment
+                       config:(EnrichedConfig *)config {
+   NSLayoutManager *layoutManager = textView.layoutManager;
+   NSTextContainer *textContainer = textView.textContainer;
+-  NSTextStorage *storage = textView.textStorage;
+-
+   NSRange glyphRange = [layoutManager glyphRangeForCharacterRange:range
+                                              actualCharacterRange:NULL];
+   CGRect glyphRect = [layoutManager boundingRectForGlyphRange:glyphRange
+                                               inTextContainer:textContainer];
+ 
+-  CGRect lineRect =
+-      [layoutManager lineFragmentRectForGlyphAtIndex:glyphRange.location
+-                                      effectiveRange:NULL];
+   CGSize attachmentSize = attachment.bounds.size;
+ 
+-  UIFont *font = [storage attribute:NSFontAttributeName
+-                            atIndex:range.location
+-                     effectiveRange:NULL];
+-  if (!font) {
+-    font = [config primaryFont];
+-  }
+-
+-  // Calculate (Baseline Alignment)
+-  CGFloat targetY =
+-      CGRectGetMaxY(lineRect) + font.descender - attachmentSize.height;
++  // Paseo: ImageAttachment reserves bounds whose top is the image's top
++  // (centered on the font's glyph box), so draw from the top of the glyph's
++  // laid-out rect instead of standing the image on the baseline.
++  CGFloat targetY = CGRectGetMinY(glyphRect);
+   CGRect rect =
+       CGRectMake(glyphRect.origin.x + textView.textContainerInset.left,
+                  targetY + textView.textContainerInset.top,

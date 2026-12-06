@@ -143,6 +143,13 @@ const patchedPackages = [
     patchPrefix: "node-pty+",
     cwd: "packages/server",
   },
+  // Inline images sit centered on the font's glyph box instead of standing on the baseline, so
+  // the composer's badge snapshots line up with the text around them the way web badges do.
+  // No upstream option for image alignment; keep while the composer uses this package.
+  {
+    nodeModulesPath: "node_modules/react-native-enriched-html",
+    patchPrefix: "react-native-enriched-html+",
+  },
 ];
 
 const installedPackages = patchedPackages.filter(({ nodeModulesPath }) =>
