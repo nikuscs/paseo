@@ -459,7 +459,7 @@ describe("footer icons", () => {
   });
 
   it("keeps Add project's shortcut badge in Settings", () => {
-    expect(sidebarFooterIconShortcutAction("add-project")).toBe("new-agent");
+    expect(sidebarFooterIconShortcutAction("add-project")).toBe("paseo/project.open");
     expect(sidebarFooterIconShortcutAction("hosts")).toBeNull();
   });
 });

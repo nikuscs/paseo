@@ -110,7 +110,7 @@ export function sidebarFooterIconLabelKey(id: SidebarFooterIconId): string {
 
 /** Shortcut action ids for the footer icons that have one, shared by the row and its settings. */
 const FOOTER_ICON_SHORTCUT_ACTIONS: Record<SidebarFooterIconId, string | null> = {
-  "add-project": "new-agent",
+  "add-project": "paseo/project.open",
   usage: null,
   hosts: null,
   help: null,
