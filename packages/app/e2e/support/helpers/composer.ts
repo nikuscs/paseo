@@ -527,41 +527,8 @@ export async function expectComposerDraftSelection(
   await expect
     .poll(() =>
       composerInput(page).evaluate((element) => {
-        if (element instanceof HTMLTextAreaElement || element instanceof HTMLInputElement) {
-          return [element.selectionStart, element.selectionEnd];
-        }
-        const domSelection = window.getSelection();
-        if (!domSelection || domSelection.rangeCount === 0) return null;
-        const range = domSelection.getRangeAt(0);
-        if (!element.contains(range.startContainer) || !element.contains(range.endContainer)) {
-          return null;
-        }
-        const pointOffset = (container: Node, containerOffset: number): number => {
-          const paragraphs = Array.from(element.querySelectorAll(":scope > p"));
-          if (paragraphs.length === 0) {
-            const prefix = document.createRange();
-            prefix.setStart(element, 0);
-            prefix.setEnd(container, containerOffset);
-            return prefix.toString().length;
-          }
-          let total = 0;
-          for (let i = 0; i < paragraphs.length; i += 1) {
-            const paragraph = paragraphs[i]!;
-            if (i > 0) total += 1;
-            if (paragraph === container || paragraph.contains(container)) {
-              const prefix = document.createRange();
-              prefix.setStart(paragraph, 0);
-              prefix.setEnd(container, containerOffset);
-              return total + prefix.toString().length;
-            }
-            total += paragraph.textContent?.length ?? 0;
-          }
-          return total;
-        };
-        return [
-          pointOffset(range.startContainer, range.startOffset),
-          pointOffset(range.endContainer, range.endOffset),
-        ];
+        const input = element as HTMLTextAreaElement;
+        return [input.selectionStart, input.selectionEnd];
       }),
     )
     .toEqual([start, end]);
@@ -653,7 +620,7 @@ export async function recordVisibleComposerGeometry(page: Page): Promise<void> {
       if (!running) return;
       for (const root of document.querySelectorAll('[data-testid="message-input-root"]')) {
         if (root.getClientRects().length === 0) continue;
-        const input = root.querySelector("textarea, [data-composer-input]");
+        const input = root.querySelector("textarea");
         if (input)
           frames.push({
             input: input.getBoundingClientRect().height,

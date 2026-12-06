@@ -539,39 +539,8 @@ export default function contribute(client) {
               composer.focus({ selection: { start: 0, end: 1 } }),
               composer.focus({ selection: { start: 2, end: 4 } }),
             ]);
-            const input = document.activeElement;
-            if (input instanceof HTMLTextAreaElement || input instanceof HTMLInputElement) {
-              return [input.selectionStart, input.selectionEnd];
-            }
-            const domSelection = window.getSelection();
-            if (!input || !domSelection || domSelection.rangeCount === 0) return null;
-            const range = domSelection.getRangeAt(0);
-            const paragraphs = Array.from(input.querySelectorAll(":scope > p"));
-            const pointOffset = (container: Node, containerOffset: number): number => {
-              if (paragraphs.length === 0) {
-                const prefix = document.createRange();
-                prefix.setStart(input, 0);
-                prefix.setEnd(container, containerOffset);
-                return prefix.toString().length;
-              }
-              let total = 0;
-              for (let i = 0; i < paragraphs.length; i += 1) {
-                const paragraph = paragraphs[i]!;
-                if (i > 0) total += 1;
-                if (paragraph === container || paragraph.contains(container)) {
-                  const prefix = document.createRange();
-                  prefix.setStart(paragraph, 0);
-                  prefix.setEnd(container, containerOffset);
-                  return total + prefix.toString().length;
-                }
-                total += paragraph.textContent?.length ?? 0;
-              }
-              return total;
-            };
-            return [
-              pointOffset(range.startContainer, range.startOffset),
-              pointOffset(range.endContainer, range.endOffset),
-            ];
+            const input = document.activeElement as HTMLTextAreaElement;
+            return [input.selectionStart, input.selectionEnd];
           });
           expect(selection).toEqual([2, 4]);
         }),
