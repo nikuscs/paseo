@@ -13,7 +13,7 @@ import type { ReactElement } from "react";
 import { createProjectViewKey } from "@/projects/workspace-structure";
 
 vi.hoisted(() => {
-  vi.stubGlobal("__DEV__", false);
+  (globalThis as unknown as { __DEV__: boolean }).__DEV__ = false;
 });
 
 const pathnameState = vi.hoisted(() => ({
@@ -187,10 +187,6 @@ function resetCounts(counts: RenderCounts): void {
   counts.rowSelection = {};
 }
 
-function incrementFrameCount(counts: RenderCounts): void {
-  counts.frame += 1;
-}
-
 function incrementRecord(record: Record<string, number>, key: string): void {
   record[key] = (record[key] ?? 0) + 1;
 }
@@ -260,7 +256,7 @@ function WorkspaceSelectionProbe({
 }
 
 function SidebarFrameProbe({ counts }: { counts: RenderCounts }): ReactElement {
-  incrementFrameCount(counts);
+  counts.frame += 1;
   const { projects } = useSidebarWorkspacesList({ hostFilters: [SERVER_ID] });
 
   return (

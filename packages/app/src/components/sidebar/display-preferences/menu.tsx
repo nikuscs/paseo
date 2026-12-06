@@ -641,7 +641,7 @@ function LabelFilterItem({
 type Preferences = ReturnType<typeof useSidebarDisplayPreferences>;
 
 /** One option row: its mark on the left, its label, and a check when it is the chosen one. */
-function OptionItem<Value extends string>({
+function OptionItem<Value extends string | number>({
   value,
   icon: Icon,
   label,
@@ -797,43 +797,17 @@ function RecentlyDonePage({ preferences }: { preferences: Preferences }): ReactE
   return (
     <>
       {SIDEBAR_RECENTLY_DONE_WINDOWS.map((minutes) => (
-        <RecentlyDoneItem
+        <OptionItem
           key={minutes}
-          minutes={minutes}
+          value={minutes}
+          icon={ThemedHourglass}
           label={t(recentlyDoneLabelKey(minutes), { count: minutes })}
           selected={minutes === preferences.recentlyDoneWindowMinutes}
           onSelect={preferences.setRecentlyDoneWindowMinutes}
+          testID={`sidebar-recently-done-${minutes}`}
         />
       ))}
     </>
-  );
-}
-
-function RecentlyDoneItem({
-  minutes,
-  label,
-  selected,
-  onSelect,
-}: {
-  minutes: SidebarRecentlyDoneWindowMinutes;
-  label: string;
-  selected: boolean;
-  onSelect: (minutes: SidebarRecentlyDoneWindowMinutes) => void;
-}): ReactElement {
-  const handleSelect = useCallback(() => onSelect(minutes), [minutes, onSelect]);
-  const leading = useMemo(
-    () => <ThemedHourglass size={OPTION_ICON_SIZE} uniProps={mutedIconMapping} />,
-    [],
-  );
-  return (
-    <MenuItem
-      selected={selected}
-      leading={leading}
-      onSelect={handleSelect}
-      testID={`sidebar-recently-done-${minutes}`}
-    >
-      {label}
-    </MenuItem>
   );
 }
 

@@ -11,19 +11,20 @@ function projectRow(page: Page, projectViewKey: string): Locator {
   return page.locator(`[data-testid="sidebar-project-row-${projectViewKey}"]`).first();
 }
 
-async function projectRowOrder(page: Page, projectViewKeys: string[]): Promise<string[] | null> {
-  const positions: Array<{ projectViewKey: string; y: number }> = [];
-  for (const projectViewKey of projectViewKeys) {
-    const box = await projectRow(page, projectViewKey).boundingBox();
-    if (!box) return null;
-    positions.push({ projectViewKey, y: box.y });
-  }
-  return positions.sort((a, b) => a.y - b.y).map((entry) => entry.projectViewKey);
-}
-
 async function expectProjectOrder(page: Page, projectViewKeys: string[], expected: string[]) {
   await expect
-    .poll(() => projectRowOrder(page, projectViewKeys), { timeout: REHYDRATE_TIMEOUT })
+    .poll(
+      async () => {
+        const positions: Array<{ projectViewKey: string; y: number }> = [];
+        for (const projectViewKey of projectViewKeys) {
+          const box = await projectRow(page, projectViewKey).boundingBox();
+          if (!box) return null;
+          positions.push({ projectViewKey, y: box.y });
+        }
+        return positions.sort((a, b) => a.y - b.y).map((entry) => entry.projectViewKey);
+      },
+      { timeout: REHYDRATE_TIMEOUT },
+    )
     .toEqual(expected);
 }
 

@@ -9,16 +9,6 @@ export interface WorkspaceAgentActivity {
   activityAt: Date;
 }
 
-function isActiveWorkspaceRootAgent(agent: Agent, agents: ReadonlyMap<string, Agent>): boolean {
-  const parentAgent = agent.parentAgentId ? agents.get(agent.parentAgentId) : undefined;
-  return Boolean(
-    !agent.archivedAt &&
-    !agent.background &&
-    agent.workspaceId &&
-    isWorkspaceRootAgent(agent, parentAgent),
-  );
-}
-
 function reconcileWorkspaceAgentActivity(
   activity: WorkspaceAgentActivity,
   latestActivityAt: Date,
@@ -57,7 +47,13 @@ export function buildWorkspaceAgentActivityIndex(
   const latestActivityAtByWorkspaceId = new Map<string, Date>();
 
   for (const agent of agents.values()) {
-    if (!isActiveWorkspaceRootAgent(agent, agents) || !agent.workspaceId) {
+    const parentAgent = agent.parentAgentId ? agents.get(agent.parentAgentId) : undefined;
+    if (
+      agent.archivedAt ||
+      agent.background ||
+      !agent.workspaceId ||
+      !isWorkspaceRootAgent(agent, parentAgent)
+    ) {
       continue;
     }
 

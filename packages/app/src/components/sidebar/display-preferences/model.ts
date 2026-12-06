@@ -17,11 +17,7 @@ import {
   type PluginWorkspaceRowBadgeItemGroup,
 } from "@/plugins/workspace-row-badge-items";
 import { DEFAULT_SIDEBAR_CHECKS_DISPLAY, type SidebarChecksDisplay } from "./checks-display";
-import {
-  recentlyDoneWindowMs,
-  resolveRecentlyDoneTickMs,
-  type SidebarRecentlyDoneWindowMinutes,
-} from "./recently-done";
+import type { SidebarRecentlyDoneWindowMinutes } from "./recently-done";
 import { DEFAULT_SIDEBAR_ROW_DENSITY, type SidebarRowDensity } from "./row-density";
 import { DEFAULT_SIDEBAR_ROW_ITEMS, type SidebarRowItem, type SidebarRowItems } from "./row-items";
 
@@ -279,21 +275,4 @@ export function useSidebarRowDensity(): SidebarRowDensity {
     settings: { sidebarRowDensity },
   } = useAppSettings();
   return sidebarRowDensity ?? DEFAULT_SIDEBAR_ROW_DENSITY;
-}
-
-/**
- * The "Recently done" window, resolved for the projection.
- *
- * `windowMs` is what the grouping needs and `tickIntervalMs` is what has to drive a timer so the
- * group empties itself; both fall out of the same setting, so they are answered together rather
- * than recomputed at each call site.
- */
-export function useRecentlyDoneWindow(): { windowMs: number; tickIntervalMs: number | null } {
-  const {
-    settings: { sidebarRecentlyDoneWindowMinutes },
-  } = useAppSettings();
-  return useMemo(() => {
-    const windowMs = recentlyDoneWindowMs(sidebarRecentlyDoneWindowMinutes);
-    return { windowMs, tickIntervalMs: resolveRecentlyDoneTickMs(windowMs) };
-  }, [sidebarRecentlyDoneWindowMinutes]);
 }

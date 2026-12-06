@@ -12,8 +12,6 @@ export type SidebarRecentlyDoneWindowMinutes = (typeof SIDEBAR_RECENTLY_DONE_WIN
 
 export const DEFAULT_SIDEBAR_RECENTLY_DONE_WINDOW: SidebarRecentlyDoneWindowMinutes = 0;
 
-const MS_PER_MINUTE = 60_000;
-
 /**
  * The group ages rows out on a timer rather than on a re-render, so the tick has to be short
  * enough that a row does not visibly overstay its window and long enough that a one-hour window
@@ -23,10 +21,6 @@ const MS_PER_MINUTE = 60_000;
  */
 const MIN_RECENTLY_DONE_TICK_MS = 5_000;
 const MAX_RECENTLY_DONE_TICK_MS = 60_000;
-
-export function recentlyDoneWindowMs(minutes: SidebarRecentlyDoneWindowMinutes): number {
-  return minutes * MS_PER_MINUTE;
-}
 
 /** `null` when nothing ages, which is what tells `useNowTick` not to schedule a timer at all. */
 export function resolveRecentlyDoneTickMs(windowMs: number): number | null {
