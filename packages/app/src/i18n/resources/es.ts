@@ -1583,6 +1583,7 @@ export const es: TranslationResources = {
       },
     },
   },
+  newAgent: en.newAgent,
   newWorkspace: {
     title: "Nuevo espacio de trabajo",
     create: "Crear",

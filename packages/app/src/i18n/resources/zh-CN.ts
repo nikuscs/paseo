@@ -1534,6 +1534,7 @@ export const zhCN: TranslationResources = {
       },
     },
   },
+  newAgent: en.newAgent,
   newWorkspace: {
     title: "新建 workspace",
     create: "创建",

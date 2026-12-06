@@ -1573,6 +1573,7 @@ export const ptBR: TranslationResources = {
       },
     },
   },
+  newAgent: en.newAgent,
   newWorkspace: {
     title: "Novo workspace",
     create: "Criar",

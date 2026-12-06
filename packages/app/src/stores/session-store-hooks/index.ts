@@ -51,6 +51,35 @@ export function useWorkspaceFields<T>(
   );
 }
 
+export interface WorkspaceSummary {
+  id: string;
+  name: string;
+  directory: string;
+}
+
+/** The named workspaces that exist and are not archiving, in the given order. */
+export function useWorkspaceSummaries(
+  serverId: string | null,
+  workspaceIds: readonly string[],
+): WorkspaceSummary[] {
+  return useStoreWithEqualityFn(
+    useSessionStore,
+    (state) =>
+      workspaceIds.flatMap((workspaceId) => {
+        const workspace = selectWorkspace(state, serverId, workspaceId);
+        if (!workspace || workspace.archivingAt) return [];
+        return [
+          {
+            id: workspace.id,
+            name: workspace.title ?? workspace.name,
+            directory: workspace.workspaceDirectory,
+          },
+        ];
+      }),
+    workspaceEqualityFns.deep,
+  );
+}
+
 export function useWorkspaceExists(serverId: string | null, workspaceId: string | null): boolean {
   return useStoreWithEqualityFn(
     useSessionStore,

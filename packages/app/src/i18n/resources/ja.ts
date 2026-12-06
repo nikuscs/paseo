@@ -1560,6 +1560,7 @@ export const ja: TranslationResources = {
       },
     },
   },
+  newAgent: en.newAgent,
   newWorkspace: {
     title: "新しいワークスペース",
     create: "作成",

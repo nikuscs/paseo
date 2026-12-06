@@ -1567,6 +1567,7 @@ export const ru: TranslationResources = {
       },
     },
   },
+  newAgent: en.newAgent,
   newWorkspace: {
     title: "Новое рабочее пространство",
     create: "Создать",

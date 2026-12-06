@@ -1556,6 +1556,13 @@ export const en = {
       },
     },
   },
+  newAgent: {
+    workspace: "Workspace",
+    workspaceTooltip: "Choose the workspace",
+    searchWorkspaces: "Search workspaces",
+    noWorkspaces: "No workspaces in this project.",
+    open: "Open",
+  },
   newWorkspace: {
     title: "New workspace",
     create: "Create",

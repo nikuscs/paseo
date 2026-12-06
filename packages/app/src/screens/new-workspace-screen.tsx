@@ -186,7 +186,7 @@ function buildFirstAgentContext(input: {
   };
 }
 
-interface NewWorkspaceScreenProps {
+export interface NewWorkspaceScreenProps {
   serverId: string;
   sourceDirectory?: string;
   projectId?: string;
@@ -855,7 +855,8 @@ interface NewWorkspaceInitialContextState {
   lastActiveProject: HostProjectListItem | null;
 }
 
-function useNewWorkspaceInitialContext({
+/** The host and project lists, preselecting the host and project of the last workspace. */
+export function useNewWorkspaceInitialContext({
   serverId,
   sourceDirectory: sourceDirectoryProp,
   projectId,

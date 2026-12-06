@@ -1549,6 +1549,7 @@ export const ar: TranslationResources = {
       },
     },
   },
+  newAgent: en.newAgent,
   newWorkspace: {
     title: "مساحة عمل جديدة",
     create: "يخلق",

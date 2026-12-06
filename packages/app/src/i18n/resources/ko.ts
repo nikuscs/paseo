@@ -1552,6 +1552,7 @@ export const ko: TranslationResources = {
       },
     },
   },
+  newAgent: en.newAgent,
   newWorkspace: {
     title: "새 워크스페이스",
     create: "생성",
