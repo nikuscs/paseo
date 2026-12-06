@@ -683,6 +683,11 @@ export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorPro
   },
 );
 
+/** The draft as it wraps on screen; this editor shows tags as typed. */
+export function composerLayoutText(text: string): string {
+  return text;
+}
+
 export type {
   ComposerEditorHandle,
   ComposerEditorKeyDownEvent,

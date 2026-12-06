@@ -127,7 +127,7 @@ export function segmentsToHtml(
   return `<html>\n${body}\n</html>`;
 }
 
-const BLOCK_TAGS = new Set(["p", "li", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6"]);
+const BLOCK_TAGS = new Set(["p", "li", "h1", "h2", "h3", "h4", "h5", "h6"]);
 
 /** Collects the editor's HTML into lines; a line is open between block tags. */
 class HtmlLines {
@@ -135,6 +135,7 @@ class HtmlLines {
   private line: NativeComposerSegment[] | null = null;
 
   text(text: string): void {
+    if (text.length === 0) return;
     if (this.line === null) {
       // Whitespace between blocks is formatting, not content.
       if (text.trim().length === 0) return;
@@ -290,4 +291,16 @@ export function replaceTextRange(
   }
   const head = normalize([...before, ...insert]);
   return { segments: normalize([...head, ...after]), caret: serializeSegments(head).length };
+}
+
+/**
+ * Text that wraps like the displayed document, for measuring lines: a badge is about as wide
+ * as its label plus an em for the icon and padding.
+ */
+export function segmentsLayoutText(segments: readonly NativeComposerSegment[]): string {
+  return segments
+    .map((segment) =>
+      segment.type === "text" ? segment.text : `\u2003${segment.spec.label}\u2002`,
+    )
+    .join("");
 }

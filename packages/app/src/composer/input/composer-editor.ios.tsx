@@ -5,8 +5,9 @@ import React, {
   useImperativeHandle,
   useMemo,
   useRef,
+  useState,
 } from "react";
-import type { NativeSyntheticEvent } from "react-native";
+import type { LayoutChangeEvent, NativeSyntheticEvent } from "react-native";
 import { StyleSheet as NativeStyleSheet } from "react-native";
 import {
   EnrichedTextInput,
@@ -22,7 +23,7 @@ import { withUnistyles } from "react-native-unistyles";
 import type { ComposerBadgeSpec, ComposerTextRange } from "@/composer/mentions";
 import type { NativePastedFile } from "@/composer/native-pasted-image";
 import { reportNativeUserActivity } from "@/hooks/native-user-activity";
-import { trackNativeEditorFocus } from "@/keyboard";
+import { registerNativeEditor, trackNativeEditorFocus } from "@/keyboard";
 import type { Theme } from "@/styles/theme";
 import { composerLineHeight } from "@/composer/badge-pill";
 import {
@@ -38,6 +39,7 @@ import {
   replaceTextRange,
   segmentsFromHtml,
   segmentsFromPlainText,
+  segmentsLayoutText,
   segmentsToHtml,
   serializeSegments,
   textToDisplayOffset,
@@ -68,7 +70,19 @@ interface ComposerEditorNativeProps extends ComposerEditorProps {
   placeholderTextColor: string;
   /** Web's composer line height, so badges have the same room above and below. */
   lineHeight: number;
-  themeName: string;
+  /** Everything that changes how a badge renders; a new look re-snapshots the badges. */
+  badgeLook: string;
+}
+
+function textAsBadgesMissing(
+  segments: readonly NativeComposerSegment[],
+  missing: readonly ComposerBadgeSpec[],
+): NativeComposerSegment[] {
+  return segments.map((segment) =>
+    segment.type === "badge" && missing.includes(segment.spec)
+      ? { type: "text", text: segment.spec.text }
+      : segment,
+  );
 }
 
 /**
@@ -95,22 +109,36 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
       style,
       testID,
       lineHeight,
-      themeName,
+      badgeLook,
     },
     ref,
   ) {
     const inputRef = useRef<EnrichedTextInputInstance>(null);
-    const segmentsRef = useRef<NativeComposerSegment[]>(
-      segmentsFromPlainText(initialValue, badgeMemory.badges),
-    );
-    const textRef = useRef(serializeSegments(segmentsRef.current));
+    const snapshots = useBadgeSnapshots(badgeLook);
+    const { missing, ensure, image } = snapshots;
+
+    const [initial] = useState(() => {
+      const segments = segmentsFromPlainText(initialValue, badgeMemory.badges);
+      const absent = missing(badgesIn(segments));
+      // Badges without a snapshot show as their text until the snapshot lands.
+      return {
+        segments,
+        absent,
+        html: segmentsToHtml(textAsBadgesMissing(segments, absent), image),
+      };
+    });
+    const segmentsRef = useRef<NativeComposerSegment[]>(initial.segments);
+    // The last text reported through onChangeText.
+    const textRef = useRef(serializeSegments(initial.segments));
     // Native selection, in displayed characters.
     const displaySelectionRef = useRef({ start: 0, end: 0 });
     const focusedRef = useRef(false);
-    // A later write supersedes one still waiting for its snapshots.
-    const writeRevisionRef = useRef(0);
-    const snapshots = useBadgeSnapshots(themeName);
-    const { ensure, image } = snapshots;
+    // Bumped by every whole-document write and by typing: a document write still waiting for
+    // snapshots is dropped once either happens.
+    const documentRevisionRef = useRef(0);
+    // Texts written programmatically since the user last typed. The native input echoes each
+    // write through onChangeHtml; an echo that arrives late must not undo a later write.
+    const writtenTextsRef = useRef(new Set<string>());
 
     const callbacksRef = useRef({ onChangeText, onSelectionChange });
     callbacksRef.current = { onChangeText, onSelectionChange };
@@ -132,89 +160,140 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
       callbacksRef.current.onSelectionChange?.(textSelection());
     }, [textSelection]);
 
-    /** Shows a document once its badges have snapshots; `caret` is a sent-text offset. */
-    const write = useCallback(
-      async (
-        next: () => NativeComposerSegment[] | null,
-        caret?: (segments: NativeComposerSegment[]) => number,
+    /**
+     * Shows a document whose badges all have snapshots and places the selection (sent-text
+     * offsets). Programmatic writes report no text change, like web and `EditingTextInput`.
+     */
+    const apply = useCallback(
+      (
+        segments: NativeComposerSegment[],
+        selection: ComposerEditorSelection,
+        reportsTextChange: boolean,
       ) => {
-        const revision = ++writeRevisionRef.current;
-        const preview = next();
-        if (preview) await ensure(badgesIn(preview));
-        if (revision !== writeRevisionRef.current) return;
-        // Recompute against the document as it is now: typing may have landed meanwhile.
-        const segments = next();
-        if (!segments) return;
         segmentsRef.current = segments;
+        const text = serializeSegments(segments);
+        writtenTextsRef.current.add(text);
+        if (!reportsTextChange) textRef.current = text;
         inputRef.current?.setValue(segmentsToHtml(segments, image));
-        if (caret) {
-          const offset = textToDisplayOffset(segments, caret(segments));
-          displaySelectionRef.current = { start: offset, end: offset };
-          inputRef.current?.setSelection(offset, offset);
-        }
+        const start = textToDisplayOffset(segments, selection.start);
+        const end = textToDisplayOffset(segments, selection.end);
+        displaySelectionRef.current = { start, end };
+        inputRef.current?.setSelection(start, end);
         publish();
       },
-      [ensure, image, publish],
+      [image, publish],
     );
 
-    const writeText = useCallback(
-      (text: string, selection?: ComposerEditorSelection) => {
-        const segments = segmentsFromPlainText(text, badgeMemory.badges);
-        void write(() => segments, selection ? () => selection.start : undefined);
+    /** Replaces the whole document: at once when its snapshots exist, else once they land. */
+    const writeDocument = useCallback(
+      (segments: NativeComposerSegment[], selection?: ComposerEditorSelection) => {
+        const revision = ++documentRevisionRef.current;
+        const end = serializeSegments(segments).length;
+        const placed = selection ?? { start: end, end };
+        const absent = missing(badgesIn(segments));
+        if (absent.length === 0) {
+          apply(segments, placed, false);
+          return;
+        }
+        const applyWhenReady = async () => {
+          // A failed capture shows those badges as their text.
+          const ready = await ensure(absent).then(
+            () => segments,
+            () => textAsBadgesMissing(segments, absent),
+          );
+          if (revision === documentRevisionRef.current) apply(ready, placed, false);
+        };
+        void applyWhenReady();
       },
-      [write],
+      [apply, ensure, missing],
     );
 
-    // Initial draft, and every theme change: snapshots are per theme.
+    // Badges of the initial draft that had no snapshot yet, and every new look (theme, font).
+    const appliedLookRef = useRef(badgeLook);
     useEffect(() => {
-      writeText(serializeSegments(segmentsRef.current));
-    }, [themeName, writeText]);
+      const lookChanged = appliedLookRef.current !== badgeLook;
+      appliedLookRef.current = badgeLook;
+      if (!lookChanged && initial.absent.length === 0) return;
+      if (badgesIn(segmentsRef.current).length === 0) return;
+      writeDocument(segmentsRef.current, lookChanged ? textSelection() : undefined);
+    }, [badgeLook, initial, textSelection, writeDocument]);
+
+    const insertBadge = useCallback(
+      (range: ComposerTextRange, badge: ComposerBadgeSpec, appendSpace = true) => {
+        badgeMemory.remember(badge);
+        const requestedText = serializeSegments(segmentsRef.current);
+        const trigger = requestedText.slice(range.start, range.end);
+        const run = () => {
+          const current = segmentsRef.current;
+          const text = serializeSegments(current);
+          // The trigger the badge replaces must still be there.
+          if (text.slice(range.start, range.end) !== trigger) return;
+          const insert: NativeComposerSegment[] = [{ type: "badge", spec: badge }];
+          if (appendSpace && !/^\s/.test(text.slice(range.end))) {
+            insert.push({ type: "text", text: " " });
+          }
+          const result = replaceTextRange(current, range, insert);
+          let caret = result.caret;
+          if (text !== requestedText) {
+            // Typing went on while the snapshot rendered: keep the user's caret where it was.
+            const { start } = textSelection();
+            const shift = serializeSegments(result.segments).length - text.length;
+            caret = start >= range.end ? start + shift : start;
+          }
+          apply(result.segments, { start: caret, end: caret }, true);
+        };
+        if (missing([badge]).length === 0) {
+          run();
+          return;
+        }
+        // A failed capture leaves the typed trigger in place.
+        void ensure([badge]).then(run, () => {});
+      },
+      [apply, ensure, missing, textSelection],
+    );
 
     useImperativeHandle(
       ref,
       () => ({
-        focus: () => inputRef.current?.focus(),
+        focus: () => {
+          inputRef.current?.focus();
+          // Native focus lands asynchronously; report it now, as TextInput does.
+          if (editable !== false) focusedRef.current = true;
+        },
         blur: () => inputRef.current?.blur(),
         isFocused: () => focusedRef.current,
         getText: () => serializeSegments(segmentsRef.current),
         getSelection: textSelection,
-        replaceText: writeText,
+        replaceText: (text, selection) =>
+          writeDocument(segmentsFromPlainText(text, badgeMemory.badges), selection),
         setSelection: (selection) => {
           const start = textToDisplayOffset(segmentsRef.current, selection.start);
           const end = textToDisplayOffset(segmentsRef.current, selection.end);
           displaySelectionRef.current = { start, end };
           inputRef.current?.setSelection(start, end);
         },
-        reset: () => writeText(""),
+        reset: () => writeDocument([], { start: 0, end: 0 }),
         getNativeRef: () => inputRef.current,
-        insertBadge: (range: ComposerTextRange, badge: ComposerBadgeSpec, appendSpace = true) => {
-          badgeMemory.remember(badge);
-          const replaced = serializeSegments(segmentsRef.current).slice(range.start, range.end);
-          const insert: NativeComposerSegment[] = [{ type: "badge", spec: badge }];
-          if (appendSpace) insert.push({ type: "text", text: " " });
-          let caret = range.start;
-          void write(
-            () => {
-              const current = segmentsRef.current;
-              // The trigger the badge replaces must still be there.
-              if (serializeSegments(current).slice(range.start, range.end) !== replaced) {
-                return null;
-              }
-              const result = replaceTextRange(current, range, insert);
-              caret = result.caret;
-              return result.segments;
-            },
-            () => caret,
-          );
-        },
+        insertBadge,
         getBadgeRanges: () => badgeTextRanges(segmentsRef.current),
       }),
-      [textSelection, write, writeText],
+      [editable, insertBadge, textSelection, writeDocument],
     );
 
     const handleChangeHtml = useCallback(
       (event: NativeSyntheticEvent<OnChangeHtmlEvent>) => {
-        segmentsRef.current = segmentsFromHtml(event.nativeEvent.value, badgeForSnapshot);
+        const segments = segmentsFromHtml(event.nativeEvent.value, badgeForSnapshot);
+        const text = serializeSegments(segments);
+        if (text === serializeSegments(segmentsRef.current)) {
+          // The echo of a write (or a change that keeps the text): adopt the native structure.
+          segmentsRef.current = segments;
+          return;
+        }
+        // A late echo of an earlier write, already replaced by a later one.
+        if (writtenTextsRef.current.has(text)) return;
+        writtenTextsRef.current.clear();
+        documentRevisionRef.current += 1;
+        segmentsRef.current = segments;
         // Soft and hardware keyboards type without touching the app's root view.
         reportNativeUserActivity();
         publish();
@@ -231,14 +310,25 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
       [textSelection],
     );
 
-    // Registers the editor with React Native's focus tracker while focused, so a tap on the chat
-    // or a dismissing drag closes the keyboard as it does for a TextInput.
+    // React Native's text input registry and focus tracker see the editor as a TextInput, so a
+    // tap on the chat or a dismissing drag closes the keyboard.
+    const unregisterRef = useRef<(() => void) | null>(null);
     const releaseFocusRef = useRef<(() => void) | null>(null);
     const releaseFocus = useCallback(() => {
       releaseFocusRef.current?.();
       releaseFocusRef.current = null;
     }, []);
-    useEffect(() => releaseFocus, [releaseFocus]);
+    useEffect(
+      () => () => {
+        releaseFocus();
+        unregisterRef.current?.();
+      },
+      [releaseFocus],
+    );
+
+    const handleLayout = useCallback((event: LayoutChangeEvent) => {
+      unregisterRef.current ??= registerNativeEditor(event.currentTarget);
+    }, []);
 
     const handleFocus = useCallback(
       (event: FocusEvent) => {
@@ -281,10 +371,12 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
           submitBehavior={submitBehavior}
           autoFocus={autoFocus}
           style={inputStyle}
+          defaultValue={initial.html}
           // Plain text only: no Markdown-style shortcuts, link styling or @ mentions.
           textShortcuts={[]}
           linkRegex={null}
           mentionIndicators={[]}
+          onLayout={handleLayout}
           onChangeHtml={handleChangeHtml}
           onChangeSelection={handleChangeSelection}
           onFocus={handleFocus}
@@ -296,10 +388,20 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
   },
 );
 
+/** The draft as it wraps on screen, where badges are pills rather than their tags. */
+export function composerLayoutText(text: string): string {
+  return segmentsLayoutText(segmentsFromPlainText(text, badgeMemory.badges));
+}
+
 export const ComposerEditor = withUnistyles(ComposerEditorNative, (theme: Theme, rt) => ({
   placeholderTextColor: theme.colors.foregroundExtraMuted,
   lineHeight: composerLineHeight(theme),
-  themeName: rt.themeName ?? "default",
+  badgeLook: JSON.stringify([
+    rt.themeName,
+    theme.fontSize.sm,
+    theme.fontSize.content,
+    theme.fontFamily.ui,
+  ]),
 }));
 
 export type {

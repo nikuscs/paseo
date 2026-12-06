@@ -6,6 +6,7 @@ import {
   replaceTextRange,
   segmentsFromHtml,
   segmentsFromPlainText,
+  segmentsLayoutText,
   segmentsToHtml,
   serializeSegments,
   textToDisplayOffset,
@@ -121,5 +122,22 @@ describe("native composer document", () => {
     ];
     const result = replaceTextRange(segments, { start: 2, end: 3 }, []);
     expect(result.segments).toEqual([{ type: "text", text: " x" }]);
+  });
+
+  it("keeps a trailing empty line and ignores empty text runs", () => {
+    expect(
+      serializeSegments(segmentsFromHtml("<html>\n<p>a</p>\n<br>\n</html>", () => undefined)),
+    ).toBe("a\n");
+    expect(
+      serializeSegments(segmentsFromHtml("<html><p>a</p><p></p><p>b</p></html>", () => undefined)),
+    ).toBe("a\n\nb");
+  });
+
+  it("measures badges by their label", () => {
+    const segments: NativeComposerSegment[] = [
+      { type: "text", text: "ask " },
+      { type: "badge", spec: MODEL },
+    ];
+    expect(segmentsLayoutText(segments)).toBe("ask \u2003Opus\u2002");
   });
 });

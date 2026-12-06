@@ -93,6 +93,7 @@ import { pasteLinkedClipboardText } from "@/composer/pasted-text";
 import type { NativePastedFile } from "@/composer/native-pasted-image";
 import {
   ComposerEditor,
+  composerLayoutText,
   type ComposerEditorHandle as ComposerTextInputHandle,
   type ComposerEditorKeyDownEvent,
   type ComposerEditorProps,
@@ -806,7 +807,7 @@ function ComposerTextSurface(props: ComposerTextSurfaceProps): React.ReactElemen
           style={[props.textInputStyle, styles.lineMeasurement]}
           onTextLayout={measureLines}
         >
-          {`${measurementText}\u200b`}
+          {`${composerLayoutText(measurementText)}\u200b`}
         </Text>
       ) : null}
       <ComposerEditor

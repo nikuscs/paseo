@@ -116,7 +116,7 @@ export const ComposerBadgePill = forwardRef<
       <View style={styles.icon}>
         <BadgeIcon badge={badge} />
       </View>
-      <Text style={styles.label} numberOfLines={1}>
+      <Text style={styles.label} numberOfLines={1} allowFontScaling={false}>
         {badge.label}
       </Text>
     </View>

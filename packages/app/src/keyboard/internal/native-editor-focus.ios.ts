@@ -1,18 +1,25 @@
 import type { HostInstance } from "react-native";
 import TextInputState from "react-native/Libraries/Components/TextInput/TextInputState";
 
-/**
- * Enrolls a focused native editor that is not a `TextInput` in React Native's text input
- * registry and focus tracker, so ScrollView's tap dismissal (`keyboardShouldPersistTaps`) and
- * the chat's drag dismissal blur it like a `TextInput`. The public `TextInput.State` lacks
- * `registerInput`, which ScrollView checks through `isTextInput`. The editor's native view must
- * handle the `blur` view command. Returns the disposer to call on blur or unmount.
+/*
+ * A native editor that is not a `TextInput` joins React Native's text input registry and focus
+ * tracker the way `TextInput` does, so ScrollView's tap dismissal (`keyboardShouldPersistTaps`,
+ * which checks `isTextInput`) and the chat's drag dismissal treat it like one. The public
+ * `TextInput.State` lacks `registerInput`. The editor's native view must handle the `blur` view
+ * command.
  */
-export function trackNativeEditorFocus(editor: HostInstance): () => void {
+
+/** Call once the editor's native view exists; returns the disposer for unmount. */
+export function registerNativeEditor(editor: HostInstance): () => void {
   TextInputState.registerInput(editor);
-  TextInputState.focusInput(editor);
   return () => {
     TextInputState.blurInput(editor);
     TextInputState.unregisterInput(editor);
   };
+}
+
+/** Call on focus; returns the disposer to call on blur. */
+export function trackNativeEditorFocus(editor: HostInstance): () => void {
+  TextInputState.focusInput(editor);
+  return () => TextInputState.blurInput(editor);
 }
