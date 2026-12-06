@@ -6,6 +6,7 @@ import FolderPlus from "lucide-react-native/icons/folder-plus";
 import GitBranch from "lucide-react-native/icons/git-branch";
 import Server from "lucide-react-native/icons/server";
 import Settings from "lucide-react-native/icons/settings";
+import { usePathname } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
   memo,
@@ -64,10 +65,12 @@ import { SidebarFooterOverflowMenu } from "@/components/sidebar/sidebar-footer-o
 import {
   isSidebarFooterBuiltinAction,
   resolveSidebarFooterLayout,
+  resolveSidebarFooterRow,
   type SidebarFooterAction,
 } from "@/components/sidebar-footer-layout";
-import { useSidebarFooterRow } from "@/components/sidebar/use-sidebar-footer-row";
 import { PluginSidebarFooterIconButton } from "@/plugins/buttons/view";
+import { hostIdFromPathname } from "@/plugins/routes";
+import { selectPluginSidebarFooterIcon } from "@/plugins/sidebar-groups";
 import {
   controlSizingForLayout,
   mapLayout,
@@ -98,7 +101,7 @@ import { type SidebarGroupMode, useSidebarViewStore } from "@/stores/sidebar-vie
 import { useHosts } from "@/runtime/host-runtime";
 import { PluginSidebarItem } from "@/plugins/sidebar-items";
 import { builtinSidebarNavLabelKey } from "@/sidebar-nav/model";
-import { useSidebarNavItems } from "@/sidebar-nav/use-sidebar-nav-items";
+import { useSidebarFooterIcons, useSidebarNavItems } from "@/sidebar-nav/use-sidebar-nav-items";
 import { usePanelStore } from "@/stores/panel-store";
 import { useOwnsWindowChromeCorner, WindowChromeSafeArea } from "@/utils/desktop-window";
 import { useCloseAgentListGesture } from "@/mobile-panels/gestures";
@@ -456,7 +459,16 @@ function SidebarFooter({
   const newAgentKeys = useShortcutKeys("paseo/project.open");
   const settingsKeys = useShortcutKeys("paseo/settings.toggle");
   const isCompactLayout = useIsCompactFormFactor();
-  const { actions, pluginIcons } = useSidebarFooterRow();
+  const { items, pinned } = useSidebarFooterIcons();
+  const currentHostId = hostIdFromPathname(usePathname());
+  const { actions, pluginIcons } = useMemo(
+    () =>
+      resolveSidebarFooterRow({
+        items: [...items, ...pinned],
+        selectPluginIcon: (group) => selectPluginSidebarFooterIcon(group, currentHostId),
+      }),
+    [currentHostId, items, pinned],
+  );
   const [rowWidth, setRowWidth] = useState(0);
   const handleRowLayout = useCallback((event: LayoutChangeEvent) => {
     setRowWidth(event.nativeEvent.layout.width);
