@@ -5,7 +5,7 @@ import {
   keyDownEventFromKeyPress,
   type ComposerEditorHandle,
   type ComposerEditorProps,
-  type ComposerKeyPressEvent,
+  type EditorKeyPressEvent,
 } from "./composer-editor-model";
 
 /** A plain text composer: Android and GPUI. iOS has the rich one (`composer-editor.ios.tsx`). */
@@ -71,7 +71,7 @@ export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorPro
     );
 
     const handleKeyPress = useCallback(
-      (event: ComposerKeyPressEvent) => onKeyDown?.(keyDownEventFromKeyPress(event)),
+      (event: EditorKeyPressEvent) => onKeyDown?.(keyDownEventFromKeyPress(event)),
       [onKeyDown],
     );
 

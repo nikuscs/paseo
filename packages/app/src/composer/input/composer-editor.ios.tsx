@@ -21,7 +21,6 @@ import {
 import Storage from "expo-sqlite/kv-store";
 import { withUnistyles } from "react-native-unistyles";
 import type { ComposerBadgeSpec, ComposerTextRange } from "@/composer/mentions";
-import type { NativePastedFile } from "@/composer/native-pasted-image";
 import { reportNativeUserActivity } from "@/hooks/native-user-activity";
 import { registerNativeEditor, trackNativeEditorFocus } from "@/keyboard";
 import type { Theme } from "@/styles/theme";
@@ -55,15 +54,6 @@ const badgeMemory = createBadgeMemory({
 
 function badgesIn(segments: readonly NativeComposerSegment[]): ComposerBadgeSpec[] {
   return segments.flatMap((segment) => (segment.type === "badge" ? [segment.spec] : []));
-}
-
-function pastedFiles(event: NativeSyntheticEvent<OnPasteImagesEvent>): NativePastedFile[] {
-  return event.nativeEvent.images.map((image) => ({
-    fileName: image.uri.split("/").pop() ?? "image",
-    fileSize: 0,
-    type: image.type,
-    uri: image.uri,
-  }));
 }
 
 interface ComposerEditorNativeProps extends ComposerEditorProps {
@@ -347,7 +337,15 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
     }, [onBlur, releaseFocus]);
 
     const handlePasteImages = useCallback(
-      (event: NativeSyntheticEvent<OnPasteImagesEvent>) => onPasteImages?.(pastedFiles(event)),
+      (event: NativeSyntheticEvent<OnPasteImagesEvent>) =>
+        onPasteImages?.(
+          event.nativeEvent.images.map((pasted) => ({
+            fileName: pasted.uri.split("/").pop() ?? "image",
+            fileSize: 0,
+            type: pasted.type,
+            uri: pasted.uri,
+          })),
+        ),
       [onPasteImages],
     );
 

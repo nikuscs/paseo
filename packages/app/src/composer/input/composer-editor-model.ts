@@ -29,7 +29,7 @@ export interface ComposerEditorKeyDownEvent {
 }
 
 /** `TextInput.onKeyPress` as react-native-web and GPUI fire it: the DOM keyboard event's fields. */
-export type ComposerKeyPressEvent = NativeSyntheticEvent<
+export type EditorKeyPressEvent = NativeSyntheticEvent<
   TextInputKeyPressEventData & {
     shiftKey?: boolean;
     metaKey?: boolean;
@@ -42,7 +42,7 @@ export type ComposerKeyPressEvent = NativeSyntheticEvent<
 >;
 
 /** Maps a plain `TextInput` key press to the editor's key-down contract. */
-export function keyDownEventFromKeyPress(event: ComposerKeyPressEvent): ComposerEditorKeyDownEvent {
+export function keyDownEventFromKeyPress(event: EditorKeyPressEvent): ComposerEditorKeyDownEvent {
   const { key, shiftKey, metaKey, ctrlKey, altKey, isComposing, keyCode } = event.nativeEvent;
   return {
     key,
@@ -92,19 +92,19 @@ export interface ComposerEditorProps {
 
 export const COMPOSER_BADGE_NODE_NAME = "composerBadge";
 
-export interface MinimalTextDiff {
+interface MinimalTextDiff {
   start: number;
   previousEnd: number;
   insertedText: string;
 }
 
-export interface ComposerInlineNodeJson {
+interface ComposerInlineNodeJson {
   type: string;
   text?: string;
   attrs?: Record<string, string | null>;
 }
 
-export interface ComposerDocJson {
+interface ComposerDocJson {
   type: "doc";
   content: Array<{
     type: "paragraph";
@@ -398,8 +398,8 @@ function buildInlineNodesFromKnownBadges(
     let matchedBadge: ComposerBadgeSpec | null = null;
     for (const token of orderedTokens) {
       if (!line.startsWith(token, cursor)) continue;
-      const before = cursor === 0 ? "" : line[cursor - 1]!;
-      const after = cursor + token.length >= line.length ? "" : line[cursor + token.length]!;
+      const before = line.charAt(cursor - 1);
+      const after = line.charAt(cursor + token.length);
       if (
         (before === "" || TOKEN_BOUNDARY_BEFORE.test(before)) &&
         (after === "" || TOKEN_BOUNDARY_AFTER.test(after))
@@ -417,7 +417,7 @@ function buildInlineNodesFromKnownBadges(
       nodes.push(buildBadgeNodeJson(matchedBadge));
       cursor += matchedBadge.text.length;
     } else {
-      buffer += line[cursor]!;
+      buffer += line.charAt(cursor);
       cursor += 1;
     }
   }
@@ -448,49 +448,35 @@ export function buildDocJsonFromPlainText(
 const STORAGE_KEY = "paseo.composer.badges.v1";
 const MAX_REMEMBERED_BADGES = 200;
 
-const BadgeSpecSchema: z.ZodType<ComposerBadgeSpec> = z.object({
-  kind: z.enum([
-    "skill",
-    "command",
-    "model",
-    "profile",
-    "agent",
-    "workspace",
-    "project",
-    "file",
-    "directory",
-  ]),
-  label: z.string(),
-  text: z.string(),
-  provider: z.string().optional(),
-  serverId: z.string().optional(),
-  profileIcon: z.string().optional(),
-  profileColor: z.string().optional(),
-  projectRootPath: z.string().optional(),
-});
-
-const StoredBadgesSchema = z.array(BadgeSpecSchema);
+const StoredBadgesSchema: z.ZodType<ComposerBadgeSpec[]> = z.array(
+  z.object({
+    kind: z.enum([
+      "skill",
+      "command",
+      "model",
+      "profile",
+      "agent",
+      "workspace",
+      "project",
+      "file",
+      "directory",
+    ]),
+    label: z.string(),
+    text: z.string(),
+    provider: z.string().optional(),
+    serverId: z.string().optional(),
+    profileIcon: z.string().optional(),
+    profileColor: z.string().optional(),
+    projectRootPath: z.string().optional(),
+  }),
+);
 
 type BadgeStorage = Pick<Storage, "getItem" | "setItem">;
 
-export interface BadgeMemory {
+interface BadgeMemory {
   /** Badges by the text they send; the text a draft holds turns back into these badges. */
   readonly badges: ReadonlyMap<string, ComposerBadgeSpec>;
   remember(badge: ComposerBadgeSpec): void;
-}
-
-function load(storage: BadgeStorage | null): Map<string, ComposerBadgeSpec> {
-  const badges = new Map<string, ComposerBadgeSpec>();
-  if (!storage) return badges;
-  try {
-    const parsed = StoredBadgesSchema.safeParse(JSON.parse(storage.getItem(STORAGE_KEY) ?? "[]"));
-    if (parsed.success) {
-      for (const badge of parsed.data) badges.set(badge.text, badge);
-    }
-  } catch {
-    // A corrupt entry only costs the badges; drafts still restore as plain text.
-  }
-  return badges;
 }
 
 /**
@@ -499,7 +485,17 @@ function load(storage: BadgeStorage | null): Map<string, ComposerBadgeSpec> {
  * saved so it survives a reload, capped to the most recent badges.
  */
 export function createBadgeMemory(storage: BadgeStorage | null): BadgeMemory {
-  const badges = load(storage);
+  const badges = new Map<string, ComposerBadgeSpec>();
+  if (storage) {
+    try {
+      const parsed = StoredBadgesSchema.safeParse(JSON.parse(storage.getItem(STORAGE_KEY) ?? "[]"));
+      if (parsed.success) {
+        for (const badge of parsed.data) badges.set(badge.text, badge);
+      }
+    } catch {
+      // A corrupt entry only costs the badges; drafts still restore as plain text.
+    }
+  }
   return {
     badges,
     remember(badge) {

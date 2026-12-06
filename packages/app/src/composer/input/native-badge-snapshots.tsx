@@ -96,7 +96,7 @@ function SnapshotPill({
   );
 }
 
-export interface BadgeSnapshots {
+interface BadgeSnapshots {
   /** Mount once inside the editor; it hosts the offscreen pills while they are captured. */
   renderer: ReactElement;
   /** The badges that have no snapshot for the current look yet. */

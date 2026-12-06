@@ -730,16 +730,6 @@ interface ComposerTextSurfaceProps {
   focusHintLabel: string;
 }
 
-function resolveComposerPaddingRight(
-  focusHintWidth: number | undefined,
-  compact: boolean,
-  fullscreen: boolean,
-): number | undefined {
-  if (focusHintWidth !== undefined) return focusHintWidth;
-  if (compact && !fullscreen) return 36;
-  return undefined;
-}
-
 /**
  * The composer's content: an editable input, or static text when there is
  * nothing to type. Both sit in the same bordered surface, so read-only is a
@@ -789,6 +779,7 @@ function ComposerTextSurface(props: ComposerTextSurfaceProps): React.ReactElemen
         : [props.textInputStyle, { paddingRight: focusHintWidth }],
     [focusHintWidth, props.textInputStyle],
   );
+  const compactPaddingRight = props.compact && !props.fullscreen ? 36 : undefined;
   if (props.readOnly) {
     return (
       <View style={styles.textInputScrollWrapper}>
@@ -823,7 +814,7 @@ function ComposerTextSurface(props: ComposerTextSurfaceProps): React.ReactElemen
         isMonospace={props.isMonospace}
         minHeight={props.minHeight}
         maxHeight={props.maxHeight}
-        paddingRight={resolveComposerPaddingRight(focusHintWidth, props.compact, props.fullscreen)}
+        paddingRight={focusHintWidth ?? compactPaddingRight}
         fullscreen={props.fullscreen}
         submitBehavior={props.submitBehavior}
         scrollEnabled={props.scrollEnabled}
@@ -1187,7 +1178,7 @@ function getComposerInputSnapshot(
 ): ComposerInputSnapshot {
   const textArea = getWebTextAreaImpl(current);
   const text = textArea?.value ?? current?.getText() ?? fallbackText;
-  const editorSelection = current?.getSelection?.();
+  const editorSelection = current?.getSelection();
   const start = textArea?.selectionStart ?? editorSelection?.start ?? fallbackSelection.start;
   const end = textArea?.selectionEnd ?? editorSelection?.end ?? fallbackSelection.end;
   return { text, selection: { start, end } };
@@ -1355,17 +1346,6 @@ function resolveMeasuredComposerHeight(
   return composerHeight;
 }
 
-function resolveNativeHeightArgs(input: {
-  webTextareaRef: React.RefObject<HTMLElement | null>;
-  unusedHeightRef: React.RefObject<HTMLElement | null>;
-  setRenderedLines: (lines: number) => void;
-}) {
-  return {
-    textareaRef: isWeb ? input.unusedHeightRef : input.webTextareaRef,
-    onRenderedLinesChange: isWeb ? undefined : input.setRenderedLines,
-  };
-}
-
 export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
   function MessageInput(props, ref) {
     const {
@@ -1515,17 +1495,12 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
     const getLiveText = useCallback(() => valueRef.current, []);
     // On web, ComposerEditor owns its CSS min/max height, scroll, and ResizeObserver line count.
     const unusedHeightRef = useRef<HTMLElement | null>(null);
-    const heightArgs = resolveNativeHeightArgs({
-      webTextareaRef,
-      unusedHeightRef,
-      setRenderedLines,
-    });
     const composerHeight = useComposerHeight({
       getText: getLiveText,
-      textareaRef: heightArgs.textareaRef,
+      textareaRef: isWeb ? unusedHeightRef : webTextareaRef,
       minHeight: MIN_INPUT_HEIGHT,
       maxHeight: maxInputHeight,
-      onRenderedLinesChange: heightArgs.onRenderedLinesChange,
+      onRenderedLinesChange: isWeb ? undefined : setRenderedLines,
       presentationKey: isFullscreen,
     });
     const { style: composerHeightStyle, scrollEnabled: isComposerScrollEnabled } = composerHeight;

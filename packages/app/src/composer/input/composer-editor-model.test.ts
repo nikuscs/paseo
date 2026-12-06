@@ -9,7 +9,7 @@ import {
   createBadgeMemory,
   getDocBadgeRanges,
   keyDownEventFromKeyPress,
-  type ComposerKeyPressEvent,
+  type EditorKeyPressEvent,
   pmPosToTextOffset,
   serializeDocText,
   textOffsetToPmPos,
@@ -239,14 +239,14 @@ describe("buildDocJsonFromPlainText", () => {
 });
 
 describe("keyDownEventFromKeyPress", () => {
-  function keyPress(nativeEvent: ComposerKeyPressEvent["nativeEvent"]) {
+  function keyPress(nativeEvent: EditorKeyPressEvent["nativeEvent"]) {
     const calls = { preventDefault: 0 };
     const event = {
       nativeEvent,
       preventDefault: () => {
         calls.preventDefault += 1;
       },
-    } as ComposerKeyPressEvent;
+    } as EditorKeyPressEvent;
     return { event, calls };
   }
 

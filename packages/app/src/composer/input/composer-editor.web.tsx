@@ -23,10 +23,9 @@ import {
 } from "@tiptap/react";
 import { withUnistyles } from "react-native-unistyles";
 import { extractLinkedClipboardMarkdown } from "@/composer/pasted-text.web";
+import { resolveDensity } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
 import { ComposerBadgePill, composerLineHeight } from "@/composer/badge-pill";
-import type { LayoutValue } from "@/components/ui/control-sizing";
-import { isCompactBreakpoint } from "@/constants/layout";
 import { COMPOSER_PADDING_HORIZONTAL, COMPOSER_PADDING_TOP } from "./toolbar-rails";
 import {
   badgeSpecFromAttrs,
@@ -60,7 +59,6 @@ function browserStorage(): Storage | null {
 }
 
 const badgeMemory = createBadgeMemory(browserStorage());
-const rememberedBadges = badgeMemory.badges;
 
 function ensureComposerEditorStyles(): void {
   if (typeof document === "undefined" || document.getElementById(STYLE_ID)) return;
@@ -314,7 +312,7 @@ const TiptapEditorInner = forwardRef<ComposerEditorHandle, TiptapEditorInnerProp
       immediatelyRender: true,
       editable,
       autofocus: autoFocus ? "end" : false,
-      content: buildDocJsonFromPlainText(initialValue, rememberedBadges),
+      content: buildDocJsonFromPlainText(initialValue, badgeMemory.badges),
       extensions: [
         Document,
         Paragraph,
@@ -380,7 +378,7 @@ const TiptapEditorInner = forwardRef<ComposerEditorHandle, TiptapEditorInnerProp
           if (text.length === 0) return false;
           event.preventDefault();
           const doc = view.state.schema.nodeFromJSON(
-            buildDocJsonFromPlainText(text, rememberedBadges),
+            buildDocJsonFromPlainText(text, badgeMemory.badges),
           );
           view.dispatch(
             view.state.tr
@@ -506,7 +504,7 @@ const TiptapEditorInner = forwardRef<ComposerEditorHandle, TiptapEditorInnerProp
                 // Surgical range replacement preserves every untouched live badge node.
                 const pmFrom = textOffsetToPmPos(current.state.doc, diff.start, "start");
                 const pmTo = textOffsetToPmPos(current.state.doc, diff.previousEnd, "end");
-                const inlineNodes = buildInlineNodesFromLine(diff.insertedText, rememberedBadges);
+                const inlineNodes = buildInlineNodesFromLine(diff.insertedText, badgeMemory.badges);
                 if (inlineNodes.length === 0) {
                   current.commands.deleteRange({ from: pmFrom, to: pmTo });
                 } else {
@@ -515,9 +513,12 @@ const TiptapEditorInner = forwardRef<ComposerEditorHandle, TiptapEditorInnerProp
                   });
                 }
               } else {
-                current.commands.setContent(buildDocJsonFromPlainText(nextText, rememberedBadges), {
-                  emitUpdate: false,
-                });
+                current.commands.setContent(
+                  buildDocJsonFromPlainText(nextText, badgeMemory.badges),
+                  {
+                    emitUpdate: false,
+                  },
+                );
               }
             }
             const target = selection ?? { start: nextText.length, end: nextText.length };
@@ -655,7 +656,7 @@ const TiptapEditorInner = forwardRef<ComposerEditorHandle, TiptapEditorInnerProp
   },
 );
 
-const ThemedTiptapEditor = withUnistyles(TiptapEditorInner, (theme: Theme, rt) => ({
+export const ComposerEditor = withUnistyles(TiptapEditorInner, (theme: Theme, rt) => ({
   themeTokens: {
     color: theme.colors.foreground,
     placeholderColor: theme.colors.foregroundExtraMuted,
@@ -666,22 +667,12 @@ const ThemedTiptapEditor = withUnistyles(TiptapEditorInner, (theme: Theme, rt) =
     monoFontFamily: theme.fontFamily.mono,
     ring: theme.colors.ring,
     badgeRadius: theme.borderRadius.md,
-    bleedTop: layoutValueAt(COMPOSER_PADDING_TOP, rt.breakpoint),
-    bleedX: layoutValueAt(COMPOSER_PADDING_HORIZONTAL, rt.breakpoint),
+    bleedTop: resolveDensity(rt, COMPOSER_PADDING_TOP),
+    bleedX: resolveDensity(rt, COMPOSER_PADDING_HORIZONTAL),
     // The gap between the text surface and the toolbar row in MessageInput's frame.
     bleedBottom: theme.spacing[3],
   },
 }));
-
-function layoutValueAt(value: LayoutValue, breakpoint: string | undefined): number {
-  return isCompactBreakpoint(breakpoint) ? value.xs : value.md;
-}
-
-export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorProps>(
-  function ComposerEditorWeb(props, ref) {
-    return <ThemedTiptapEditor {...props} ref={ref} />;
-  },
-);
 
 /** The draft as it wraps on screen; this editor shows tags as typed. */
 export function composerLayoutText(text: string): string {

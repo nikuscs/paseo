@@ -143,8 +143,6 @@ const patchedPackages = [
     patchPrefix: "node-pty+",
     cwd: "packages/server",
   },
-  // iOS: inline images sit centered on the font's glyph box instead of standing on the baseline,
-  // so the composer's badge snapshots line up with the text around them the way web badges do.
   // iOS composer fixes with no upstream option: badge images centered on the text, composing
   // (IME, dictation) text reported, a trailing newline kept, and paste as plain text. Keep while
   // the iOS composer uses this package.

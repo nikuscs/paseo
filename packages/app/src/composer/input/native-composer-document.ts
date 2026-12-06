@@ -72,10 +72,6 @@ export function segmentsFromPlainText(
 
 // HTML
 
-function escapeHtmlText(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
 const NAMED_ENTITIES: Record<string, string> = {
   amp: "&",
   lt: "<",
@@ -120,7 +116,10 @@ export function segmentsToHtml(
     const parts = segment.text.split("\n");
     parts.forEach((part, index) => {
       if (index > 0) lines.push("");
-      lines[lines.length - 1] += escapeHtmlText(part);
+      lines[lines.length - 1] += part
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
     });
   }
   const body = lines.map((line) => (line.length > 0 ? `<p>${line}</p>` : "<br>")).join("\n");
