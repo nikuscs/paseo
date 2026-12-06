@@ -26,10 +26,10 @@ import { extractLinkedClipboardMarkdown } from "@/composer/pasted-text.web";
 import { resolveDensity } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
 import { ComposerBadgePill, composerLineHeight } from "@/composer/badge-pill";
+import { badgeMemory } from "./badge-memory";
 import { COMPOSER_PADDING_HORIZONTAL, COMPOSER_PADDING_TOP } from "./toolbar-rails";
 import {
   badgeSpecFromAttrs,
-  createBadgeMemory,
   buildBadgeNodeJson,
   buildDocJsonFromPlainText,
   buildInlineNodesFromLine,
@@ -50,16 +50,6 @@ import {
 } from "@/composer/mentions";
 
 const STYLE_ID = "paseo-tiptap-composer-styles";
-function browserStorage(): Storage | null {
-  try {
-    return typeof window === "undefined" ? null : window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
-const badgeMemory = createBadgeMemory(browserStorage());
-
 function ensureComposerEditorStyles(): void {
   if (typeof document === "undefined" || document.getElementById(STYLE_ID)) return;
   const style = document.createElement("style");

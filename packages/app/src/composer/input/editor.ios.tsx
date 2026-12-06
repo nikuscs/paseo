@@ -18,7 +18,6 @@ import {
   type OnChangeSelectionEvent,
   type OnPasteImagesEvent,
 } from "react-native-enriched-html";
-import Storage from "expo-sqlite/kv-store";
 import { withUnistyles } from "react-native-unistyles";
 import type { ComposerBadgeSpec, ComposerTextRange } from "@/composer/mentions";
 import { reportNativeUserActivity } from "@/hooks/native-user-activity";
@@ -26,11 +25,11 @@ import { registerNativeEditor, trackNativeEditorFocus } from "@/keyboard";
 import type { Theme } from "@/styles/theme";
 import { composerLineHeight } from "@/composer/badge-pill";
 import {
-  createBadgeMemory,
   type ComposerEditorHandle,
   type ComposerEditorProps,
   type ComposerEditorSelection,
 } from "./editor-model";
+import { badgeMemory } from "./badge-memory";
 import { badgeForSnapshot, useBadgeSnapshots } from "./native-badge-snapshots";
 import {
   badgeTextRanges,
@@ -44,13 +43,6 @@ import {
   textToDisplayOffset,
   type NativeComposerSegment,
 } from "./native-document";
-
-// Badges by the text they send, kept across launches so a restored draft shows the same badges
-// (icons included) and its commands as badges.
-const badgeMemory = createBadgeMemory({
-  getItem: (key) => Storage.getItemSync(key),
-  setItem: (key, value) => Storage.setItemSync(key, value),
-});
 
 function badgesIn(segments: readonly NativeComposerSegment[]): ComposerBadgeSpec[] {
   return segments.flatMap((segment) => (segment.type === "badge" ? [segment.spec] : []));

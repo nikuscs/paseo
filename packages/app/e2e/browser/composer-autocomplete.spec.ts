@@ -2,7 +2,9 @@ import { expect, test, type Page } from "../support/fixtures";
 import {
   attachFileFromMenu,
   composerLocator,
+  expectComposerDraft,
   expectComposerVisible,
+  fillComposerDraft,
 } from "../support/helpers/composer";
 import {
   openAgentRoute,
@@ -118,7 +120,7 @@ interface PopoverFrameRecorderWindow extends Window {
 }
 
 interface ListCommandsReply {
-  commands: readonly { name: string; description: string; argumentHint: string }[];
+  commands: readonly { name: string; description: string; argumentHint: string; kind?: string }[];
   error: string | null;
 }
 
@@ -477,6 +479,42 @@ test.describe("Composer autocomplete", () => {
       expect(requests).toHaveLength(1);
     } finally {
       await session.cleanup();
+    }
+  });
+
+  test("draws a file and a skill picked mid-message as pills in the sent message", async ({
+    page,
+  }) => {
+    await installListCommandsStub(page, () => ({
+      commands: [
+        { name: "review", description: "Review changes", argumentHint: "", kind: "skill" },
+      ],
+      error: null,
+    }));
+    const agent = await openReadyMockAgent(page);
+    try {
+      const input = composerLocator(page);
+      const popover = page.getByTestId("composer-autocomplete-popover");
+      await expect(input).toBeEditable({ timeout: 30_000 });
+      await fillComposerDraft(page, "read @README");
+      await expect(popover.getByText("README.md", { exact: true })).toBeVisible();
+      await input.press("Enter");
+      await input.pressSequentially("then /rev");
+      await expect(popover.getByText("/review", { exact: true }).first()).toBeVisible();
+      await input.press("Enter");
+      await expectComposerDraft(page, "read README.md then review ");
+      await input.press("Enter");
+      await expectComposerDraft(page, "");
+
+      const message = page.getByTestId("user-message").last();
+      await expect(message.getByTestId("composer-badge-file")).toContainText("README.md");
+      await expect(message.getByTestId("composer-badge-skill")).toContainText("review");
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(message.getByTestId("composer-badge-file")).toBeVisible();
+      await expect(message.getByTestId("composer-badge-skill")).toBeVisible();
+    } finally {
+      await agent.cleanup();
     }
   });
 

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { EditingTextInputHandle, EditingTextInputProps } from "@/components/ui/text-input";
 import {
   badgeSpecFromTag,
+  splitKnownBadges,
   splitMentionTags,
   type ComposerBadgeSpec,
   type ComposerTextRange,
@@ -350,9 +351,6 @@ export function badgeSpecFromAttrs(attrs: Readonly<Record<string, unknown>>): Co
   return spec;
 }
 
-const TOKEN_BOUNDARY_BEFORE = /(?:^|[\s([{"'])$/;
-const TOKEN_BOUNDARY_AFTER = /^(?:$|[\s.,;:!?)\]}"'])/;
-
 /**
  * Splits a single line of text into plain text and badges. Every `[[kind:ref|name]]` tag becomes
  * a badge even with no memory of it, so a draft from another device or an old session keeps its
@@ -364,69 +362,11 @@ export function buildInlineNodesFromLine(
 ): ComposerInlineNodeJson[] {
   return splitMentionTags(line).flatMap((segment) =>
     segment.type === "text"
-      ? buildInlineNodesFromKnownBadges(segment.text, knownBadges)
+      ? splitKnownBadges(segment.text, knownBadges).map((part) =>
+          typeof part === "string" ? { type: "text", text: part } : buildBadgeNodeJson(part),
+        )
       : [buildBadgeNodeJson(knownBadges?.get(segment.raw) ?? badgeSpecFromTag(segment))],
   );
-}
-
-/**
- * Splits a run of text into plain-text and known-badge inline nodes.
- * Longest known badge text wins at each position, and matches require token boundaries
- * so `/review` never matches inside `/review-pr`.
- */
-function buildInlineNodesFromKnownBadges(
-  line: string,
-  knownBadges?: ReadonlyMap<string, ComposerBadgeSpec>,
-): ComposerInlineNodeJson[] {
-  if (line.length === 0) return [];
-  if (!knownBadges || knownBadges.size === 0) {
-    return [{ type: "text", text: line }];
-  }
-
-  const orderedTokens = [...knownBadges.keys()]
-    .filter((token) => token.length > 0)
-    .sort((a, b) => b.length - a.length);
-  if (orderedTokens.length === 0) {
-    return [{ type: "text", text: line }];
-  }
-
-  const nodes: ComposerInlineNodeJson[] = [];
-  let buffer = "";
-  let cursor = 0;
-
-  while (cursor < line.length) {
-    let matchedBadge: ComposerBadgeSpec | null = null;
-    for (const token of orderedTokens) {
-      if (!line.startsWith(token, cursor)) continue;
-      const before = line.charAt(cursor - 1);
-      const after = line.charAt(cursor + token.length);
-      if (
-        (before === "" || TOKEN_BOUNDARY_BEFORE.test(before)) &&
-        (after === "" || TOKEN_BOUNDARY_AFTER.test(after))
-      ) {
-        matchedBadge = knownBadges.get(token) ?? null;
-        break;
-      }
-    }
-
-    if (matchedBadge) {
-      if (buffer.length > 0) {
-        nodes.push({ type: "text", text: buffer });
-        buffer = "";
-      }
-      nodes.push(buildBadgeNodeJson(matchedBadge));
-      cursor += matchedBadge.text.length;
-    } else {
-      buffer += line.charAt(cursor);
-      cursor += 1;
-    }
-  }
-
-  if (buffer.length > 0) {
-    nodes.push({ type: "text", text: buffer });
-  }
-
-  return nodes;
 }
 
 export function buildDocJsonFromPlainText(

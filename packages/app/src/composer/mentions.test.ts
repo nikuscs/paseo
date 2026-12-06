@@ -12,6 +12,7 @@ import {
   parseMentionSegments,
   projectMentionSlug,
   splitMentionTags,
+  type ComposerBadgeSpec,
   type MentionableAgent,
   type MentionableProject,
   type MentionableWorkspace,
@@ -406,6 +407,82 @@ describe("parseMentionSegments", () => {
       { type: "text", text: " about /tmp in " },
       { type: "tag", kind: "project", ref: "/repo/x", name: "x", raw: "[[project:/repo/x|x]]" },
     ]);
+  });
+
+  describe("with known badges", () => {
+    const skill = (name: string): ComposerBadgeSpec => ({
+      kind: "skill",
+      label: name,
+      text: `/${name}`,
+    });
+    const file: ComposerBadgeSpec = { kind: "file", label: "app.ts", text: '"src/app.ts"' };
+    const directory: ComposerBadgeSpec = { kind: "directory", label: "src", text: '"src/lib"' };
+    const known = new Map([skill("review"), file, directory].map((badge) => [badge.text, badge]));
+    const badge = (spec: ComposerBadgeSpec) => ({ type: "badge", badge: spec, raw: spec.text });
+
+    it("draws a skill picked mid-message as a pill", () => {
+      expect(parseMentionSegments("ok, but opus high to review it /review", known)).toEqual([
+        { type: "text", text: "ok, but opus high to review it " },
+        badge(skill("review")),
+      ]);
+    });
+
+    it("draws a skill next to punctuation", () => {
+      expect(parseMentionSegments("run /review.", known)).toEqual([
+        { type: "text", text: "run " },
+        badge(skill("review")),
+        { type: "text", text: "." },
+      ]);
+      expect(parseMentionSegments("(/review)", known)).toEqual([
+        { type: "text", text: "(" },
+        badge(skill("review")),
+        { type: "text", text: ")" },
+      ]);
+    });
+
+    it("draws a remembered file and directory in the middle of a message", () => {
+      expect(parseMentionSegments('look at "src/app.ts" and "src/lib" now', known)).toEqual([
+        { type: "text", text: "look at " },
+        badge(file),
+        { type: "text", text: " and " },
+        badge(directory),
+        { type: "text", text: " now" },
+      ]);
+    });
+
+    it("keeps a tag, a file and a skill in order", () => {
+      expect(
+        parseMentionSegments('[[agent:a1|Ally]] read "src/app.ts" then /review', known),
+      ).toEqual([
+        { type: "tag", kind: "agent", ref: "a1", name: "Ally", raw: "[[agent:a1|Ally]]" },
+        { type: "text", text: " read " },
+        badge(file),
+        { type: "text", text: " then " },
+        badge(skill("review")),
+      ]);
+    });
+
+    it("keeps paths, longer names, unknown names and unpicked quotes as text", () => {
+      for (const text of [
+        "see /tmp and /usr/bin",
+        "in src/review",
+        "see /review/notes",
+        "at https://x.dev/review",
+        "run /review-pr",
+        "run /other",
+        'open "src/never-picked.ts"',
+      ]) {
+        expect(parseMentionSegments(text, known)).toEqual([{ type: "text", text }]);
+      }
+    });
+
+    it("draws a leading skill whether or not it is known", () => {
+      expect(parseMentionSegments("/other and /review", known)).toEqual([
+        { type: "skill", name: "other", raw: "/other" },
+        { type: "text", text: " and " },
+        badge(skill("review")),
+      ]);
+    });
   });
 
   it("leaves unknown kinds and broken tags as text", () => {

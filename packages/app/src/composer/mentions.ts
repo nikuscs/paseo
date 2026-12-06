@@ -189,9 +189,16 @@ export interface MentionTextSegment {
   text: string;
 }
 
+export interface MentionBadgeSegment {
+  type: "badge";
+  badge: ComposerBadgeSpec;
+  raw: string;
+}
+
 export type MentionSegment =
   | MentionTextSegment
   | { type: "skill"; name: string; raw: string }
+  | MentionBadgeSegment
   | MentionTagSegment;
 
 function isMentionTagKind(value: string): value is MentionTagKind {
@@ -219,17 +226,81 @@ export function splitMentionTags(text: string): Array<MentionTextSegment | Menti
   return segments;
 }
 
+const TOKEN_BOUNDARY_BEFORE = /(?:^|[\s([{"'])$/;
+const TOKEN_BOUNDARY_AFTER = /^(?:$|[\s.,;:!?)\]}"'])/;
+
 /**
- * Splits a sent message for the chat. A `/skill` counts only at the very start, where agents
- * run it; elsewhere a slash is as likely to be a path like `/tmp`.
+ * Splits a run of text into plain text and known badges. The longest known badge text wins at
+ * each position, and a match needs token boundaries so `/review` never matches inside
+ * `/review-pr` or `src/review`.
  */
-export function parseMentionSegments(text: string): MentionSegment[] {
+export function splitKnownBadges(
+  text: string,
+  knownBadges?: ReadonlyMap<string, ComposerBadgeSpec>,
+): Array<string | ComposerBadgeSpec> {
+  if (text.length === 0) return [];
+  const orderedTokens = [...(knownBadges?.keys() ?? [])]
+    .filter((token) => token.length > 0)
+    .sort((a, b) => b.length - a.length);
+  if (!knownBadges || orderedTokens.length === 0) return [text];
+
+  const firstCharacters = new Set(orderedTokens.map((token) => token.charAt(0)));
+  const parts: Array<string | ComposerBadgeSpec> = [];
+  let plainStart = 0;
+  let cursor = 0;
+
+  while (cursor < text.length) {
+    let matchedBadge: ComposerBadgeSpec | null = null;
+    if (firstCharacters.has(text.charAt(cursor))) {
+      for (const token of orderedTokens) {
+        if (!text.startsWith(token, cursor)) continue;
+        const before = text.charAt(cursor - 1);
+        const after = text.charAt(cursor + token.length);
+        if (
+          (before === "" || TOKEN_BOUNDARY_BEFORE.test(before)) &&
+          (after === "" || TOKEN_BOUNDARY_AFTER.test(after))
+        ) {
+          matchedBadge = knownBadges.get(token) ?? null;
+          break;
+        }
+      }
+    }
+
+    if (matchedBadge) {
+      if (cursor > plainStart) parts.push(text.slice(plainStart, cursor));
+      parts.push(matchedBadge);
+      cursor += matchedBadge.text.length;
+      plainStart = cursor;
+    } else {
+      cursor += 1;
+    }
+  }
+
+  if (plainStart < text.length) parts.push(text.slice(plainStart));
+  return parts;
+}
+
+/**
+ * Splits a sent message for the chat. A `/skill` counts at the very start, where agents run it,
+ * known or not. Elsewhere a slash is as likely to be a path like `/tmp`, so only text the
+ * composer knew as a badge (a picked skill, file or directory) becomes one.
+ */
+export function parseMentionSegments(
+  text: string,
+  knownBadges?: ReadonlyMap<string, ComposerBadgeSpec>,
+): MentionSegment[] {
   const skill = LEADING_SKILL_PATTERN.exec(text);
-  if (!skill) return splitMentionTags(text);
-  return [
-    { type: "skill", name: skill[1], raw: skill[0] },
-    ...splitMentionTags(text.slice(skill[0].length)),
-  ];
+  const rest = skill ? text.slice(skill[0].length) : text;
+  const segments = splitMentionTags(rest).flatMap((segment): MentionSegment[] =>
+    segment.type === "tag"
+      ? [segment]
+      : splitKnownBadges(segment.text, knownBadges).map((part) =>
+          typeof part === "string"
+            ? { type: "text", text: part }
+            : { type: "badge", badge: part, raw: part.text },
+        ),
+  );
+  return skill ? [{ type: "skill", name: skill[1], raw: skill[0] }, ...segments] : segments;
 }
 
 const MENTION_LINK_SCHEME = "paseo-tag:";
