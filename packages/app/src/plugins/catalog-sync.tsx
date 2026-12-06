@@ -1,9 +1,10 @@
 import { useVoiceAudioEngineOptional } from "@/contexts/voice-context";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { useHostFeature, useHostFeatureAvailability } from "@/runtime/host-features";
 import { useHostRuntimeIsConnected } from "@/runtime/host-runtime";
+import { createHostPluginCatalogCache } from "./client-bundles";
 import { pluginExecutionApprovals } from "./execution-approval";
 import { pluginListQueryKey } from "./plugin-list";
 import { pluginRegistry } from "./registry";
@@ -22,6 +23,7 @@ export function PluginCatalogSync({
   const supportsProviderSnapshots = useHostFeature(serverId, "providersSnapshot");
   const pluginManagementSupported = useHostFeature(serverId, "pluginManagement");
   const queryClient = useQueryClient();
+  const cache = useMemo(() => createHostPluginCatalogCache(serverId), [serverId]);
 
   useEffect(
     () =>
@@ -35,12 +37,14 @@ export function PluginCatalogSync({
         pluginManagementSupported,
         registry: pluginRegistry,
         approvals: pluginExecutionApprovals,
+        cache,
         onCatalogChanged: () => {
           void queryClient.invalidateQueries({ queryKey: pluginListQueryKey(serverId) });
         },
       }),
     [
       audio,
+      cache,
       client,
       connected,
       pluginManagementSupported,

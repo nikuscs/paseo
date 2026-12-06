@@ -337,6 +337,74 @@ it("retains installations and timeline transforms while disconnected", async () 
   ]);
 });
 
+/** The device's saved catalog for one host. */
+class CatalogCache {
+  saved: Catalog = [];
+  loads = 0;
+  constructor(saved: Catalog = []) {
+    this.saved = saved;
+  }
+  async load() {
+    this.loads++;
+    return this.saved;
+  }
+  async save(entries: readonly Catalog[number][]) {
+    this.saved = [...entries];
+  }
+}
+
+it("installs the saved catalog before the host connects and keeps it when the live one matches", async () => {
+  const h = harness();
+  const cache = new CatalogCache(catalog("one"));
+  // Cold launch: server_info has not arrived yet.
+  const stopCold = h.sync({ connected: false, supported: null, cache });
+  await expect.poll(() => h.registry.getSnapshot().length).toBe(1);
+  const restored = h.installed();
+  expect(h.evaluations()).toBe(1);
+  expect(h.client.fetches).toBe(0);
+  stopCold();
+  h.sync({ cache });
+  await expect.poll(() => h.client.fetches).toBe(1);
+  await expect.poll(() => h.registry.getCatalogStatus("host")).toBe("ready");
+  expect(h.installed()).toBe(restored);
+  expect(h.evaluations()).toBe(1);
+});
+
+it("saves every fetched catalog for the next launch", async () => {
+  const h = harness();
+  const cache = new CatalogCache();
+  h.sync({ cache });
+  await expect.poll(() => cache.saved).toEqual(catalog("one"));
+});
+
+it("keeps retained installations instead of restoring over them while disconnected", async () => {
+  const h = await connected();
+  const plugin = h.installed();
+  const cache = new CatalogCache(catalog("two"));
+  h.stop();
+  h.sync({ connected: false, cache });
+  await Promise.resolve();
+  expect(cache.loads).toBe(0);
+  expect(h.installed()).toBe(plugin);
+  expect(h.evaluations()).toBe(1);
+});
+
+it("drops a saved catalog that finishes loading after the host connected", async () => {
+  const h = harness();
+  const pending = Promise.withResolvers<Catalog>();
+  const cache = { load: () => pending.promise, save: async () => {} };
+  const stopCold = h.sync({ connected: false, cache });
+  stopCold();
+  h.sync({ cache });
+  await expect.poll(() => h.registry.getSnapshot().length).toBe(1);
+  const live = h.installed();
+  pending.resolve(catalog("stale"));
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(h.installed()).toBe(live);
+  expect(h.evaluations()).toBe(1);
+});
+
 it.each(["mounted", "unmounted"])(
   "refreshes %s settings and revisions after another client saves offline",
   async (surface) => {
@@ -795,6 +863,18 @@ it("never evaluates unapproved client bundles before explicit user approval", as
 
   // Decline beta -> beta never evaluates and queue closes.
   h.approvals.answer(h.approvals.getQueueState().current!.id, "declined");
+  expect(h.executed).toEqual(["host/alpha"]);
+  expect(h.approvals.getQueueState().current).toBeNull();
+});
+
+it("never evaluates a saved bundle the user has not approved, and never prompts offline", async () => {
+  const h = approvalHarness({ host: { alpha: "approved" } });
+  const cache = {
+    load: async () => [probeEntry("alpha"), probeEntry("beta")],
+    save: async () => {},
+  };
+  h.sync({ connected: false, supported: null, cache });
+  await expect.poll(() => h.registry.getSnapshot().map((plugin) => plugin.id)).toEqual(["alpha"]);
   expect(h.executed).toEqual(["host/alpha"]);
   expect(h.approvals.getQueueState().current).toBeNull();
 });
