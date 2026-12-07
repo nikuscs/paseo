@@ -9,6 +9,7 @@ import {
   type CheckoutDiffSubscriber,
   CheckoutSession,
   type CheckoutSessionHost,
+  type CheckoutSessionOptions,
 } from "./checkout-session.js";
 import type { GitMutationService } from "../git-mutation/git-mutation-service.js";
 import { createGitHubService } from "../../../services/github-service.js";
@@ -115,6 +116,7 @@ function makeCheckoutSession(options?: {
   host?: Partial<CheckoutSessionHost>;
   gitMutation?: Partial<GitMutationFake>;
   gitMetadataGenerator?: Partial<GitMetadataGenerator>;
+  checkoutTurns?: CheckoutSessionOptions["checkoutTurns"];
 }) {
   const emitted: SessionOutboundMessage[] = [];
   const hostCalls: RecordedHostCalls = {
@@ -173,6 +175,7 @@ function makeCheckoutSession(options?: {
     github,
     checkoutDiffManager:
       options?.diff ?? createFakeDiffSubscriber({ cwd: "", files: [], error: null }).subscriber,
+    checkoutTurns: options?.checkoutTurns ?? null,
     gitMetadataGenerator,
     paseoHome: options?.paseoHome ?? "/tmp/paseo-home",
     worktreesRoot: undefined,
@@ -273,6 +276,63 @@ describe("CheckoutSession", () => {
             isGit: false,
             error: { code: "UNKNOWN", message: "boom" },
           }),
+        },
+      ]);
+    });
+  });
+
+  describe("turns list", () => {
+    const turn = {
+      agentId: "agent-1",
+      turnId: "turn-1",
+      agentTitle: "Fix parser",
+      prompt: "Fix the parser",
+      startedAt: "2026-12-07T10:00:00.000Z",
+      endedAt: null,
+      startRev: "a".repeat(40),
+      endRev: null,
+    };
+
+    it("answers with the recorded turns of the checkout", async () => {
+      const requests: Array<{ cwd: string; limit: number | undefined }> = [];
+      const { checkout, emitted } = makeCheckoutSession({
+        checkoutTurns: {
+          list: async (cwd, limit) => {
+            requests.push({ cwd, limit });
+            return [turn];
+          },
+        },
+      });
+
+      await checkout.handleTurnsListRequest({
+        type: "checkout.turns.list.request",
+        cwd: "/repo",
+        limit: 20,
+        requestId: "req-turns",
+      });
+
+      expect(requests).toEqual([{ cwd: "/repo", limit: 20 }]);
+      expect(emitted).toEqual([
+        {
+          type: "checkout.turns.list.response",
+          payload: { cwd: "/repo", turns: [turn], error: null, requestId: "req-turns" },
+        },
+      ]);
+    });
+
+    it("reports an error when the host records no turns", async () => {
+      const { checkout, emitted } = makeCheckoutSession();
+
+      await checkout.handleTurnsListRequest({
+        type: "checkout.turns.list.request",
+        cwd: "/repo",
+        requestId: "req-turns",
+      });
+
+      expect(emitted).toMatchObject([
+        {
+          type: "checkout.turns.list.response",
+          payload: { turns: [], error: { message: "This host does not record agent turns" } },
         },
       ]);
     });

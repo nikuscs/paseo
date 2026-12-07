@@ -185,7 +185,7 @@ Terminal activity contributes to the workspace status bucket **per `workspaceId`
 ## Daemon database
 
 `$PASEO_HOME/paseo.db` is one SQLite file that the daemon opens at startup with `node:sqlite`
-(`packages/server/src/server/database/`). Agent timelines and agent message queues live here. Each store is a
+(`packages/server/src/server/database/`). Agent timelines, agent message queues and checkout turns live here. Each store is a
 `SchemaModule`: its own table-name prefix and an append-only list of migrations.
 
 - **Migrations.** Startup runs every module's pending migrations in one transaction, so a failed
@@ -225,6 +225,27 @@ every update. See [owned history](timeline-sync.md#owned-history).
 and monotonic per-recipient sequence counters in `agent_message_queue_recipients`. Message text and
 structured payloads are stored as JSON strings so NUL bytes and lone surrogates round-trip through
 `node:sqlite`. See [agent-lifecycle.md](agent-lifecycle.md).
+
+### Checkout turns
+
+`checkout_turns` records every agent turn that ran in a git checkout, for the Changes tab's Last turn
+and Turn… modes (`packages/server/src/server/checkout-turns/`). The row holds the turn's start and
+end checkpoint commits; the commits themselves live in the repository under
+`refs/paseo/checkpoints/<agentId>/<turnId>/{start,end}`, so `git gc` keeps them.
+
+- **Capture.** A checkpoint stages the whole worktree, untracked files included and ignored files
+  left out, into a scratch index, never the user's index. Each agent keeps its scratch index between
+  captures in `<git common dir>/paseo-checkpoint-indexes/`, so `git add -A` rehashes only files
+  changed since the last capture. A changed conversion config, a moved HEAD or an edited
+  `.gitignore` rebuilds or resets it.
+- **Failure.** Captures run after the turn starts and ends, one at a time per agent, and never
+  block or fail the turn. A failed capture is logged and the turn goes unrecorded.
+- **Pruning.** Each checkout keeps its newest 50 turns; older rows go with their refs. Scratch
+  indexes idle for 14 days are deleted. Rows of a removed worktree stay until that root records a
+  turn again.
+- **Restart.** A turn still running when the daemon stopped is closed at startup without an end
+  checkpoint, and the app diffs it against the worktree.
+- Concurrent agents in one worktree are not separated: each turn's diff includes the other's edits.
 
 ---
 

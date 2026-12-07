@@ -1,3 +1,4 @@
+import type { CheckoutTurns } from "./checkout-turns/service.js";
 import { DiffSession } from "./diff/index.js";
 import { type WorkspaceRuntimeStore } from "./workspace-runtime-store/index.js";
 import type { AgentMessageBehavior, AgentMessageDelivery } from "./agent/agent-messages/index.js";
@@ -586,6 +587,7 @@ export interface SessionOptions {
   filesystem?: SessionFileSystem;
   scheduleService: ScheduleService;
   checkoutDiffManager: CheckoutDiffManager;
+  checkoutTurns?: Pick<CheckoutTurns, "list"> | null;
   github?: ForgeService;
   createAgentMcpTransport?: AgentMcpTransportFactory;
   // Injected so tests can substitute the git branch rename without module mocks;
@@ -1041,6 +1043,7 @@ export class Session {
       filesystem,
       scheduleService,
       checkoutDiffManager,
+      checkoutTurns,
       github,
       renameCurrentBranch,
       workspaceGitService,
@@ -1218,6 +1221,7 @@ export class Session {
       workspaceGitService: this.workspaceGitService,
       github: this.github,
       checkoutDiffManager,
+      checkoutTurns: checkoutTurns ?? null,
       gitMetadataGenerator: createGitMetadataGenerator({
         workspaceGitService: this.workspaceGitService,
         readHostInstructions: () =>
@@ -3663,6 +3667,8 @@ export class Session {
         return this.checkoutSession.handleStatusRequest(msg);
       case "checkout.commits.list.request":
         return this.checkoutSession.handleCommitsListRequest(msg);
+      case "checkout.turns.list.request":
+        return this.checkoutSession.handleTurnsListRequest(msg);
       case "checkout.worktrees.list.request":
         return this.checkoutSession.handleWorktreesListRequest(msg);
       case "checkout.commits.file_diff.request":

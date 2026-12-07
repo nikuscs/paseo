@@ -2895,6 +2895,14 @@ export const CheckoutCommitsListRequestSchema = z.object({
   requestId: z.string(),
 });
 
+/** Recent agent turns recorded for the checkout `cwd` belongs to, newest first. */
+export const CheckoutTurnsListRequestSchema = z.object({
+  type: z.literal("checkout.turns.list.request"),
+  cwd: z.string(),
+  limit: z.number().int().positive().optional(),
+  requestId: z.string(),
+});
+
 export const CheckoutWorktreesListRequestSchema = z.object({
   type: z.literal("checkout.worktrees.list.request"),
   cwd: z.string(),
@@ -4020,6 +4028,7 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   CheckoutForgeSetAutoMergeRequestSchema,
   CheckoutGithubSetAutoMergeRequestSchema,
   CheckoutCommitsListRequestSchema,
+  CheckoutTurnsListRequestSchema,
   CheckoutWorktreesListRequestSchema,
   CheckoutCommitFileDiffRequestSchema,
   CheckoutForgeGetCheckDetailsRequestSchema,
@@ -4565,6 +4574,8 @@ export const ServerInfoStatusPayloadSchema = z
         // COMPAT(checkoutDiscardChanges): added in v0.3.0, remove gate after 2027-02-08.
         checkoutDiscardChanges: z.boolean().optional(),
         checkoutDiffAll: z.boolean().optional(),
+        // COMPAT(checkoutTurns): added after v0.20.1, remove gate after 2027-06-07.
+        checkoutTurns: z.boolean().optional(),
         // COMPAT(agentProfiles): added in v0.3.2, remove gate after 2027-02-11.
         // An older daemon parses its persisted config strictly, so writing
         // agentProfiles to one is silently dropped. The client hides the feature
@@ -6702,6 +6713,32 @@ export const CheckoutCommitsListResponseSchema = z.object({
   }),
 });
 
+/** One agent turn with the checkpoint commits captured when it started and ended. */
+export const CheckoutTurnSchema = z.object({
+  agentId: z.string(),
+  turnId: z.string(),
+  agentTitle: z.string().nullable(),
+  /** The start of the turn's prompt, or null when none was seen. */
+  prompt: z.string().nullable(),
+  startedAt: z.string(), // ISO 8601
+  /** Null while the turn runs. */
+  endedAt: z.string().nullable(),
+  /** Checkpoint commit of the worktree when the turn started. */
+  startRev: z.string(),
+  /** Checkpoint commit of the worktree when the turn ended; null means diff against the worktree. */
+  endRev: z.string().nullable(),
+});
+
+export const CheckoutTurnsListResponseSchema = z.object({
+  type: z.literal("checkout.turns.list.response"),
+  payload: z.object({
+    cwd: z.string(),
+    turns: z.array(CheckoutTurnSchema),
+    error: CheckoutErrorSchema.nullable(),
+    requestId: z.string(),
+  }),
+});
+
 export const CheckoutWorktreeSchema = z.object({
   path: z.string(),
   // null when HEAD is detached
@@ -8487,6 +8524,7 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   CheckoutForgeSetAutoMergeResponseSchema,
   CheckoutGithubSetAutoMergeResponseSchema,
   CheckoutCommitsListResponseSchema,
+  CheckoutTurnsListResponseSchema,
   CheckoutWorktreesListResponseSchema,
   CheckoutCommitFileDiffResponseSchema,
   CheckoutForgeGetCheckDetailsResponseSchema,
@@ -8917,6 +8955,9 @@ export type CheckoutCommitFile = z.infer<typeof CheckoutCommitFileSchema>;
 export type CheckoutCommit = z.infer<typeof CheckoutCommitSchema>;
 export type CheckoutCommitsListRequest = z.infer<typeof CheckoutCommitsListRequestSchema>;
 export type CheckoutCommitsListResponse = z.infer<typeof CheckoutCommitsListResponseSchema>;
+export type CheckoutTurn = z.infer<typeof CheckoutTurnSchema>;
+export type CheckoutTurnsListRequest = z.infer<typeof CheckoutTurnsListRequestSchema>;
+export type CheckoutTurnsListResponse = z.infer<typeof CheckoutTurnsListResponseSchema>;
 export type CheckoutWorktree = z.infer<typeof CheckoutWorktreeSchema>;
 export type CheckoutWorktreesListRequest = z.infer<typeof CheckoutWorktreesListRequestSchema>;
 export type CheckoutWorktreesListResponse = z.infer<typeof CheckoutWorktreesListResponseSchema>;

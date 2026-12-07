@@ -1,3 +1,5 @@
+import { checkoutTurnsSchema, createCheckoutTurnStore } from "./checkout-turns/store.js";
+import { createCheckoutTurns } from "./checkout-turns/service.js";
 import { createRealpathAwarePathMatcher } from "../utils/path.js";
 import { unarchiveWorkspaceAgents } from "./workspace-archive-service.js";
 import { createRestartRecovery } from "./agent/restart-recovery/index.js";
@@ -624,7 +626,7 @@ export async function createPaseoDaemon(
   await mkdir(config.paseoHome, { recursive: true });
   const database = openDaemonDatabase({
     path: path.join(config.paseoHome, "paseo.db"),
-    modules: [timelineSchema, agentMessageQueueSchema],
+    modules: [timelineSchema, agentMessageQueueSchema, checkoutTurnsSchema],
     logger: rootLogger.child({ module: "database" }),
   });
   const timeline = createStoredAgentTimeline(database);
@@ -1102,6 +1104,12 @@ async function assemblePaseoDaemon({
       );
     },
     logger,
+  });
+  const checkoutTurns = createCheckoutTurns({
+    store: createCheckoutTurnStore(database),
+    agents: agentManager,
+    resolveTitle: async (agentId) => (await agentStorage.get(agentId))?.title ?? null,
+    logger: logger.child({ module: "checkout-turns" }),
   });
   const syncPluginProviders = () => {
     agentManager.updateProviderRegistry(
@@ -2093,6 +2101,7 @@ async function assemblePaseoDaemon({
               config.pushNotifications,
               tunnelManager,
               agentMessageQueueStore,
+              checkoutTurns,
             );
             pluginRuntime.bindPaseoSessionHost(wsServer);
             await pluginRuntime.start();
@@ -2202,6 +2211,7 @@ async function assemblePaseoDaemon({
       workspaceReconciliation.dispose();
       scriptHealthMonitor.stop();
       unsubscribeIdleRuntimeCleanup();
+      checkoutTurns.dispose();
       await idleRuntimeCleanup.close();
       // Freeze both ingress and registration before taking the agent closure snapshot.
       wsServer?.prepareForShutdown();

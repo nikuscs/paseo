@@ -1,0 +1,138 @@
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  captureCheckpoint,
+  resolveCheckpointRepository,
+  scratchDirectory,
+  type CheckpointRepository,
+} from "./capture.js";
+
+const tempDirs: string[] = [];
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+function makeRepo(): string {
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "turn-capture-")));
+  tempDirs.push(dir);
+  git(dir, "init", "-b", "main");
+  git(dir, "config", "user.email", "test@example.com");
+  git(dir, "config", "user.name", "Test");
+  writeFileSync(join(dir, ".gitignore"), "ignored.log\n");
+  writeFileSync(join(dir, "tracked.txt"), "base\n");
+  git(dir, "add", ".");
+  git(dir, "-c", "commit.gpgsign=false", "commit", "-m", "base");
+  return dir;
+}
+
+function git(cwd: string, ...args: string[]): string {
+  return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+}
+
+async function repoAt(cwd: string): Promise<CheckpointRepository> {
+  const repo = await resolveCheckpointRepository(cwd);
+  if (!repo) throw new Error(`${cwd} is not a git checkout`);
+  return repo;
+}
+
+async function capture(cwd: string, scope: string, ref: string): Promise<string> {
+  return captureCheckpoint({ repo: await repoAt(cwd), scope, ref });
+}
+
+function treeFiles(cwd: string, rev: string): string[] {
+  return git(cwd, "ls-tree", "-r", "--name-only", rev).split("\n");
+}
+
+describe("turn checkpoint capture", () => {
+  it("commits untracked files, skips ignored ones and leaves the user's index and HEAD alone", async () => {
+    const repo = makeRepo();
+    writeFileSync(join(repo, "tracked.txt"), "edited\n");
+    writeFileSync(join(repo, "staged.txt"), "staged\n");
+    git(repo, "add", "staged.txt");
+    writeFileSync(join(repo, "untracked.txt"), "new\n");
+    writeFileSync(join(repo, "ignored.log"), "noise\n");
+    // status refreshes the index, so read it before taking the index's bytes and mtime.
+    const status = git(repo, "status", "--porcelain");
+    const head = git(repo, "rev-parse", "HEAD");
+    const indexPath = join(repo, ".git", "index");
+    const indexBefore = readFileSync(indexPath);
+    const indexMtime = statSync(indexPath).mtimeMs;
+
+    const commit = await capture(repo, "agent-1", "refs/paseo/checkpoints/agent-1/turn-1/start");
+
+    expect(git(repo, "rev-parse", "refs/paseo/checkpoints/agent-1/turn-1/start")).toBe(commit);
+    expect(git(repo, "rev-parse", `${commit}^`)).toBe(head);
+    expect(treeFiles(repo, commit)).toEqual([
+      ".gitignore",
+      "staged.txt",
+      "tracked.txt",
+      "untracked.txt",
+    ]);
+    expect(git(repo, "show", `${commit}:tracked.txt`)).toBe("edited");
+    expect(readFileSync(indexPath).equals(indexBefore)).toBe(true);
+    expect(statSync(indexPath).mtimeMs).toBe(indexMtime);
+    expect(git(repo, "rev-parse", "HEAD")).toBe(head);
+    expect(git(repo, "status", "--porcelain")).toBe(status);
+    expect(git(repo, "stash", "list")).toBe("");
+  });
+
+  it("keeps a scratch index per scope whose captures match a fresh rebuild", async () => {
+    const repo = makeRepo();
+    const scope = "agent-kept";
+    await capture(repo, scope, "refs/paseo/test/kept/1");
+    const directory = scratchDirectory(await repoAt(repo), scope);
+    expect(existsSync(join(directory, "index"))).toBe(true);
+    expect(existsSync(join(directory, "meta.json"))).toBe(true);
+
+    const steps: Array<() => void> = [
+      () => writeFileSync(join(repo, "untracked.txt"), "one\n"),
+      () => writeFileSync(join(repo, "tracked.txt"), "two\n"),
+      // A rebuilt index skips a file .gitignore starts to exclude; the kept one must too.
+      () => writeFileSync(join(repo, ".gitignore"), "ignored.log\nuntracked.txt\n"),
+      () => {
+        git(repo, "add", "-A");
+        git(repo, "-c", "commit.gpgsign=false", "commit", "-m", "move HEAD");
+      },
+      () => rmSync(join(repo, "tracked.txt")),
+    ];
+    for (const [index, step] of steps.entries()) {
+      step();
+      const kept = await capture(repo, scope, `refs/paseo/test/kept/${index + 2}`);
+      const fresh = await capture(repo, `fresh-${index}`, `refs/paseo/test/fresh/${index}`);
+      expect(git(repo, "rev-parse", `${kept}^{tree}`)).toBe(
+        git(repo, "rev-parse", `${fresh}^{tree}`),
+      );
+    }
+    expect(existsSync(join(directory, "index"))).toBe(true);
+  });
+
+  it("captures a checkout with a submodule as its gitlink", async () => {
+    const library = makeRepo();
+    const repo = makeRepo();
+    git(repo, "-c", "protocol.file.allow=always", "submodule", "add", "-q", library, "lib");
+    git(repo, "-c", "commit.gpgsign=false", "commit", "-qm", "add submodule");
+    writeFileSync(join(repo, "lib", "tracked.txt"), "dirty inside the submodule\n");
+
+    const commit = await capture(repo, "agent-sub", "refs/paseo/sub/start");
+
+    expect(git(repo, "ls-tree", commit, "lib")).toMatch(/^160000 commit [0-9a-f]+\tlib$/);
+  });
+
+  it("resolves no repository outside git", async () => {
+    const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "turn-capture-plain-")));
+    tempDirs.push(dir);
+    expect(await resolveCheckpointRepository(dir)).toBeNull();
+  });
+});

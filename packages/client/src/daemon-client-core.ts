@@ -85,6 +85,7 @@ import type {
   GitSetupOptions,
   CheckoutStatusResponse,
   CheckoutCommit,
+  CheckoutTurn,
   CheckoutWorktree,
   ParsedDiffFile,
   CheckoutCommitResponse,
@@ -5800,6 +5801,27 @@ export class DaemonClientCore {
       throw new Error(payload.error.message);
     }
     return { baseRef: payload.baseRef, commits: payload.commits };
+  }
+
+  /** Recent agent turns recorded for the checkout `cwd` belongs to, newest first. */
+  async listCheckoutTurns(
+    cwd: string,
+    options: { limit?: number; requestId?: string } = {},
+  ): Promise<CheckoutTurn[]> {
+    const payload =
+      await this.sendNamespacedCorrelatedSessionRequest<"checkout.turns.list.response">({
+        requestId: options.requestId,
+        message: {
+          type: "checkout.turns.list.request",
+          cwd,
+          ...(options.limit === undefined ? {} : { limit: options.limit }),
+        },
+        timeout: 60000,
+      });
+    if (payload.error) {
+      throw new Error(payload.error.message);
+    }
+    return payload.turns;
   }
 
   /** Every git worktree of the repository `cwd` is in, whoever created it. */

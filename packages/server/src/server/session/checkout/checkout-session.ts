@@ -11,6 +11,7 @@ import type {
   CheckoutRefreshRequest,
   CheckoutRenameBranchRequest,
   CheckoutStatusRequest,
+  CheckoutTurnsListRequest,
   CheckoutWorktreesListRequest,
   SessionInboundMessage,
   SessionOutboundMessage,
@@ -57,6 +58,7 @@ import { runGitCommand } from "../../../utils/run-git-command.js";
 import { expandTilde } from "../../../utils/path.js";
 import { listGitWorktrees } from "../../../utils/worktree.js";
 import type { GitMetadataGenerator } from "./git-metadata-generator.js";
+import type { CheckoutTurns } from "../../checkout-turns/service.js";
 
 /**
  * The collaborators a checkout command reaches that are NOT part of the checkout
@@ -127,6 +129,8 @@ export interface CheckoutSessionOptions {
   workspaceGitService: WorkspaceGitService;
   github: ForgeService;
   checkoutDiffManager: CheckoutDiffSubscriber;
+  /** Null when the daemon records no turn checkpoints. */
+  checkoutTurns: Pick<CheckoutTurns, "list"> | null;
   gitMetadataGenerator: GitMetadataGenerator;
   paseoHome: string;
   worktreesRoot: string | undefined;
@@ -154,6 +158,7 @@ export class CheckoutSession {
   private readonly workspaceGitService: WorkspaceGitService;
   private readonly github: ForgeService;
   private readonly checkoutDiffManager: CheckoutDiffSubscriber;
+  private readonly checkoutTurns: Pick<CheckoutTurns, "list"> | null;
   private readonly gitMetadataGenerator: GitMetadataGenerator;
   private readonly paseoHome: string;
   private readonly worktreesRoot: string | undefined;
@@ -166,6 +171,7 @@ export class CheckoutSession {
     this.workspaceGitService = options.workspaceGitService;
     this.github = options.github;
     this.checkoutDiffManager = options.checkoutDiffManager;
+    this.checkoutTurns = options.checkoutTurns;
     this.gitMetadataGenerator = options.gitMetadataGenerator;
     this.paseoHome = options.paseoHome;
     this.worktreesRoot = options.worktreesRoot;
@@ -289,6 +295,23 @@ export class CheckoutSession {
       this.host.emit({
         type: "checkout.commits.list.response",
         payload: { cwd, baseRef: null, commits: [], error: toCheckoutError(error), requestId },
+      });
+    }
+  }
+
+  async handleTurnsListRequest(msg: CheckoutTurnsListRequest): Promise<void> {
+    const { cwd, requestId } = msg;
+    try {
+      if (!this.checkoutTurns) throw new Error("This host does not record agent turns");
+      const turns = await this.checkoutTurns.list(expandTilde(cwd), msg.limit);
+      this.host.emit({
+        type: "checkout.turns.list.response",
+        payload: { cwd, turns, error: null, requestId },
+      });
+    } catch (error) {
+      this.host.emit({
+        type: "checkout.turns.list.response",
+        payload: { cwd, turns: [], error: toCheckoutError(error), requestId },
       });
     }
   }
