@@ -3313,6 +3313,10 @@ export const en = {
         codeSize: "Code size",
         codeSizeHint: "Used for code, diffs, and terminal output",
         codeSizeAccessibility: "Code font size",
+        searchPlaceholder: "Search fonts...",
+        noFontsFound: "No fonts found.",
+        defaultBadge: "default",
+        notMonospaceToast: '"{{font}}" isn\'t a monospace font. Keeping your current code font.',
       },
       layout: {
         title: "Layout",

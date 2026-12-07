@@ -31,8 +31,15 @@ import {
 } from "@/hooks/use-settings";
 import { DEFAULT_MONO_FONT_STACK, DEFAULT_UI_FONT_STACK } from "@/styles/theme";
 import { isNative } from "@/constants/platform";
+import {
+  discoverInstalledFonts,
+  quoteFontFamilyName,
+  resolveDefaultFamilyLabel,
+  useFontEnumeration,
+} from "@/appearance/fonts";
 import { settingsStyles } from "@/styles/settings";
 import { AppearancePreview } from "./appearance-preview";
+import { FontFamilyPicker } from "./font-family-picker";
 
 // Platform default stacks can be the bare native tokens ("normal"/"monospace");
 // those read as a bug, so show a human label in the placeholder instead.
@@ -40,6 +47,20 @@ const BARE_DEFAULT_STACKS: ReadonlySet<string> = new Set(["normal", "monospace"]
 
 function resolveDefaultStackPlaceholder(t: TFunction, stack: string): string {
   return BARE_DEFAULT_STACKS.has(stack) ? t("settings.appearance.fonts.systemDefault") : stack;
+}
+
+let cachedDefaultFamilies: { readonly ui: string | null; readonly mono: string | null } | undefined;
+
+function resolveDefaultFamilies() {
+  if (cachedDefaultFamilies !== undefined) return cachedDefaultFamilies;
+  const resolved = {
+    ui: resolveDefaultFamilyLabel(DEFAULT_UI_FONT_STACK),
+    mono: resolveDefaultFamilyLabel(DEFAULT_MONO_FONT_STACK),
+  };
+  if (typeof document === "undefined" || document.fonts?.status === "loaded") {
+    cachedDefaultFamilies = resolved;
+  }
+  return resolved;
 }
 
 // Local size string (digits only) -> preview override number. Empty/invalid
@@ -58,10 +79,11 @@ interface FontFamilyRowProps {
   title: string;
   hint: string;
   accessibilityLabel: string;
-  placeholder: string;
+  defaultFamily: string;
   value: string;
   draft: string;
   withBorder: boolean;
+  requireMonospace?: boolean;
   onChangeDraft: (value: string) => void;
   onCommit: (value: string) => string;
 }
@@ -70,18 +92,44 @@ function FontFamilyRow({
   title,
   hint,
   accessibilityLabel,
-  placeholder,
+  defaultFamily,
   value,
   draft,
   withBorder,
+  requireMonospace = false,
   onChangeDraft,
   onCommit,
 }: FontFamilyRowProps) {
   const inputRef = useRef<EditingTextInputHandle>(null);
+  const enumeration = useFontEnumeration();
+  const [inputFocused, setInputFocused] = useState(false);
+
   const handleCommit = useCallback(() => {
     const committed = onCommit(draft);
     inputRef.current?.replaceText(committed);
   }, [draft, onCommit]);
+
+  const handleFocus = useCallback(() => {
+    setInputFocused(true);
+    discoverInstalledFonts();
+  }, []);
+
+  const handleBlur = useCallback(() => {
+    setInputFocused(false);
+    handleCommit();
+  }, [handleCommit]);
+
+  const handlePickerSelect = useCallback(
+    (family: string) => {
+      if (family.length === 0) {
+        onCommit("");
+        return;
+      }
+      const next = sanitizeFontFamily(family) ?? quoteFontFamilyName(family);
+      onCommit(next);
+    },
+    [onCommit],
+  );
 
   // Resync from the committed value when it changes elsewhere.
   useEffect(() => {
@@ -97,20 +145,34 @@ function FontFamilyRow({
         <Text style={settingsStyles.rowTitle}>{title}</Text>
         <Text style={settingsStyles.rowHint}>{hint}</Text>
       </View>
-      <FormTextInput
-        ref={inputRef}
-        initialValue={draft}
-        onChangeText={onChangeDraft}
-        onBlur={handleCommit}
-        onSubmitEditing={handleCommit}
-        placeholder={placeholder}
-        autoCapitalize="none"
-        autoCorrect={false}
-        spellCheck={false}
-        frameStyle={styles.fontFamilyFrame}
-        inputStyle={styles.fontFamilyInput}
-        accessibilityLabel={accessibilityLabel}
-      />
+      {enumeration.status === "granted" ? (
+        <FontFamilyPicker
+          title={title}
+          accessibilityLabel={accessibilityLabel}
+          defaultFamily={defaultFamily}
+          selectedFamily={value}
+          families={enumeration.families}
+          requireMonospace={requireMonospace}
+          initialOpen={inputFocused}
+          onSelect={handlePickerSelect}
+        />
+      ) : (
+        <FormTextInput
+          ref={inputRef}
+          initialValue={draft}
+          onChangeText={onChangeDraft}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
+          onSubmitEditing={handleCommit}
+          placeholder={defaultFamily}
+          autoCapitalize="none"
+          autoCorrect={false}
+          spellCheck={false}
+          frameStyle={styles.fontFamilyFrame}
+          inputStyle={styles.fontFamilyInput}
+          accessibilityLabel={accessibilityLabel}
+        />
+      )}
     </View>
   );
 }
@@ -275,8 +337,11 @@ export function AppearanceSection() {
   const { t } = useTranslation();
   const { settings, updateSettings } = useAppSettings();
   const showInterfaceFontFamilyRow = !isNative;
-  const uiFontPlaceholder = resolveDefaultStackPlaceholder(t, DEFAULT_UI_FONT_STACK);
-  const monoFontPlaceholder = resolveDefaultStackPlaceholder(t, DEFAULT_MONO_FONT_STACK);
+  const [defaultFamilies] = useState(resolveDefaultFamilies);
+  const uiDefaultFamily =
+    defaultFamilies.ui ?? resolveDefaultStackPlaceholder(t, DEFAULT_UI_FONT_STACK);
+  const monoDefaultFamily =
+    defaultFamilies.mono ?? resolveDefaultStackPlaceholder(t, DEFAULT_MONO_FONT_STACK);
 
   const [uiFontDraft, setUiFontDraft] = useState(settings.uiFontFamily);
   const [monoFontDraft, setMonoFontDraft] = useState(settings.monoFontFamily);
@@ -418,7 +483,7 @@ export function AppearanceSection() {
               title={t("settings.appearance.fonts.interfaceFont")}
               hint={t("settings.appearance.fonts.interfaceFontHint")}
               accessibilityLabel={t("settings.appearance.fonts.interfaceFontAccessibility")}
-              placeholder={uiFontPlaceholder}
+              defaultFamily={uiDefaultFamily}
               value={settings.uiFontFamily}
               draft={uiFontDraft}
               withBorder={false}
@@ -447,10 +512,11 @@ export function AppearanceSection() {
             title={t("settings.appearance.fonts.codeFont")}
             hint={t("settings.appearance.fonts.codeFontHint")}
             accessibilityLabel={t("settings.appearance.fonts.codeFontAccessibility")}
-            placeholder={monoFontPlaceholder}
+            defaultFamily={monoDefaultFamily}
             value={settings.monoFontFamily}
             draft={monoFontDraft}
             withBorder
+            requireMonospace
             onChangeDraft={setMonoFontDraft}
             onCommit={commitMonoFontFamily}
           />

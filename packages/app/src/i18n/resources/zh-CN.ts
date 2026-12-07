@@ -3122,6 +3122,10 @@ export const zhCN: TranslationResources = {
         codeSize: "代码字号",
         codeSizeHint: "用于代码、差异和终端输出",
         codeSizeAccessibility: "代码字号",
+        searchPlaceholder: "搜索字体...",
+        noFontsFound: "未找到字体。",
+        defaultBadge: "默认",
+        notMonospaceToast: '"{{font}}" 不是等宽字体，已保留当前代码字体。',
       },
       layout: {
         title: "布局",

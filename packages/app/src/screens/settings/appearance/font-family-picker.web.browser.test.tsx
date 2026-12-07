@@ -1,0 +1,142 @@
+import React, { useCallback, useState } from "react";
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+import { CoreRegistriesProvider } from "@/core-actions/testing";
+import { ToastProvider } from "@/contexts/toast-context";
+import { FontFamilyPicker } from "./font-family-picker.web";
+
+const SAMPLE_FAMILIES = ["Fira Code", "Georgia", "JetBrains Mono", "Menlo", "sans-serif"];
+
+function PickerHarness({
+  defaultFamily = "Fira Code",
+  initialSelected = "",
+  requireMonospace = false,
+  onSelectSpy,
+}: {
+  defaultFamily?: string;
+  initialSelected?: string;
+  requireMonospace?: boolean;
+  onSelectSpy?: (family: string) => void;
+}) {
+  const [selected, setSelected] = useState(initialSelected);
+  const handleSelect = useCallback(
+    (family: string) => {
+      setSelected(family);
+      onSelectSpy?.(family);
+    },
+    [onSelectSpy],
+  );
+
+  return (
+    <ToastProvider>
+      <CoreRegistriesProvider>
+        <FontFamilyPicker
+          title="Code font"
+          accessibilityLabel="Code font family"
+          defaultFamily={defaultFamily}
+          selectedFamily={selected}
+          families={SAMPLE_FAMILIES}
+          requireMonospace={requireMonospace}
+          onSelect={handleSelect}
+        />
+      </CoreRegistriesProvider>
+    </ToastProvider>
+  );
+}
+
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
+}
+
+describe("FontFamilyPicker (web)", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("opens a searchable dropdown, previews rows in their own font, and selects fonts", async () => {
+    const onSelectSpy = vi.fn();
+    const { getByRole } = render(<PickerHarness onSelectSpy={onSelectSpy} />);
+
+    const trigger = getByRole("button", { name: "Code font family: Fira Code" });
+    await userEvent.click(trigger);
+    await nextFrame();
+    await nextFrame();
+
+    const listbox = document.querySelector<HTMLElement>('[role="listbox"]');
+    expect(listbox).toBeTruthy();
+
+    // Every font option carries data-pfont-preview so the global UI font never clobbers it.
+    const previewNodes = listbox!.querySelectorAll("[data-pfont-preview]");
+    expect(previewNodes.length).toBeGreaterThan(0);
+
+    const searchInput = document.querySelector<HTMLInputElement>(
+      '[data-testid="combobox-desktop-container"] input',
+    )!;
+    expect(searchInput).toBeTruthy();
+
+    await userEvent.fill(searchInput, "JetBrains");
+    await nextFrame();
+
+    const jetbrainsOption = Array.from(
+      document.querySelectorAll<HTMLElement>('[role="option"]'),
+    ).find((node) => node.textContent?.includes("JetBrains Mono"));
+    expect(jetbrainsOption).toBeTruthy();
+
+    await userEvent.click(jetbrainsOption!);
+    await nextFrame();
+
+    expect(onSelectSpy).toHaveBeenCalledWith("JetBrains Mono");
+    expect(getByRole("button", { name: "Code font family: JetBrains Mono" })).toBeTruthy();
+  });
+
+  it("rejects non-monospace fonts when requireMonospace is set and keeps the previous font", async () => {
+    const onSelectSpy = vi.fn();
+    const { getByRole } = render(
+      <PickerHarness initialSelected="Menlo" requireMonospace onSelectSpy={onSelectSpy} />,
+    );
+
+    const trigger = getByRole("button", { name: "Code font family: Menlo" });
+    await userEvent.click(trigger);
+    await nextFrame();
+    await nextFrame();
+
+    const searchInput = document.querySelector<HTMLInputElement>(
+      '[data-testid="combobox-desktop-container"] input',
+    )!;
+    await userEvent.fill(searchInput, "sans-serif");
+    await nextFrame();
+
+    const proportionalOption = Array.from(
+      document.querySelectorAll<HTMLElement>('[role="option"]'),
+    ).find((node) => node.textContent?.includes("sans-serif"));
+    expect(proportionalOption).toBeTruthy();
+
+    await userEvent.click(proportionalOption!);
+    await nextFrame();
+
+    expect(onSelectSpy).not.toHaveBeenCalled();
+    expect(getByRole("button", { name: "Code font family: Menlo" })).toBeTruthy();
+  });
+
+  it("resets to empty string when choosing the default font option", async () => {
+    const onSelectSpy = vi.fn();
+    const { getByRole } = render(
+      <PickerHarness defaultFamily="Fira Code" initialSelected="Menlo" onSelectSpy={onSelectSpy} />,
+    );
+
+    await userEvent.click(getByRole("button", { name: "Code font family: Menlo" }));
+    await nextFrame();
+    await nextFrame();
+
+    const defaultOption = document.querySelector<HTMLElement>('[role="option"]');
+    expect(defaultOption?.textContent).toContain("Fira Code");
+    expect(defaultOption?.textContent).toContain("default");
+
+    await userEvent.click(defaultOption!);
+    await nextFrame();
+
+    expect(onSelectSpy).toHaveBeenCalledWith("");
+    expect(getByRole("button", { name: "Code font family: Fira Code" })).toBeTruthy();
+  });
+});

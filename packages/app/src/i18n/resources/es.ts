@@ -3229,6 +3229,11 @@ export const es: TranslationResources = {
         codeSize: "Tamaño del código",
         codeSizeHint: "Se usa en código, diferencias y la salida del terminal",
         codeSizeAccessibility: "Tamaño de fuente del código",
+        searchPlaceholder: "Buscar fuentes...",
+        noFontsFound: "No se encontraron fuentes.",
+        defaultBadge: "predeterminada",
+        notMonospaceToast:
+          '"{{font}}" no es una fuente monoespaciada. Se mantiene la fuente de código actual.',
       },
       layout: {
         title: "Diseño",

@@ -3216,6 +3216,11 @@ export const ru: TranslationResources = {
         codeSize: "Размер кода",
         codeSizeHint: "Используется для кода, диффов и вывода терминала",
         codeSizeAccessibility: "Размер шрифта кода",
+        searchPlaceholder: "Поиск шрифтов...",
+        noFontsFound: "Шрифты не найдены.",
+        defaultBadge: "по умолчанию",
+        notMonospaceToast:
+          "«{{font}}» не является моноширинным шрифтом. Текущий шрифт кода сохранен.",
       },
       layout: {
         title: "Макет",

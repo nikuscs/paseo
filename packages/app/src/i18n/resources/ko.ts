@@ -3179,6 +3179,10 @@ export const ko: TranslationResources = {
         codeSize: "코드 크기",
         codeSizeHint: "코드, diff 및 터미널 출력에 사용됩니다",
         codeSizeAccessibility: "코드 글꼴 크기",
+        searchPlaceholder: "글꼴 검색...",
+        noFontsFound: "글꼴을 찾을 수 없습니다.",
+        defaultBadge: "기본값",
+        notMonospaceToast: '"{{font}}"은(는) 고정폭 글꼴이 아닙니다. 현재 코드 글꼴을 유지합니다.',
       },
       layout: {
         title: "레이아웃",

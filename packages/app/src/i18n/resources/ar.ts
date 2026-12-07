@@ -3195,6 +3195,10 @@ export const ar: TranslationResources = {
         codeSize: "حجم الكود",
         codeSizeHint: "يُستخدم للكود والفروقات ومخرجات الطرفية",
         codeSizeAccessibility: "حجم خط الكود",
+        searchPlaceholder: "البحث عن الخطوط...",
+        noFontsFound: "لم يتم العثور على خطوط.",
+        defaultBadge: "افتراضي",
+        notMonospaceToast: '"{{font}}" ليس خطًا أحادي العرض. تم الإبقاء على خط الكود الحالي.',
       },
       layout: {
         title: "التخطيط",

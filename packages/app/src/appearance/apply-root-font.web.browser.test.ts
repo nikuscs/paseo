@@ -8,7 +8,7 @@ describe("applyRootUiFont", () => {
     document.body.replaceChildren();
   });
 
-  it("applies the UI font to prose while excluding monospace, role=math, and KaTeX subtrees", () => {
+  it("applies the UI font to prose while excluding monospace, font-preview, role=math, and KaTeX subtrees", () => {
     applyRootUiFont("'Custom UI Font', sans-serif");
 
     const root = document.createElement("div");
@@ -16,6 +16,7 @@ describe("applyRootUiFont", () => {
     root.innerHTML = `
       <p id="prose">Prose</p>
       <code data-pmono="true" style="font-family: monospace"><span id="mono">code</span></code>
+      <span id="font-preview" data-pfont-preview="" style="font-family: Georgia">Georgia</span>
       <span id="math-host" role="math" style="font-family: KaTeX_Main"><span id="katex-root" class="katex"><span id="katex-glyph">x</span></span></span>
     `;
     document.body.append(root);
@@ -24,6 +25,9 @@ describe("applyRootUiFont", () => {
       "Custom UI Font",
     );
     expect(getComputedStyle(document.getElementById("mono")!).fontFamily).not.toContain(
+      "Custom UI Font",
+    );
+    expect(getComputedStyle(document.getElementById("font-preview")!).fontFamily).not.toContain(
       "Custom UI Font",
     );
     expect(getComputedStyle(document.getElementById("math-host")!).fontFamily).not.toContain(

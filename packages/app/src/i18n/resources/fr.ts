@@ -3231,6 +3231,11 @@ export const fr: TranslationResources = {
         codeSize: "Taille du code",
         codeSizeHint: "Utilisée pour le code, les diffs et la sortie du terminal",
         codeSizeAccessibility: "Taille de police du code",
+        searchPlaceholder: "Rechercher des polices…",
+        noFontsFound: "Aucune police trouvée.",
+        defaultBadge: "par défaut",
+        notMonospaceToast:
+          "« {{font}} » n'est pas une police à chasse fixe. La police de code actuelle est conservée.",
       },
       layout: {
         title: "Mise en page",

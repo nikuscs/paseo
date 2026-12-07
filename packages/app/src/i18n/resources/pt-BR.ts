@@ -3209,6 +3209,11 @@ export const ptBR: TranslationResources = {
         codeSize: "Tamanho do código",
         codeSizeHint: "Usado em código, diffs e saída do terminal",
         codeSizeAccessibility: "Tamanho da fonte de código",
+        searchPlaceholder: "Buscar fontes...",
+        noFontsFound: "Nenhuma fonte encontrada.",
+        defaultBadge: "padrão",
+        notMonospaceToast:
+          '"{{font}}" não é uma fonte monoespaçada. Mantendo a fonte de código atual.',
       },
       layout: {
         title: "Layout",

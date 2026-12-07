@@ -22,6 +22,7 @@ const APP_ALLOWED_PERMISSIONS = new Set<string>([
   "clipboard-read",
   "clipboard-sanitized-write",
   "fullscreen",
+  "local-fonts",
 ]);
 
 const configuredSessionPolicies = new WeakMap<object, SessionPermissionPolicyKind>();
@@ -119,8 +120,9 @@ export function installBrowserWebviewSessionPermissions(
 /**
  * Installs a fail-closed permission policy on the desktop app's own session so
  * only the trusted top-level Paseo UI frame can use microphone audio,
- * notifications, clipboard, and fullscreen while embedded subframes and device
- * APIs stay denied. Safe to call repeatedly on the same session.
+ * notifications, clipboard, fullscreen, and local font enumeration while
+ * embedded subframes and device APIs stay denied. Safe to call repeatedly on
+ * the same session.
  */
 export function installAppSessionPermissions(
   targetSession: PermissionSessionLike,

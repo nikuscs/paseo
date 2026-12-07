@@ -3189,6 +3189,11 @@ export const ja: TranslationResources = {
         codeSize: "コードサイズ",
         codeSizeHint: "コード、差分、ターミナル出力に使用されます",
         codeSizeAccessibility: "コードフォントサイズ",
+        searchPlaceholder: "フォントを検索...",
+        noFontsFound: "フォントが見つかりません。",
+        defaultBadge: "デフォルト",
+        notMonospaceToast:
+          '"{{font}}" は等幅フォントではありません。現在のコードフォントを維持します。',
       },
       layout: {
         title: "レイアウト",
