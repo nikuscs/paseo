@@ -551,6 +551,7 @@ test.describe("Composer autocomplete", () => {
     await installListCommandsStub(page, () => ({
       commands: [
         { name: "review", description: "Review changes", argumentHint: "", kind: "skill" },
+        { name: "status", description: "Show status", argumentHint: "", kind: "command" },
       ],
       error: null,
     }));
@@ -576,6 +577,15 @@ test.describe("Composer autocomplete", () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(message.getByTestId("composer-badge-file")).toBeVisible();
       await expect(message.getByTestId("composer-badge-skill")).toBeVisible();
+
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await fillComposerDraft(page, "GET /status returned 500, see `/review`");
+      await input.press("Enter");
+      await expectComposerDraft(page, "");
+      const typed = page.getByTestId("user-message").last();
+      await expect(typed).toContainText("GET /status returned 500, see `/review`");
+      await expect(typed.getByTestId("composer-badge-skill")).toHaveCount(0);
+      await expect(typed.getByTestId("composer-badge-command")).toHaveCount(0);
     } finally {
       await agent.cleanup();
     }

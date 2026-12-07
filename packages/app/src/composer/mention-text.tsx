@@ -1,7 +1,7 @@
 import { memo, useMemo, type ReactNode } from "react";
 import { Platform, type StyleProp, type TextStyle } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
-import { useAgentCommandHints } from "@/agent-commands";
+import { useAgentSkillNames } from "@/agent-commands";
 import { AppearanceText } from "@/appearance/text";
 import { ComposerBadgePill, composerLineHeight } from "@/composer/badge-pill";
 import { badgeMemory } from "@/composer/input/badge-memory";
@@ -47,16 +47,16 @@ export const MentionText = memo(function MentionText({
   style: StyleProp<TextStyle>;
   dataSet?: Record<string, string>;
 }) {
-  const commandNames = useAgentCommandHints()?.names;
+  const skillNames = useAgentSkillNames();
   const knownBadges = useMemo(() => {
     const known = new Map<string, ComposerBadgeSpec>();
-    for (const name of commandNames ?? []) {
+    for (const name of skillNames ?? []) {
       known.set(`/${name}`, { kind: "skill", label: name, text: `/${name}` });
     }
     // What the composer remembers picking wins: it knows a command from a skill, and files.
     for (const [badgeText, badge] of badgeMemory.badges) known.set(badgeText, badge);
     return known;
-  }, [commandNames]);
+  }, [skillNames]);
   const segments = parseMentionSegments(text, knownBadges);
   // Keys are text offsets: stable for a sent message and unique per segment.
   let offset = 0;

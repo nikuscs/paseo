@@ -23,6 +23,9 @@ export interface CommandHints {
   insert(command: string): void;
 }
 const HintsContext = createContext<CommandHints | null>(null);
+// Unlike the hints, kept when the provider is disabled: a chat that cannot run commands (an
+// archived one) still draws the skills the list held before, but never fetches for them.
+const SkillNamesContext = createContext<ReadonlySet<string> | null>(null);
 
 function useLiveAgentCommands() {
   return useContext(QueryContext);
@@ -44,6 +47,10 @@ export function useAutocompleteCommands(input: {
 }
 export function useAgentCommandHints() {
   return useContext(HintsContext);
+}
+/** Names of the commands that are skills, the only ones a sent message draws mid-message. */
+export function useAgentSkillNames() {
+  return useContext(SkillNamesContext);
 }
 export function matchCommandLink(
   url: string,
@@ -79,6 +86,16 @@ export function AgentCommandsProvider({
     () => new Set(JSON.parse(namesKey) as string[]),
     [namesKey],
   );
+  const skillNamesKey = JSON.stringify(
+    query.commands
+      .filter((command) => command.kind === "skill")
+      .map((command) => command.name)
+      .sort(),
+  );
+  const skillNames = useMemo<ReadonlySet<string>>(
+    () => new Set(JSON.parse(skillNamesKey) as string[]),
+    [skillNamesKey],
+  );
   const insert = useCallback(
     (token: string) => {
       const commands = queryClient.getQueryData<AgentSlashCommand[]>(
@@ -93,7 +110,9 @@ export function AgentCommandsProvider({
   const hints = useMemo(() => ({ names, insert }), [names, insert]);
   return (
     <QueryContext.Provider value={enabled ? query : null}>
-      <HintsContext.Provider value={enabled ? hints : null}>{children}</HintsContext.Provider>
+      <HintsContext.Provider value={enabled ? hints : null}>
+        <SkillNamesContext.Provider value={skillNames}>{children}</SkillNamesContext.Provider>
+      </HintsContext.Provider>
     </QueryContext.Provider>
   );
 }

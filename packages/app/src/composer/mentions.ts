@@ -246,27 +246,59 @@ export function splitKnownBadges(
   return parts;
 }
 
+// A fenced block runs to its closing fence or the end of the message; an inline span closes on
+// its line.
+const CODE_PATTERN = /```[\s\S]*?(?:```|$)|`[^`\n]+`/g;
+
+function parseTextAndTags(
+  text: string,
+  knownBadges: ReadonlyMap<string, ComposerBadgeSpec> | undefined,
+): MentionSegment[] {
+  return splitMentionTags(text).flatMap((segment): MentionSegment[] => {
+    if (segment.type === "tag") return [segment];
+    return splitKnownBadges(segment.text, knownBadges).map((part) => {
+      if (typeof part === "string") return { type: "text", text: part };
+      return { type: "badge", badge: part, raw: part.text };
+    });
+  });
+}
+
 /**
  * Splits a sent message for the chat. A `/skill` counts at the very start, where agents run it,
  * known or not. Elsewhere a slash is as likely to be a path like `/tmp`, so only text the
- * composer knew as a badge (a picked skill, file or directory) becomes one.
+ * composer knew as a badge (a picked skill, file or directory) becomes one, and not inside
+ * backticks, where it is code.
  */
 export function parseMentionSegments(
   text: string,
   knownBadges?: ReadonlyMap<string, ComposerBadgeSpec>,
 ): MentionSegment[] {
-  const skill = LEADING_SKILL_PATTERN.exec(text);
-  const rest = skill ? text.slice(skill[0].length) : text;
-  const segments = splitMentionTags(rest).flatMap((segment): MentionSegment[] =>
-    segment.type === "tag"
-      ? [segment]
-      : splitKnownBadges(segment.text, knownBadges).map((part) =>
-          typeof part === "string"
-            ? { type: "text", text: part }
-            : { type: "badge", badge: part, raw: part.text },
-        ),
-  );
-  return skill ? [{ type: "skill", name: skill[1], raw: skill[0] }, ...segments] : segments;
+  const leading = LEADING_SKILL_PATTERN.exec(text);
+  const rest = leading ? text.slice(leading[0].length) : text;
+  const segments: MentionSegment[] = [];
+  const add = (parsed: MentionSegment[]) => {
+    for (const segment of parsed) {
+      const last = segments.at(-1);
+      if (segment.type === "text" && last?.type === "text") last.text += segment.text;
+      else segments.push(segment);
+    }
+  };
+  if (leading) {
+    const known = knownBadges?.get(leading[0]);
+    add([
+      known
+        ? { type: "badge", badge: known, raw: leading[0] }
+        : { type: "skill", name: leading[1], raw: leading[0] },
+    ]);
+  }
+  let cursor = 0;
+  for (const code of rest.matchAll(CODE_PATTERN)) {
+    add(parseTextAndTags(rest.slice(cursor, code.index), knownBadges));
+    add(parseTextAndTags(code[0], undefined));
+    cursor = code.index + code[0].length;
+  }
+  add(parseTextAndTags(rest.slice(cursor), knownBadges));
+  return segments;
 }
 
 const MENTION_LINK_SCHEME = "paseo-tag:";

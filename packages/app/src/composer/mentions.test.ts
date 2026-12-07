@@ -819,6 +819,77 @@ describe("parseMentionSegments", () => {
         badge(skill("review")),
       ]);
     });
+
+    const plain = (text: string) => [{ type: "text", text }];
+
+    it("keeps a skill and a file in an inline code span as text", () => {
+      for (const text of ["run `run /review --fix` now", 'open `"src/app.ts"` now', "`/review`"]) {
+        expect(parseMentionSegments(text, known)).toEqual(plain(text));
+      }
+    });
+
+    it("keeps a skill and a file in a fenced block, closed or not, as text", () => {
+      for (const text of [
+        'before\n```sh\n/review "src/app.ts"\n```\nafter',
+        'before\n```\n/review "src/app.ts"',
+        "```ts /review```",
+      ]) {
+        expect(parseMentionSegments(text, known)).toEqual(plain(text));
+      }
+    });
+
+    it("draws a pill right after a closed code span on the same line", () => {
+      expect(parseMentionSegments("`code` /review", known)).toEqual([
+        { type: "text", text: "`code` " },
+        badge(skill("review")),
+      ]);
+    });
+
+    it("draws a pill for a lone backtick that closes nothing", () => {
+      expect(parseMentionSegments("it`s /review", known)).toEqual([
+        { type: "text", text: "it`s " },
+        badge(skill("review")),
+      ]);
+    });
+
+    it("still draws a tag inside backticks", () => {
+      expect(parseMentionSegments("`ask [[agent:a1|Ally]]`", known)).toEqual([
+        { type: "text", text: "`ask " },
+        { type: "tag", kind: "agent", ref: "a1", name: "Ally", raw: "[[agent:a1|Ally]]" },
+        { type: "text", text: "`" },
+      ]);
+    });
+
+    it("draws a leading remembered command as its own badge", () => {
+      const compact: ComposerBadgeSpec = { kind: "command", label: "compact", text: "/compact" };
+      expect(parseMentionSegments("/compact now", new Map([[compact.text, compact]]))).toEqual([
+        badge(compact),
+        { type: "text", text: " now" },
+      ]);
+    });
+
+    it("parses brackets and remembered tags as before", () => {
+      const tag: ComposerBadgeSpec = {
+        kind: "agent",
+        label: "Ally",
+        text: "[[agent:a1|Ally]]",
+        provider: "claude",
+      };
+      expect(
+        parseMentionSegments(
+          "a [b] [[agent:a1|Ally]] [c] /review",
+          new Map([
+            [tag.text, tag],
+            [skill("review").text, skill("review")],
+          ]),
+        ),
+      ).toEqual([
+        { type: "text", text: "a [b] " },
+        { type: "tag", kind: "agent", ref: "a1", name: "Ally", raw: "[[agent:a1|Ally]]" },
+        { type: "text", text: " [c] " },
+        badge(skill("review")),
+      ]);
+    });
   });
 
   it("leaves unknown kinds and broken tags as text", () => {
