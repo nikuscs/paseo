@@ -7,7 +7,7 @@ import type { connectNewWorkspaceDaemonClient } from "./new-workspace";
 import { daemonWsRoutePattern } from "./daemon-port";
 import { parseWsJsonFrame } from "./ws-frames";
 import { getServerId } from "./server-id";
-import { expectWorkspaceAbsentFromSidebar } from "./sidebar";
+import { clickArchiveWorkspaceMenuItem, expectWorkspaceAbsentFromSidebar } from "./sidebar";
 
 type DaemonClient = Awaited<ReturnType<typeof connectNewWorkspaceDaemonClient>>;
 
@@ -21,31 +21,14 @@ export function workspaceRow(page: Page, workspaceId: string) {
   return page.getByTestId(`sidebar-workspace-row-${getServerId()}:${workspaceId}`);
 }
 
-export function rowArchiveButton(page: Page, workspaceId: string) {
-  return page.getByTestId(`sidebar-workspace-archive-button-${getServerId()}:${workspaceId}`);
-}
-
-export function rowKebab(page: Page, workspaceId: string) {
-  return page.getByTestId(`sidebar-workspace-kebab-${getServerId()}:${workspaceId}`);
-}
-
 export function undoButton(page: Page) {
   return page.getByRole("button", { name: /^Undo/ });
 }
 
-export async function workspaceTitleWidth(page: Page, workspaceId: string): Promise<number> {
-  const box = await page
-    .getByTestId(`sidebar-workspace-title-${getServerId()}:${workspaceId}`)
-    .boundingBox();
-  if (!box) throw new Error(`Title of ${workspaceId} is not laid out`);
-  return box.width;
-}
-
-/** Archives a workspace with its row's hover button and waits for the undo toast. */
-export async function archiveFromRowButton(page: Page, workspaceId: string): Promise<void> {
+/** Archives a workspace from its row's menu and waits for the undo toast. */
+export async function archiveFromRowMenu(page: Page, workspaceId: string): Promise<void> {
   page.once("dialog", (dialog) => void dialog.accept());
-  await workspaceRow(page, workspaceId).hover();
-  await rowArchiveButton(page, workspaceId).click();
+  await clickArchiveWorkspaceMenuItem(page, workspaceId);
   await expectWorkspaceAbsentFromSidebar(page, workspaceId);
   await expect(undoButton(page)).toBeVisible();
 }

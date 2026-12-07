@@ -97,7 +97,7 @@ describe("resolveTrailingActionVisibility", () => {
     expect(resolve({ isHovered: true })).toMatchObject({
       trailingPresentation: "visible",
       showKebab: true,
-      showArchiveButton: true,
+      showArchiveButton: false,
       showScrim: true,
       inlineActions: false,
       reserveSlotWidth: true,

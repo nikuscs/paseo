@@ -511,9 +511,8 @@ export function resolveTrailingActionVisibility({
   return {
     trailingPresentation,
     showKebab,
-    // One-click archive is a pointer affordance: on touch it would sit a few pixels from the
-    // kebab and turn a miss into an archive.
-    showArchiveButton: showKebab && isHovered && !isTouchPlatform,
+    // The one-click archive button is off in this build: Archive stays in the row's menu.
+    showArchiveButton: false,
     showArchivingSpinner: false,
     // The scrim paints the row's own hover background, so it can only be drawn on a hovered
     // row — over an unhovered one the gradient fades to the wrong color. That is also why
