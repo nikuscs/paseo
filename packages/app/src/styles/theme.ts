@@ -1,6 +1,6 @@
 import { Platform, type ViewStyle } from "react-native";
 import { isWeb } from "@/constants/platform";
-import { paintHexOver } from "@/utils/color";
+import { mixHexColors, paintHexOver } from "@/utils/color";
 import { buildChipColors } from "./chip-colors";
 import { darkHighlightColors, lightHighlightColors } from "@getpaseo/highlight";
 import {
@@ -240,6 +240,7 @@ export interface LightThemeConfig {
   foregroundSidebarHover?: string;
   foregroundSidebarSelected?: string;
   foreground: string;
+  foregroundContent?: string;
   foregroundMuted: string;
   foregroundExtraMuted: string;
   border: string;
@@ -272,6 +273,13 @@ const lightTerminalAnsi = {
   brightWhite: "#fafafa",
 } as const;
 
+// Chat and other Markdown body text: `foreground` mixed 10% toward the surface it sits on, the
+// same as text at 90% opacity, so long reads don't glare. Themes override it with
+// `foregroundContent`.
+function deriveContentText(foreground: string, surface: string): string {
+  return mixHexColors(foreground, surface, 0.1);
+}
+
 export function buildLightSemanticColors(tint: LightThemeConfig) {
   const surfaceStates = derivePageSurfaceStates({
     surface: tint.surface0,
@@ -299,6 +307,7 @@ export function buildLightSemanticColors(tint: LightThemeConfig) {
     interactionHighlight: "rgba(0, 0, 0, 0.06)",
 
     foreground: tint.foreground,
+    foregroundContent: tint.foregroundContent ?? deriveContentText(tint.foreground, tint.surface0),
     foregroundMuted: tint.foregroundMuted,
     foregroundExtraMuted: tint.foregroundExtraMuted,
 
@@ -401,6 +410,7 @@ export interface DarkThemeConfig {
   terminalBlack: string;
   terminalBrightBlack: string;
   foreground?: string;
+  foregroundContent?: string;
   ring?: string;
 }
 
@@ -450,6 +460,7 @@ export function buildDarkSemanticColors(tint: DarkThemeConfig) {
     interactionHighlight: "rgba(255, 255, 255, 0.08)",
 
     foreground,
+    foregroundContent: tint.foregroundContent ?? deriveContentText(foreground, tint.surface1),
     foregroundMuted: tint.foregroundMuted,
     foregroundExtraMuted: tint.foregroundExtraMuted,
 

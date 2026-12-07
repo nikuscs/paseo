@@ -1584,10 +1584,27 @@ export default function contribute(client: PluginClientContext) {
 | `surface3`             | 可选的消息气泡、次要按钮和芯片中性填充                          |
 | `surface4`             | 可选的轨道和其他状态的较强中性填充                              |
 | `foregroundExtraMuted` | 可选的三级文字颜色，包括侧边栏时间戳                            |
+| `content`              | 可选的聊天和 Markdown 正文颜色。默认为 90% 的 `foreground`      |
 
 可选覆盖颜色按原值使用。省略的状态、填充和三级文字颜色分别由调色板推导。覆盖颜色时，请确保它与对应的背景或文字有足够对比度。
 
 `sidebar` 和以上五个覆盖颜色需要 Paseo 0.16.0 或更高版本。较旧的应用会拒绝包含未知颜色的主题，该插件的其他贡献也会随之加载失败，因此使用其中任何一个时请提高 `requirements.paseo`。
+
+`content` 需要高于 0.20.0 的 Paseo 版本。如需继续支持旧版应用，先用带 `content` 的颜色注册主题，`addTheme` 抛出错误时再不带它重新注册。旧版应用会用 `foreground` 显示聊天文字：
+
+```ts
+const colors = { background: "#222222", foreground: "#dbd7ca" /* ... */ };
+try {
+  client.addTheme({
+    id: "pastel",
+    name: "Pastel",
+    appearance: "dark",
+    colors: { ...colors, content: "#c8c5b9" },
+  });
+} catch {
+  client.addTheme({ id: "pastel", name: "Pastel", appearance: "dark", colors });
+}
+```
 
 `appearance` 为 `"light"` 或 `"dark"`。Paseo 用它选择对应的表面、状态、diff、语法高亮、终端和阴影的推导方式。
 

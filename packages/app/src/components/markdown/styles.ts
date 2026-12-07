@@ -28,7 +28,7 @@ export function createMarkdownStyles(
     fontSize,
     fontFamily: theme.fontFamily.ui,
     lineHeight: Math.round(fontSize * 1.4),
-    color: muted ? theme.colors.foregroundMuted : theme.colors.foreground,
+    color: muted ? theme.colors.foregroundMuted : theme.colors.foregroundContent,
     ...block,
   };
   const heading = (scale: number) => ({

@@ -773,7 +773,7 @@ describe("shared Markdown theme colours", () => {
   ] as const)("uses %s theme colours for tables and task labels", (_name, theme) => {
     const { markdownStyle: style } = createMarkdownStyles(theme, { blockGap: 16 });
     expect(style.table).toMatchObject({
-      color: theme.colors.foreground,
+      color: theme.colors.foregroundContent,
       headerTextColor: theme.colors.foreground,
       headerBackgroundColor: theme.colors.surface2,
       rowEvenBackgroundColor: theme.colors.surface0,
@@ -781,7 +781,7 @@ describe("shared Markdown theme colours", () => {
       borderColor: theme.colors.border,
     });
     expect(style.list).toMatchObject({
-      color: theme.colors.foreground,
+      color: theme.colors.foregroundContent,
       bulletColor: theme.colors.foregroundMuted,
       markerColor: theme.colors.foregroundMuted,
     });
@@ -825,7 +825,7 @@ it.each([
     });
     expect(style.thematicBreak?.color).toBe(theme.colors.border);
     expect(style.math).toMatchObject({
-      color: theme.colors.foreground,
+      color: theme.colors.foregroundContent,
       backgroundColor: "transparent",
       padding: 8,
       marginTop: 0,
@@ -833,7 +833,7 @@ it.each([
       textAlign: "center",
     });
     expect(style.inlineMath).toMatchObject({
-      color: theme.colors.foreground,
+      color: theme.colors.foregroundContent,
     });
   },
 );

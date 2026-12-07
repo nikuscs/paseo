@@ -3,7 +3,7 @@ import { QueryClient } from "@tanstack/react-query";
 import type { PluginThemeContribution } from "@getpaseo/plugin";
 import { describe, expect, it } from "vitest";
 import { darkTheme, lightTheme } from "@/styles/theme";
-import { contrastRatio } from "@/utils/color";
+import { contrastRatio, mixHexColors } from "@/utils/color";
 import {
   buildPluginTheme,
   collectPluginThemes,
@@ -303,6 +303,25 @@ describe("plugin theme roles", () => {
   it("leaves the sidebar where it was when the theme gives none", () => {
     expect(buildPluginTheme(MOCHA).colors.surfaceSidebar).toBe(MOCHA.colors.background);
     expect(buildPluginTheme(LATTE).colors.surfaceSidebar).toBe(LATTE.colors.control);
+  });
+
+  it("draws chat text in `content` when the theme gives one", () => {
+    expect(parsePluginThemeContribution(withColors(MOCHA, { content: "#bac2de" }))).toMatchObject({
+      colors: { content: "#bac2de" },
+    });
+    expect(
+      buildPluginTheme(withColors(MOCHA, { content: "#bac2de" })).colors.foregroundContent,
+    ).toBe("#bac2de");
+    expect(() => parsePluginThemeContribution(withColors(MOCHA, { content: "dim" }))).toThrow();
+  });
+
+  it("dims chat text 10% toward the chat surface when the theme gives no `content`", () => {
+    expect(buildPluginTheme(MOCHA).colors.foregroundContent).toBe(
+      mixHexColors(MOCHA.colors.foreground, MOCHA.colors.raised, 0.1),
+    );
+    expect(buildPluginTheme(LATTE).colors.foregroundContent).toBe(
+      mixHexColors(LATTE.colors.foreground, LATTE.colors.background, 0.1),
+    );
   });
 
   it("accepts an optional hex `sidebar` and rejects unknown colors", () => {

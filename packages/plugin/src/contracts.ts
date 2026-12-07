@@ -103,6 +103,12 @@ export interface PluginThemeColors {
   surface3?: string;
   surface4?: string;
   foregroundExtraMuted?: string;
+  /**
+   * Chat and Markdown body text. Defaults to `foreground` mixed 10% toward the chat surface.
+   * Apps before this key reject themes that set it, so register again without it when
+   * `addTheme` throws; those apps draw chat text in `foreground`.
+   */
+  content?: string;
 }
 
 export interface PluginThemeContribution<Text extends PluginText = string> {
