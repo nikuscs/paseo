@@ -47,6 +47,10 @@ import Settings from "lucide-react-native/icons/settings";
 import MoreVertical from "lucide-react-native/icons/ellipsis-vertical";
 import Plus from "lucide-react-native/icons/plus";
 import Trash2 from "lucide-react-native/icons/trash";
+import MessageSquarePlus from "lucide-react-native/icons/message-square-plus";
+import { projectMentionBadge } from "@/composer/mentions";
+import { useAddToChat } from "@/composer/use-add-to-chat";
+import { useSessionStore } from "@/stores/session-store";
 import { NestableScrollContainer } from "react-native-draggable-flatlist";
 import { DraggableList, type DraggableRenderItemInfo } from "./draggable-list";
 import type { DraggableListDragHandleProps } from "./draggable-list.types";
@@ -192,6 +196,7 @@ const ThemedPlus = withUnistyles(Plus);
 const ThemedMoreVertical = withUnistyles(MoreVertical);
 const ThemedTrash2 = withUnistyles(Trash2);
 const ThemedSettings = withUnistyles(Settings);
+const ThemedMessageSquarePlus = withUnistyles(MessageSquarePlus);
 
 const foregroundColorMapping = (theme: Theme) => ({
   color: theme.colors.foreground,
@@ -428,7 +433,7 @@ function ProjectRowTrailingActions({
   projectViewKey,
   displayName,
   worktreeTarget,
-  settingsTarget,
+  hosts,
   projectPath,
   isHovered,
   onBeginWorkspaceSetup,
@@ -438,7 +443,7 @@ function ProjectRowTrailingActions({
   projectViewKey: string;
   displayName: string;
   worktreeTarget: SidebarProjectHostTarget | null;
-  settingsTarget: { serverId: string; projectId: string } | null;
+  hosts: SidebarProjectEntry["hosts"];
   projectPath: string;
   isHovered: boolean;
   onBeginWorkspaceSetup: () => void;
@@ -464,7 +469,7 @@ function ProjectRowTrailingActions({
         >
           <ProjectKebabMenu
             projectViewKey={projectViewKey}
-            settingsTarget={settingsTarget}
+            hosts={hosts}
             projectPath={projectPath}
             onRemoveProject={onRemoveProject}
             removeProjectStatus={removeProjectStatus}
@@ -477,6 +482,9 @@ function ProjectRowTrailingActions({
 
 const trash2LeadingIcon = <ThemedTrash2 size={14} uniProps={foregroundMutedColorMapping} />;
 const settingsLeadingIcon = <ThemedSettings size={14} uniProps={foregroundMutedColorMapping} />;
+const addToChatLeadingIcon = (
+  <ThemedMessageSquarePlus size={14} uniProps={foregroundMutedColorMapping} />
+);
 const openInNewWindowLeadingIcon = (
   <ThemedExternalLink size={14} uniProps={foregroundMutedColorMapping} />
 );
@@ -492,13 +500,13 @@ function renderKebabTriggerIcon({ hovered }: { hovered?: boolean }) {
 
 function ProjectKebabMenu({
   projectViewKey,
-  settingsTarget,
+  hosts,
   projectPath,
   onRemoveProject,
   removeProjectStatus,
 }: {
   projectViewKey: string;
-  settingsTarget: { serverId: string; projectId: string } | null;
+  hosts: SidebarProjectEntry["hosts"];
   projectPath: string;
   onRemoveProject: () => void;
   removeProjectStatus: "idle" | "pending" | "success";
@@ -528,7 +536,7 @@ function ProjectKebabMenu({
         <ProjectMenuItems
           surface="dropdown"
           projectViewKey={projectViewKey}
-          settingsTarget={settingsTarget}
+          hosts={hosts}
           projectPath={projectPath}
           onRemoveProject={onRemoveProject}
           removeProjectStatus={removeProjectStatus}
@@ -556,14 +564,14 @@ function ProjectMenuItem({
 function ProjectMenuItems({
   surface,
   projectViewKey,
-  settingsTarget,
+  hosts,
   projectPath,
   onRemoveProject,
   removeProjectStatus,
 }: {
   surface: ProjectMenuSurface;
   projectViewKey: string;
-  settingsTarget: { serverId: string; projectId: string } | null;
+  hosts: SidebarProjectEntry["hosts"];
   projectPath: string;
   onRemoveProject: () => void;
   removeProjectStatus: "idle" | "pending" | "success";
@@ -571,6 +579,16 @@ function ProjectMenuItems({
   const { t } = useTranslation();
   const toast = useToast();
   const localDaemonServerId = useLocalDaemonServerId();
+  const settingsTarget = hosts[0] ?? null;
+  const addToChat = useAddToChat(useActiveWorkspaceSelection());
+  const chatProjectId = hosts.find((host) => host.serverId === addToChat?.serverId)?.projectId;
+  const handleAddToChat = useCallback(() => {
+    if (!addToChat || !chatProjectId) return;
+    const project = useSessionStore
+      .getState()
+      .sessions[addToChat.serverId]?.projects.get(chatProjectId);
+    if (project) addToChat.add(projectMentionBadge(project));
+  }, [addToChat, chatProjectId]);
   const handleOpenProjectSettings = useCallback(() => {
     if (!settingsTarget) return;
     router.navigate(buildProjectSettingsRoute(settingsTarget.serverId, settingsTarget.projectId));
@@ -615,6 +633,16 @@ function ProjectMenuItems({
         path={projectPath}
         testID={`sidebar-project-menu-open-folder-${projectViewKey}`}
       />
+      {chatProjectId ? (
+        <ProjectMenuItem
+          surface={surface}
+          testID={`sidebar-project-menu-add-to-chat-${projectViewKey}`}
+          leading={addToChatLeadingIcon}
+          onSelect={handleAddToChat}
+        >
+          {t("sidebar.project.actions.addToChat")}
+        </ProjectMenuItem>
+      ) : null}
       <ProjectMenuItem
         surface={surface}
         testID={`sidebar-project-menu-remove-${projectViewKey}`}
@@ -924,7 +952,6 @@ function ProjectHeaderRow({
   const [contextMenuOpen, setContextMenuOpen] = useState(false);
   const localDaemonServerId = useLocalDaemonServerId();
   const projectPath = resolveSidebarProjectLocalPath(project, localDaemonServerId);
-  const settingsTarget = project.hosts[0] ?? null;
   const handleBeginWorkspaceSetup = useCallback(() => {
     if (!worktreeTarget) {
       return;
@@ -1001,7 +1028,7 @@ function ProjectHeaderRow({
         projectViewKey={project.viewKey}
         displayName={displayName}
         worktreeTarget={worktreeTarget}
-        settingsTarget={settingsTarget}
+        hosts={project.hosts}
         projectPath={projectPath}
         isHovered={isHovered}
         onBeginWorkspaceSetup={handleBeginWorkspaceSetup}
@@ -1074,7 +1101,7 @@ function ProjectHeaderRow({
         <ProjectMenuItems
           surface="context"
           projectViewKey={project.viewKey}
-          settingsTarget={settingsTarget}
+          hosts={project.hosts}
           projectPath={projectPath}
           onRemoveProject={onRemoveProject}
           removeProjectStatus={removeProjectStatus}

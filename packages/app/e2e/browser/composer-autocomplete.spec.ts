@@ -689,6 +689,70 @@ test.describe("Composer autocomplete", () => {
     }
   });
 
+  for (const width of [1400, 390]) {
+    test(`adds a project's and a workspace's pill to the chat on screen from the sidebar at ${width}px`, async ({
+      page,
+    }) => {
+      const { alpha, beta, betaName } = await seedDollarMenuWorkspaces();
+      try {
+        await page.setViewportSize({ width, height: 844 });
+        await openAgentRoute(page, alpha);
+        await expectComposerVisible(page);
+        await fillComposerDraft(page, "Compare");
+        const compact = width < 600;
+        const projectRow = page
+          .locator('[data-testid^="sidebar-project-row-"]')
+          .filter({ hasText: betaName });
+        const workspaceRow = page.getByTestId(
+          `sidebar-workspace-row-${getServerId()}:${beta.workspaceId}`,
+        );
+
+        if (compact) {
+          await openMobileAgentSidebar(page);
+          await expectMobileAgentSidebarVisible(page);
+          const viewKey = (await projectRow.getAttribute("data-testid"))!.replace(
+            "sidebar-project-row-",
+            "",
+          );
+          await projectRow.hover();
+          await page.getByTestId(`sidebar-project-kebab-${viewKey}`).click();
+        } else {
+          await projectRow.click({ button: "right" });
+        }
+        await page.locator('[data-testid^="sidebar-project-menu-add-to-chat-"]').click();
+        await expect(page.getByTestId("composer-badge-project")).toContainText(betaName);
+        if (compact) await expectMobileAgentSidebarHidden(page);
+        else await expect(composerLocator(page)).toBeFocused();
+        await page.screenshot({
+          path: `/tmp/sidebar-add-to-chat/project-add-to-chat-${width}.png`,
+        });
+
+        if (compact) {
+          await openMobileAgentSidebar(page);
+          await expectMobileAgentSidebarVisible(page);
+          await workspaceRow.hover();
+          await workspaceRow
+            .getByTestId(`sidebar-workspace-kebab-${getServerId()}:${beta.workspaceId}`)
+            .click();
+        } else {
+          await workspaceRow.click({ button: "right" });
+        }
+        await page
+          .getByTestId(`sidebar-workspace-menu-add-to-chat-${getServerId()}:${beta.workspaceId}`)
+          .click();
+        await expect(page.getByTestId("composer-badge-workspace")).toBeVisible();
+        if (compact) await expectMobileAgentSidebarHidden(page);
+        await expect(page.getByTestId("composer-badge-project")).toContainText(betaName);
+        await page.screenshot({
+          path: `/tmp/sidebar-add-to-chat/workspace-add-to-chat-${width}.png`,
+        });
+      } finally {
+        await beta.cleanup();
+        await alpha.cleanup();
+      }
+    });
+  }
+
   test("continues a $ search across spaces and lets go of it once nothing matches", async ({
     page,
   }) => {

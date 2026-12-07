@@ -461,6 +461,54 @@ function workspaceName(workspace: MentionableWorkspace): string {
   return workspace.title?.trim() || workspace.name;
 }
 
+/*
+ * The badges the `$` menu inserts, for adding a workspace, project or agent from outside it. The
+ * caller adds the host's `serverId`, which the project icon needs.
+ */
+
+/** `[[workspace:/Users/me/.paseo/worktrees/…|feat/login]]`: the checkout to work in. */
+export function workspaceMentionBadge(
+  workspace: MentionableWorkspace,
+  project: MentionableProject | undefined,
+): ComposerBadgeSpec {
+  const label = workspaceName(workspace);
+  return {
+    kind: "workspace",
+    label,
+    text: formatMentionTag("workspace", workspace.workspaceDirectory, label),
+    projectRootPath: project?.projectRootPath ?? workspace.workspaceDirectory,
+  };
+}
+
+/** `[[project:/Users/me/projects/paseo|paseo]]` */
+export function projectMentionBadge(project: MentionableProject): ComposerBadgeSpec {
+  const label = projectName(project);
+  return {
+    kind: "project",
+    label,
+    text: formatMentionTag("project", project.projectRootPath, label),
+    projectRootPath: project.projectRootPath,
+  };
+}
+
+/** `[[agent:3c0d8390-…|Fix login]]`: the id lets the receiving agent message it through Paseo. */
+export function agentMentionBadge(
+  agent: Pick<MentionableAgent, "id" | "title" | "provider">,
+  untitledAgentLabel: string,
+): ComposerBadgeSpec {
+  const label = agentLabel(agent, untitledAgentLabel);
+  return {
+    kind: "agent",
+    label,
+    text: formatMentionTag("agent", agent.id, label),
+    provider: agent.provider,
+  };
+}
+
+function agentLabel(agent: Pick<MentionableAgent, "title">, untitledAgentLabel: string): string {
+  return agent.title?.trim() || untitledAgentLabel;
+}
+
 /** The project folder's name, lowercased with spaces as dashes: what goes before the `/`. */
 export function projectMentionSlug(rootPath: string): string {
   const base =
@@ -501,7 +549,7 @@ function buildAgentEntries(
   const entries: AgentMentionEntry[] = [];
   for (const agent of agents) {
     if (agent.id === input.currentAgentId || agent.archivedAt || agent.background) continue;
-    const label = agent.title?.trim() || input.untitledAgentLabel;
+    const label = agentLabel(agent, input.untitledAgentLabel);
     const workspace = agent.workspaceId ? input.workspaces.get(agent.workspaceId) : undefined;
     const project = workspace ? input.projects.get(workspace.projectId) : undefined;
     entries.push({
@@ -513,8 +561,7 @@ function buildAgentEntries(
         workspace ? distinctBranch(workspace) : null,
         project ? projectName(project) : null,
       ]),
-      // `[[agent:3c0d8390-…|Fix login]]`: the id lets the receiving agent message it through Paseo.
-      emitText: formatMentionTag("agent", agent.id, label),
+      emitText: agentMentionBadge(agent, input.untitledAgentLabel).text,
       provider: agent.provider,
       agentProject: project
         ? { name: projectName(project), rootPath: project.projectRootPath }
@@ -548,8 +595,7 @@ function buildWorkspaceEntries(
       id: `workspace:${workspace.id}`,
       label: name,
       description: joinParts([project ? projectName(project) : null, branch, directory]),
-      // `[[workspace:/Users/me/.paseo/worktrees/…|feat/login]]`: the checkout to work in.
-      emitText: formatMentionTag("workspace", workspace.workspaceDirectory, name),
+      emitText: workspaceMentionBadge(workspace, project).text,
       detailsInProject: joinParts([branch, directory]),
       projectRootPath: project?.projectRootPath ?? workspace.workspaceDirectory,
       projectId: workspace.projectId,
@@ -584,8 +630,7 @@ function buildProjectEntries(
       id: `project:${project.projectId}`,
       label: name,
       description: shortenPath(project.projectRootPath),
-      // `[[project:/Users/me/projects/paseo|paseo]]`
-      emitText: formatMentionTag("project", project.projectRootPath, name),
+      emitText: projectMentionBadge(project).text,
       projectRootPath: project.projectRootPath,
       projectId: project.projectId,
       projectSlug: projectMentionSlug(project.projectRootPath),

@@ -1,4 +1,10 @@
-import { useMemo, type ComponentProps, type PropsWithChildren, type ReactNode } from "react";
+import {
+  useCallback,
+  useMemo,
+  type ComponentProps,
+  type PropsWithChildren,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 import type { GestureResponderEvent, PressableStateCallbackType } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
@@ -7,16 +13,21 @@ import CheckSquare from "lucide-react-native/icons/square-check-big";
 import Circle from "lucide-react-native/icons/circle";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import Copy from "lucide-react-native/icons/copy";
+import MessageSquarePlus from "lucide-react-native/icons/message-square-plus";
 import MoreVertical from "lucide-react-native/icons/ellipsis-vertical";
 import Pencil from "lucide-react-native/icons/pencil";
 import Pin from "lucide-react-native/icons/pin";
 import PinOff from "lucide-react-native/icons/pin-off";
 import Tag from "lucide-react-native/icons/tag";
 import { PressHighlight } from "@/components/ui/press-highlight";
+import { workspaceMentionBadge } from "@/composer/mentions";
+import { useAddToChat } from "@/composer/use-add-to-chat";
 import { isWeb } from "@/constants/platform";
 import { getForgePresentation, normalizeForge } from "@/git/forge";
 import type { SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
 import { useAppSettings } from "@/hooks/use-settings";
+import { useActiveWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
+import { useSessionStore } from "@/stores/session-store";
 import { densityIconProps } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
 import type { ShortcutKey } from "@/utils/format-shortcut";
@@ -54,6 +65,7 @@ const foregroundMutedColorMapping = (theme: Theme) => ({
 
 const ThemedMoreVertical = withUnistyles(MoreVertical);
 const ThemedCopy = withUnistyles(Copy);
+const ThemedMessageSquarePlus = withUnistyles(MessageSquarePlus);
 const ThemedArchive = withUnistyles(Archive);
 const ThemedCheckSquare = withUnistyles(CheckSquare);
 const ThemedCircle = withUnistyles(Circle);
@@ -64,6 +76,9 @@ const ThemedPinOff = withUnistyles(PinOff);
 const ThemedTag = withUnistyles(Tag);
 
 const copyLeadingIcon = <ThemedCopy size={14} uniProps={foregroundMutedColorMapping} />;
+const addToChatLeadingIcon = (
+  <ThemedMessageSquarePlus size={14} uniProps={foregroundMutedColorMapping} />
+);
 const renameLeadingIcon = <ThemedPencil size={14} uniProps={foregroundMutedColorMapping} />;
 const markAsReadLeadingIcon = (
   <ThemedCircleCheck size={14} uniProps={foregroundMutedColorMapping} />
@@ -193,6 +208,15 @@ function SidebarWorkspaceMenuItems({
     () => <ThemedTag size={14} uniProps={foregroundMutedColorMapping} />,
     [],
   );
+  const addToChat = useAddToChat(useActiveWorkspaceSelection());
+  const handleAddToChat = useCallback(() => {
+    if (!serverId || !workspaceId) return;
+    const session = useSessionStore.getState().sessions[serverId];
+    const workspace = session?.workspaces.get(workspaceId);
+    if (workspace) {
+      addToChat?.add(workspaceMentionBadge(workspace, session?.projects.get(workspace.projectId)));
+    }
+  }, [addToChat, serverId, workspaceId]);
 
   return (
     <>
@@ -214,6 +238,16 @@ function SidebarWorkspaceMenuItems({
           onSelect={onCopyBranchName}
         >
           {t("sidebar.workspace.actions.copyBranchName")}
+        </WorkspaceMenuItem>
+      ) : null}
+      {addToChat && addToChat.serverId === serverId ? (
+        <WorkspaceMenuItem
+          surface={surface}
+          testID={`sidebar-workspace-menu-add-to-chat-${workspaceKey}`}
+          leading={addToChatLeadingIcon}
+          onSelect={handleAddToChat}
+        >
+          {t("sidebar.workspace.actions.addToChat")}
         </WorkspaceMenuItem>
       ) : null}
       {onRename ? (

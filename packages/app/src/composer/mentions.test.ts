@@ -15,6 +15,9 @@ import {
   type MentionableAgent,
   type MentionableProject,
   type MentionableWorkspace,
+  agentMentionBadge,
+  projectMentionBadge,
+  workspaceMentionBadge,
 } from "./mentions";
 
 describe("formatBadgeTooltip", () => {
@@ -368,6 +371,38 @@ describe("agent-mention-autocomplete", () => {
       emitText: "[[project:/repo/paseo|Paseo]]",
       projectRootPath: "/repo/paseo",
     });
+  });
+
+  it("badges a workspace, project or agent added from outside the menu as the menu does", () => {
+    const entries = buildAgentMentionEntries({
+      agents: [agent({ id: "a4", workspaceId: "w-blog", provider: "codex" })],
+      workspaces,
+      projects,
+      currentAgentId: "me",
+      untitledAgentLabel: "Untitled agent",
+    });
+    const picked = (id: string) => {
+      const entry = entries.find((candidate) => candidate.id === id)!;
+      return {
+        kind: entry.kind,
+        label: entry.label,
+        text: entry.emitText,
+        provider: entry.provider,
+        projectRootPath: entry.projectRootPath,
+      };
+    };
+    const defined = (badge: object) =>
+      Object.fromEntries(Object.entries(badge).filter(([, value]) => value !== undefined));
+
+    expect(workspaceMentionBadge(workspaces.get("w-feat")!, projects.get("p-paseo"))).toEqual(
+      defined(picked("workspace:w-feat")),
+    );
+    expect(projectMentionBadge(projects.get("p-paseo")!)).toEqual(
+      defined(picked("project:p-paseo")),
+    );
+    expect(
+      agentMentionBadge({ id: "a4", title: null, provider: "codex" }, "Untitled agent"),
+    ).toEqual(defined(picked("agent:a4")));
   });
 
   it("lists the latest agents, then projects by latest activity; workspaces only when typed", () => {
