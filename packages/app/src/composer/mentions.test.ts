@@ -124,10 +124,10 @@ describe("profile-and-model-mentions", () => {
     ];
 
     expect(ids(filterAndRankAgentMentionEntries(entries, ""))).toEqual([
+      "profile:p1",
       "agent:a1",
       "project:p-paseo",
       "project:p-blog",
-      "profile:p1",
     ]);
   });
 
@@ -146,12 +146,12 @@ describe("profile-and-model-mentions", () => {
     ]);
   });
 
-  it("breaks a tie between a model and an agent named alike by activity", () => {
-    const entries = [modelEntry("claude:fix", "Fix", "claude", "fix"), agent2("a1", "Fix", 5)];
+  it("puts a model ahead of an agent named alike", () => {
+    const entries = [agent2("a1", "Fix", 5), modelEntry("claude:fix", "Fix", "claude", "fix")];
 
     expect(ids(filterAndRankAgentMentionEntries(entries, "fix"))).toEqual([
-      "agent:a1",
       "model:claude:fix",
+      "agent:a1",
     ]);
   });
 
@@ -177,11 +177,11 @@ describe("profile-and-model-mentions", () => {
     ];
 
     expect(ids(filterAndRankAgentMentionEntries(entries, "item"))).toEqual([
-      "agent:a",
-      "project:j",
-      "workspace:w",
       "profile:p",
       "model:m",
+      "agent:a",
+      "workspace:w",
+      "project:j",
     ]);
   });
 });
@@ -668,6 +668,72 @@ describe("agent-mention-autocomplete", () => {
     });
   });
 
+  describe("kind preference", () => {
+    const entry = (
+      kind: AgentMentionEntry["kind"],
+      label: string,
+      overrides: Partial<AgentMentionEntry> = {},
+    ): AgentMentionEntry => ({
+      kind,
+      id: `${kind}:${label}`,
+      label,
+      description: "",
+      emitText: "",
+      ...overrides,
+    });
+    const ids = (entries: AgentMentionEntry[], query: string) =>
+      filterAndRankAgentMentionEntries(entries, query).map((found) => found.id);
+
+    it("lists profiles, then the latest agents, then projects on a bare $", () => {
+      const entries = [
+        entry("project", "Paseo"),
+        entry("model", "Opus"),
+        entry("workspace", "main"),
+        entry("agent", "Fixer", { lastActivityAt: 5 }),
+        entry("profile", "Reviewer"),
+      ];
+
+      expect(ids(entries, "")).toEqual(["profile:Reviewer", "agent:Fixer", "project:Paseo"]);
+    });
+
+    it("orders matches of the same quality profile, model, agent, workspace, project", () => {
+      const entries = [
+        entry("project", "Opal project", { lastActivityAt: 9 }),
+        entry("workspace", "Opal workspace", { lastActivityAt: 9 }),
+        entry("agent", "Opal agent", { lastActivityAt: 9 }),
+        entry("model", "Opal model"),
+        entry("profile", "Opal profile"),
+      ];
+
+      expect(ids(entries, "opal")).toEqual([
+        "profile:Opal profile",
+        "model:Opal model",
+        "agent:Opal agent",
+        "workspace:Opal workspace",
+        "project:Opal project",
+      ]);
+    });
+
+    it("lets a better match tier lead whatever the kind", () => {
+      const entries = [
+        entry("agent", "Fix paseo bug", { lastActivityAt: 9 }),
+        entry("profile", "Paseo reviewer"),
+        entry("project", "paseo"),
+      ];
+
+      expect(ids(entries, "paseo")[0]).toBe("project:paseo");
+    });
+
+    it("lets a name match outrank a preferred kind that only matches in its details", () => {
+      const entries = [
+        entry("profile", "Reviewer", { description: "Codex · opal" }),
+        entry("project", "Opal"),
+      ];
+
+      expect(ids(entries, "opal")).toEqual(["project:Opal", "profile:Reviewer"]);
+    });
+  });
+
   it("ranks name matches above matches on the second line", () => {
     const entries = buildAgentMentionEntries({
       agents: [agent({ id: "ally", title: "Ally", workspaceId: "w-bot" })],
@@ -680,43 +746,51 @@ describe("agent-mention-autocomplete", () => {
     });
 
     expect(filterAndRankAgentMentionEntries(entries, "b").map((entry) => entry.id)).toEqual([
-      "project:p-blog",
       "workspace:w-bot",
+      "project:p-blog",
       "agent:ally",
     ]);
   });
 });
 
 describe("agent-mention-grouping", () => {
+  // The label decides the match tier for the query "item": exact, whole word, prefix, inside.
   function entry(
     kind: AgentMentionEntry["kind"],
     id: string,
-    lastActivityAt: number,
+    label: string,
+    lastActivityAt = 0,
   ): AgentMentionEntry {
     return {
       kind,
       id: `${kind}:${id}`,
-      label: "Item",
+      label,
       description: "",
       emitText: "",
       lastActivityAt,
     };
   }
 
-  function agentsFrom(prefix: string, count: number, firstActivity: number): AgentMentionEntry[] {
+  function agentsFrom(
+    prefix: string,
+    label: string,
+    count: number,
+    firstActivity: number,
+  ): AgentMentionEntry[] {
     const agents: AgentMentionEntry[] = [];
     for (let i = 0; i < count; i += 1)
-      agents.push(entry("agent", `${prefix}${i}`, firstActivity + i));
+      agents.push(entry("agent", `${prefix}${i}`, label, firstActivity + i));
     return agents;
   }
 
   it("groups by kind in the order each kind first appears, keeping the top entry", () => {
+    // Ranked: p1 (exact), a1 (whole word), then the inside matches by preference a2, w1, p2.
     const entries = [
-      entry("project", "p1", 5),
-      entry("agent", "a1", 4),
-      entry("project", "p2", 3),
-      entry("workspace", "w1", 2),
-      entry("agent", "a2", 1),
+      entry("project", "p2", "Xitem p"),
+      entry("agent", "a2", "Xitem a"),
+      entry("workspace", "w1", "Xitem w"),
+      entry("agent", "a1", "Item x"),
+      entry("project", "p1", "Item"),
     ];
 
     expect(filterAndRankAgentMentionEntries(entries, "item").map((item) => item.id)).toEqual([
@@ -730,9 +804,9 @@ describe("agent-mention-grouping", () => {
 
   it("cuts the ranking at 100 before grouping", () => {
     const entries = [
-      ...agentsFrom("a", 90, 2000),
-      entry("project", "p", 1500),
-      ...agentsFrom("late", 30, 100),
+      ...agentsFrom("a", "Item a", 90, 2000),
+      entry("project", "p", "Itemx", 1500),
+      ...agentsFrom("late", "Zitem l", 30, 100),
     ];
 
     const ranked = filterAndRankAgentMentionEntries(entries, "item");

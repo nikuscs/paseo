@@ -797,7 +797,7 @@ test.describe("Composer autocomplete", () => {
       expect(layout).toContain("One minute stream");
       // The models' header is scrolled out above the four visible rows: the pinned line names it, and what lies beyond.
       await expect(page.getByTestId("composer-autocomplete-pinned-section")).toHaveText(
-        "Models · Profiles",
+        "Models · Agents",
       );
 
       await popover.locator('[aria-label^="One minute stream,"]').click();

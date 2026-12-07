@@ -677,15 +677,26 @@ const EMPTY_QUERY_AGENT_LIMIT = 8;
 /** Hundreds of agents can be open across workspaces; the menu shows the best matches. */
 const MAX_AGENT_MENTION_OPTIONS = 100;
 
-/**
- * Latest activity first, then models after everything else, so a profile ties ahead of a model;
- * the label settles the rest so the order is stable.
- */
+/** The kinds in the order the menu prefers them, the one nearest the composer first. */
+const KIND_PREFERENCE: readonly AgentMentionEntry["kind"][] = [
+  "profile",
+  "model",
+  "agent",
+  "workspace",
+  "project",
+];
+
+/** With nothing typed the menu lists these kinds only; workspaces and the dozens of models wait. */
+const KINDS_WITHOUT_QUERY: ReadonlySet<AgentMentionEntry["kind"]> = new Set([
+  "profile",
+  "agent",
+  "project",
+]);
+
+/** Latest activity first; the label settles ties so the order is stable. */
 function compareDefault(a: AgentMentionEntry, b: AgentMentionEntry): number {
   const recency = (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0);
   if (recency !== 0) return recency;
-  const models = Number(a.kind === "model") - Number(b.kind === "model");
-  if (models !== 0) return models;
   return a.label.localeCompare(b.label);
 }
 
@@ -720,7 +731,8 @@ function wordsInOrder(query: string, fields: string[]): boolean {
 
 /**
  * Name matches rank above matches that only hit the second line: `$b` should find `blog`
- * before agents whose workspace happens to be called "Bot".
+ * before agents whose workspace happens to be called "Bot". Within those, a better match tier
+ * leads whatever the kind, then the kind preference decides between equal tiers.
  */
 function rankByQuery(
   entries: readonly AgentMentionEntry[],
@@ -740,7 +752,11 @@ function rankByQuery(
   }
   scored.sort(
     (a, b) =>
-      a.tier - b.tier || compareMatchScores(a.score, b.score) || compareDefault(a.entry, b.entry),
+      a.tier - b.tier ||
+      a.score.tier - b.score.tier ||
+      KIND_PREFERENCE.indexOf(a.entry.kind) - KIND_PREFERENCE.indexOf(b.entry.kind) ||
+      compareMatchScores(a.score, b.score) ||
+      compareDefault(a.entry, b.entry),
   );
   return scored.map((item) => item.entry);
 }
@@ -794,7 +810,7 @@ export function filterAndRankAgentMentionEntries(
 }
 
 /**
- * Top level: with nothing typed, the latest agents, every project and every profile; with a
+ * Top level: with nothing typed, every profile, the latest agents and every project; with a
  * query, everything that matches, workspaces and models included.
  * Scoped (`paseo/…`): that project's workspaces by latest activity, then the whole project.
  */
@@ -817,15 +833,11 @@ function rankAgentMentionEntries(
 
   const normalizedQuery = query.trim().toLowerCase();
   if (normalizedQuery.length === 0) {
-    // A busy host has dozens of agents; the latest few lead and every project stays in reach.
-    const agents = entries
-      .filter((entry) => entry.kind === "agent")
-      .sort(compareDefault)
-      .slice(0, EMPTY_QUERY_AGENT_LIMIT);
-    const projects = entries.filter((entry) => entry.kind === "project").sort(compareDefault);
-    // Models are dozens: they list once something is typed.
-    const profiles = entries.filter((entry) => entry.kind === "profile").sort(compareDefault);
-    return [...agents, ...projects, ...profiles];
+    return KIND_PREFERENCE.filter((kind) => KINDS_WITHOUT_QUERY.has(kind)).flatMap((kind) => {
+      const ofKind = entries.filter((entry) => entry.kind === kind).sort(compareDefault);
+      // A busy host has dozens of agents; the latest few lead.
+      return kind === "agent" ? ofKind.slice(0, EMPTY_QUERY_AGENT_LIMIT) : ofKind;
+    });
   }
   // Workspaces match on their own name only: every "main" lists its project in the description.
   // Past the first space only names count, so prose like `$paseo is great` lists nothing.
