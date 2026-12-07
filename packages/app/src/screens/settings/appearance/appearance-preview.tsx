@@ -5,6 +5,7 @@ import { View, type TextStyle } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import type { HighlightToken } from "@getpaseo/highlight";
 import { isWeb } from "@/constants/platform";
+import { formatCssFontFamilies } from "@/appearance/fonts";
 import { CODE_SURFACE_DATASET } from "@/styles/code-surface";
 import { syntaxTokenStyleFor } from "@/styles/syntax-token-styles";
 import { DEFAULT_MONO_FONT_STACK } from "@/styles/theme";
@@ -42,7 +43,8 @@ interface AppearancePreviewProps {
 function resolveFamilyOverride(value: string | undefined, fallback: string): string | undefined {
   if (value === undefined) return undefined;
   const trimmed = value.trim();
-  return trimmed.length === 0 ? fallback : trimmed;
+  if (trimmed.length === 0) return fallback;
+  return isWeb ? (formatCssFontFamilies(trimmed) ?? fallback) : trimmed;
 }
 
 function resolveSizeOverride(value: number | undefined): number | undefined {

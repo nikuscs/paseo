@@ -1555,6 +1555,8 @@ export const es: TranslationResources = {
         select: "Seleccionar",
         archive: "Archivo",
         archiveWorkspace: "Archivar espacio de trabajo",
+        markAsRead: "Marcar como leído",
+        markAsUnread: "Marcar como no leído",
         hideFromSidebar: "Ocultar de la barra lateral",
         archiving: "Archivando...",
         hiding: "Ocultación...",
@@ -2797,6 +2799,7 @@ export const es: TranslationResources = {
     },
     backToWorkspace: "Atrás",
     addHost: "Agregar anfitrión",
+    manageHosts: "Administrar anfitriones",
     enableBuiltInDaemon: "Activar el demonio integrado",
     projects: "Proyectos",
     projectList: {
@@ -3277,6 +3280,11 @@ export const es: TranslationResources = {
         codeSize: "Tamaño del código",
         codeSizeHint: "Se usa en código, diferencias y la salida del terminal",
         codeSizeAccessibility: "Tamaño de fuente del código",
+        searchPlaceholder: "Buscar fuentes...",
+        noFontsFound: "No se encontraron fuentes.",
+        defaultBadge: "predeterminada",
+        notMonospaceToast:
+          '"{{font}}" no es una fuente monoespaciada. Se mantiene la fuente de código actual.',
       },
       layout: {
         title: "Diseño",

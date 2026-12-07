@@ -1507,6 +1507,8 @@ export const zhCN: TranslationResources = {
         select: "选择",
         archive: "归档",
         archiveWorkspace: "归档工作区",
+        markAsRead: "标记为已读",
+        markAsUnread: "标记为未读",
         hideFromSidebar: "从侧边栏隐藏",
         archiving: "正在归档...",
         hiding: "正在隐藏...",
@@ -2709,6 +2711,7 @@ export const zhCN: TranslationResources = {
     },
     backToWorkspace: "返回",
     addHost: "添加主机",
+    manageHosts: "管理主机",
     enableBuiltInDaemon: "启用内置 daemon",
     projects: "项目",
     projectList: {
@@ -3168,6 +3171,10 @@ export const zhCN: TranslationResources = {
         codeSize: "代码字号",
         codeSizeHint: "用于代码、差异和终端输出",
         codeSizeAccessibility: "代码字号",
+        searchPlaceholder: "搜索字体...",
+        noFontsFound: "未找到字体。",
+        defaultBadge: "默认",
+        notMonospaceToast: '"{{font}}" 不是等宽字体，已保留当前代码字体。',
       },
       layout: {
         title: "布局",

@@ -1,14 +1,15 @@
 const DEFAULT_TERMINAL_FONT_SIZE = 13;
 
 export const DEFAULT_TERMINAL_FONT_FAMILY = [
-  // Prefer common developer fonts, with Nerd Font variants for prompt/TUI glyphs.
+  // Prefer Fira Code and common developer fonts, with Nerd Font variants for prompt/TUI glyphs.
+  "Fira Code",
+  "FiraCode Nerd Font",
   "JetBrains Mono",
   "JetBrainsMono Nerd Font",
   "JetBrainsMono NF",
   "MesloLGM Nerd Font",
   "MesloLGM NF",
   "Hack Nerd Font",
-  "FiraCode Nerd Font",
   // PUA-only fallback (many Nerd glyphs live here on some systems).
   "Symbols Nerd Font",
   // System fallbacks.

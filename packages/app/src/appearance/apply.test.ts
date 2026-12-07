@@ -126,6 +126,13 @@ describe("applyAppearance", () => {
     expect(runCapturedUpdater().fontFamily.ui).toBe("Menlo");
   });
 
+  it("quotes digit-leading and special-character font names for valid CSS on web", () => {
+    applyAppearance(makeInput({ uiFontFamily: "M+ 1m", monoFontFamily: "3270 Nerd Font" }));
+
+    expect(runCapturedUpdater().fontFamily.ui).toBe('"M+ 1m"');
+    expect(runCapturedUpdater().fontFamily.mono).toBe('"3270 Nerd Font"');
+  });
+
   it("scales the whole UI ramp proportionally while preserving ratios", () => {
     applyAppearance(makeInput({ uiBaseFontSize: 15 }));
 

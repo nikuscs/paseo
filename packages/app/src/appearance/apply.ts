@@ -1,5 +1,6 @@
 import { UnistylesRuntime } from "react-native-unistyles";
 import { resolveSyntaxColors, type SyntaxThemeId } from "@getpaseo/highlight";
+import { isWeb } from "@/constants/platform";
 import {
   DEFAULT_UI_FONT_STACK,
   DEFAULT_MONO_FONT_STACK,
@@ -9,6 +10,7 @@ import {
   type Theme,
 } from "@/styles/theme";
 import { applyRootUiFont } from "./apply-root-font";
+import { formatCssFontFamilies } from "./fonts";
 
 const ALL_THEME_KEYS = Object.keys(REGISTERED_THEMES) as (keyof typeof REGISTERED_THEMES)[];
 
@@ -62,8 +64,12 @@ function scaleFontSize(
  * `...t` first.
  */
 export function applyAppearance(input: AppearanceInput): void {
-  const ui = input.uiFontFamily.trim() || DEFAULT_UI_FONT_STACK;
-  const mono = input.monoFontFamily.trim() || DEFAULT_MONO_FONT_STACK;
+  const ui = isWeb
+    ? (formatCssFontFamilies(input.uiFontFamily) ?? DEFAULT_UI_FONT_STACK)
+    : input.uiFontFamily.trim() || DEFAULT_UI_FONT_STACK;
+  const mono = isWeb
+    ? (formatCssFontFamilies(input.monoFontFamily) ?? DEFAULT_MONO_FONT_STACK)
+    : input.monoFontFamily.trim() || DEFAULT_MONO_FONT_STACK;
   const diffLineHeight = Math.round(input.codeFontSize * 1.5); // couple to code size
   const contentMaxWidth = themeContentMaxWidth(input.contentMaxWidth);
   const activeTheme = UnistylesRuntime.themeName;

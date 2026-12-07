@@ -1539,6 +1539,8 @@ export const ru: TranslationResources = {
         select: "Выбрать",
         archive: "Архивировать",
         archiveWorkspace: "Архивировать рабочее пространство",
+        markAsRead: "Отметить как прочитанное",
+        markAsUnread: "Отметить как непрочитанное",
         hideFromSidebar: "Скрыть на боковой панели",
         archiving: "Архивирование...",
         hiding: "Скрытие...",
@@ -2782,6 +2784,7 @@ export const ru: TranslationResources = {
     },
     backToWorkspace: "Назад",
     addHost: "Добавить хост",
+    manageHosts: "Управление хостами",
     enableBuiltInDaemon: "Включить встроенный демон",
     projects: "Проекты",
     projectList: {
@@ -3264,6 +3267,11 @@ export const ru: TranslationResources = {
         codeSize: "Размер кода",
         codeSizeHint: "Используется для кода, диффов и вывода терминала",
         codeSizeAccessibility: "Размер шрифта кода",
+        searchPlaceholder: "Поиск шрифтов...",
+        noFontsFound: "Шрифты не найдены.",
+        defaultBadge: "по умолчанию",
+        notMonospaceToast:
+          "«{{font}}» не является моноширинным шрифтом. Текущий шрифт кода сохранен.",
       },
       layout: {
         title: "Макет",

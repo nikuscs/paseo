@@ -1548,6 +1548,8 @@ export const fr: TranslationResources = {
         select: "Sélectionner",
         archive: "Archiver",
         archiveWorkspace: "Archiver l’espace de travail",
+        markAsRead: "Marquer comme lu",
+        markAsUnread: "Marquer comme non lu",
         hideFromSidebar: "Masquer de la barre latérale",
         archiving: "Archivage…",
         hiding: "Masquage…",
@@ -2796,6 +2798,7 @@ export const fr: TranslationResources = {
     },
     backToWorkspace: "Retour",
     addHost: "Ajouter un hôte",
+    manageHosts: "Gérer les hôtes",
     enableBuiltInDaemon: "Activer le daemon intégré",
     projects: "Projets",
     projectList: {
@@ -3278,6 +3281,11 @@ export const fr: TranslationResources = {
         codeSize: "Taille du code",
         codeSizeHint: "Utilisée pour le code, les diffs et la sortie du terminal",
         codeSizeAccessibility: "Taille de police du code",
+        searchPlaceholder: "Rechercher des polices…",
+        noFontsFound: "Aucune police trouvée.",
+        defaultBadge: "par défaut",
+        notMonospaceToast:
+          "« {{font}} » n'est pas une police à chasse fixe. La police de code actuelle est conservée.",
       },
       layout: {
         title: "Mise en page",

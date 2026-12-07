@@ -1532,6 +1532,8 @@ export const ja: TranslationResources = {
         select: "選択",
         archive: "アーカイブ",
         archiveWorkspace: "ワークスペースをアーカイブ",
+        markAsRead: "既読にする",
+        markAsUnread: "未読にする",
         hideFromSidebar: "サイドバーから非表示",
         archiving: "アーカイブ中...",
         hiding: "非表示にしています...",
@@ -2764,6 +2766,7 @@ export const ja: TranslationResources = {
     },
     backToWorkspace: "戻る",
     addHost: "ホストを追加",
+    manageHosts: "ホストを管理",
     enableBuiltInDaemon: "組み込みデーモンを有効にする",
     projects: "プロジェクト",
     projectList: {
@@ -3234,6 +3237,11 @@ export const ja: TranslationResources = {
         codeSize: "コードサイズ",
         codeSizeHint: "コード、差分、ターミナル出力に使用されます",
         codeSizeAccessibility: "コードフォントサイズ",
+        searchPlaceholder: "フォントを検索...",
+        noFontsFound: "フォントが見つかりません。",
+        defaultBadge: "デフォルト",
+        notMonospaceToast:
+          '"{{font}}" は等幅フォントではありません。現在のコードフォントを維持します。',
       },
       layout: {
         title: "レイアウト",

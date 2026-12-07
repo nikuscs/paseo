@@ -1524,6 +1524,8 @@ export const ko: TranslationResources = {
         select: "선택",
         archive: "보관",
         archiveWorkspace: "워크스페이스 보관",
+        markAsRead: "읽음으로 표시",
+        markAsUnread: "읽지 않음으로 표시",
         hideFromSidebar: "사이드바에서 숨기기",
         archiving: "보관하는 중...",
         hiding: "숨기는 중...",
@@ -2753,6 +2755,7 @@ export const ko: TranslationResources = {
     },
     backToWorkspace: "뒤로",
     addHost: "호스트 추가",
+    manageHosts: "호스트 관리",
     enableBuiltInDaemon: "내장 데몬 활성화",
     projects: "프로젝트",
     projectList: {
@@ -3224,6 +3227,10 @@ export const ko: TranslationResources = {
         codeSize: "코드 크기",
         codeSizeHint: "코드, diff 및 터미널 출력에 사용됩니다",
         codeSizeAccessibility: "코드 글꼴 크기",
+        searchPlaceholder: "글꼴 검색...",
+        noFontsFound: "글꼴을 찾을 수 없습니다.",
+        defaultBadge: "기본값",
+        notMonospaceToast: '"{{font}}"은(는) 고정폭 글꼴이 아닙니다. 현재 코드 글꼴을 유지합니다.',
       },
       layout: {
         title: "레이아웃",

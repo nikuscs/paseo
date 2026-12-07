@@ -1545,6 +1545,8 @@ export const ptBR: TranslationResources = {
         select: "Selecionar",
         archive: "Arquivar",
         archiveWorkspace: "Arquivar workspace",
+        markAsRead: "Marcar como lido",
+        markAsUnread: "Marcar como não lido",
         hideFromSidebar: "Ocultar da barra lateral",
         archiving: "Arquivando...",
         hiding: "Ocultando...",
@@ -2779,6 +2781,7 @@ export const ptBR: TranslationResources = {
     },
     backToWorkspace: "Voltar",
     addHost: "Adicionar host",
+    manageHosts: "Gerenciar hosts",
     enableBuiltInDaemon: "Ativar o daemon integrado",
     projects: "Projetos",
     projectList: {
@@ -3256,6 +3259,11 @@ export const ptBR: TranslationResources = {
         codeSize: "Tamanho do código",
         codeSizeHint: "Usado em código, diffs e saída do terminal",
         codeSizeAccessibility: "Tamanho da fonte de código",
+        searchPlaceholder: "Buscar fontes...",
+        noFontsFound: "Nenhuma fonte encontrada.",
+        defaultBadge: "padrão",
+        notMonospaceToast:
+          '"{{font}}" não é uma fonte monoespaçada. Mantendo a fonte de código atual.',
       },
       layout: {
         title: "Layout",

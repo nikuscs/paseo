@@ -287,7 +287,7 @@ describe("main app session permissions", () => {
     ).toBeNull();
   });
 
-  it("preserves microphone audio, notifications, clipboard, and fullscreen on the trusted main frame", () => {
+  it("preserves microphone audio, notifications, clipboard, fullscreen, and local-fonts on the trusted main frame", () => {
     const fake = createFakeSession();
     const appWindow = { getType: () => "window" };
 
@@ -315,6 +315,7 @@ describe("main app session permissions", () => {
       "clipboard-read",
       "clipboard-sanitized-write",
       "fullscreen",
+      "local-fonts",
     ]) {
       expect(
         fake.check(appWindow, permission, "paseo://app/", {
@@ -419,6 +420,19 @@ describe("main app session permissions", () => {
         isMainFrame: false,
         requestingUrl: "http://localhost:8081/",
         securityOrigin: "http://localhost:8081/",
+      }),
+    ).toBe(false);
+    expect(
+      fake.request(appWindow, "local-fonts", {
+        isMainFrame: false,
+        requestingUrl: "http://localhost:8081/",
+        securityOrigin: "http://localhost:8081/",
+      }),
+    ).toBe(false);
+    expect(
+      fake.check(appWindow, "local-fonts", "https://evil.example/", {
+        isMainFrame: true,
+        requestingUrl: "https://evil.example/",
       }),
     ).toBe(false);
 
