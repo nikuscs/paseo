@@ -2,7 +2,7 @@ import type { DiffEndpoint } from "@getpaseo/protocol/messages";
 
 export type WorkingTreeDiffMode = "uncommitted" | "base" | "all";
 export type RangeDiffBase = Extract<DiffEndpoint, { kind: "rev" | "empty" }>;
-export type RangeDiffHead = Extract<DiffEndpoint, { kind: "rev" }>;
+export type RangeDiffHead = Extract<DiffEndpoint, { kind: "rev" | "worktree" }>;
 
 export interface WorkingTreeDiffCompare {
   mode: WorkingTreeDiffMode;
@@ -10,7 +10,7 @@ export interface WorkingTreeDiffCompare {
   ignoreWhitespace?: boolean;
 }
 
-/** A fixed pair of endpoints, such as one commit against its parent. */
+/** A pair of endpoints, such as one commit against its parent or a turn's start against the worktree. */
 export interface RangeDiffCompare {
   mode: "range";
   base: RangeDiffBase;

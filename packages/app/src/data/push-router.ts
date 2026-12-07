@@ -696,18 +696,25 @@ function readCheckoutDiffCompare(value: unknown): CheckoutDiffCompare | null {
   };
 }
 
-function readRangeHead(value: unknown): RangeDiffHead | null {
+function readRevEndpoint(value: unknown): Extract<RangeDiffBase, { kind: "rev" }> | null {
   if (!isRecord(value) || value.kind !== "rev" || typeof value.rev !== "string" || !value.rev) {
     return null;
   }
   return { kind: "rev", rev: value.rev };
 }
 
+function readRangeHead(value: unknown): RangeDiffHead | null {
+  if (isRecord(value) && value.kind === "worktree") {
+    return { kind: "worktree" };
+  }
+  return readRevEndpoint(value);
+}
+
 function readRangeBase(value: unknown): RangeDiffBase | null {
   if (isRecord(value) && value.kind === "empty") {
     return { kind: "empty" };
   }
-  return readRangeHead(value);
+  return readRevEndpoint(value);
 }
 
 function areCheckoutDiffRoutesEqual(

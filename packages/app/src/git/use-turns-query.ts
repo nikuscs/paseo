@@ -1,0 +1,118 @@
+import { useEffect, useMemo, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import type { CheckoutTurn } from "@getpaseo/protocol/messages";
+import { useRetainedPanelActive } from "@/components/retained-panel";
+import { useFetchQuery } from "@/data/query";
+import { checkoutTurnsQueryKey } from "@/git/query-keys";
+import { useHostRuntimeClient, useHostRuntimeIsConnected } from "@/runtime/host-runtime";
+import { useSessionStore, type SessionState } from "@/stores/session-store";
+import { normalizeWorkspacePath } from "@/utils/workspace-identity";
+
+// Turn starts and ends refresh the list (useTurnsFreshness), so this only bounds how
+// long a list fetched before a reconnect can linger.
+const CHECKOUT_TURNS_STALE_TIME = 30_000;
+// The daemon captures a turn's checkpoints shortly after the turn starts or ends, so a
+// fetch right at the change can miss them; these follow-ups pick them up.
+const TURN_CAPTURE_SETTLE_MS = 3_000;
+
+interface UseCheckoutTurnsQueryOptions {
+  serverId: string;
+  cwd: string;
+  limit: number;
+  enabled?: boolean;
+}
+
+export type CheckoutTurnsQueryResult =
+  | { status: "unsupported" }
+  | { status: "idle" }
+  | { status: "connecting" }
+  | { status: "loading" }
+  | { status: "error"; error: Error }
+  | { status: "loaded"; turns: CheckoutTurn[] };
+
+export function useCheckoutTurnsQuery({
+  serverId,
+  cwd,
+  limit,
+  enabled = true,
+}: UseCheckoutTurnsQueryOptions): CheckoutTurnsQueryResult {
+  const retainedPanelActive = useRetainedPanelActive();
+  const queryEnabledByCaller = enabled && retainedPanelActive;
+  const client = useHostRuntimeClient(serverId);
+  const isConnected = useHostRuntimeIsConnected(serverId);
+  // COMPAT(checkoutTurns): added after v0.20.1, remove gate after 2027-06-07.
+  // Single capability-detection site; downstream reads a clean load-state union.
+  const capabilityPresent = useSessionStore(
+    (state) => state.sessions[serverId]?.serverInfo?.features?.checkoutTurns === true,
+  );
+  const canFetch = Boolean(cwd) && Boolean(client) && isConnected;
+  const queryEnabled = queryEnabledByCaller && capabilityPresent && canFetch;
+  const queryKey = useMemo(() => checkoutTurnsQueryKey(serverId, cwd), [serverId, cwd]);
+  const refetchInterval = useTurnsFreshness({ serverId, cwd, queryKey, enabled: queryEnabled });
+
+  const query = useFetchQuery<CheckoutTurn[]>({
+    queryKey: [...queryKey, "limit", limit],
+    queryFn: async () => {
+      if (!client) {
+        throw new Error("Host disconnected");
+      }
+      return client.listCheckoutTurns(cwd, { limit });
+    },
+    enabled: queryEnabled,
+    refetchInterval,
+    staleTimeMs: CHECKOUT_TURNS_STALE_TIME,
+    dataShape: "list",
+  });
+
+  if (!capabilityPresent) return { status: "unsupported" };
+  if (query.data && !query.isPlaceholderData) return { status: "loaded", turns: query.data };
+  if (!queryEnabledByCaller) return { status: "idle" };
+  if (!canFetch) return { status: "connecting" };
+  if (query.error) return { status: "error", error: query.error };
+  return { status: "loading" };
+}
+
+/**
+ * Refetches the list when an agent in this checkout starts or ends a turn, again once the
+ * daemon has had time to capture the checkpoint, and returns a poll interval while a turn runs.
+ */
+function useTurnsFreshness(input: {
+  serverId: string;
+  cwd: string;
+  queryKey: readonly unknown[];
+  enabled: boolean;
+}): number | false {
+  const { serverId, cwd, queryKey, enabled } = input;
+  const signature = useSessionStore((state) =>
+    enabled ? agentTurnsSignature(state.sessions[serverId], cwd) : null,
+  );
+  const queryClient = useQueryClient();
+  // The first signature is only recorded: the query has just fetched for it.
+  const seenSignature = useRef<string | null>(null);
+  useEffect(() => {
+    if (signature === null) return;
+    const previous = seenSignature.current;
+    seenSignature.current = signature;
+    if (previous === null || previous === signature) return;
+    void queryClient.invalidateQueries({ queryKey });
+    const settle = setTimeout(
+      () => void queryClient.invalidateQueries({ queryKey }),
+      TURN_CAPTURE_SETTLE_MS,
+    );
+    return () => clearTimeout(settle);
+  }, [queryClient, queryKey, signature]);
+  return signature?.includes("=open:") ? TURN_CAPTURE_SETTLE_MS : false;
+}
+
+/** Changes whenever an agent in this checkout starts or ends a turn. */
+function agentTurnsSignature(session: SessionState | undefined, cwd: string): string {
+  if (!session) return "";
+  const checkout = normalizeWorkspacePath(cwd) ?? cwd;
+  const parts: string[] = [];
+  for (const agent of session.agents.values()) {
+    if ((normalizeWorkspacePath(agent.cwd) ?? agent.cwd) !== checkout) continue;
+    const turn = agent.turn.phase === "open" ? `open:${agent.turn.turnId ?? ""}` : "idle";
+    parts.push(`${agent.id}=${turn}`);
+  }
+  return parts.sort().join(",");
+}

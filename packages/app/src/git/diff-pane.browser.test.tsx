@@ -14,6 +14,7 @@ import { ChangesSurface } from "@/git/diff-pane";
 import {
   checkoutCommitFileDiffQueryKey,
   checkoutCommitsQueryKey,
+  checkoutTurnsQueryKey,
   checkoutDiffQueryKey,
   checkoutStatusQueryKey,
 } from "@/git/query-keys";
@@ -514,6 +515,61 @@ describe("diff mode menu", () => {
     });
   }
 
+  function seedTurnChoices(queryClient: QueryClient) {
+    useSessionStore.setState((state) => ({
+      ...state,
+      sessions: {
+        ...state.sessions,
+        "srv-1": {
+          agents: new Map(),
+          serverInfo: { features: { diffSubscription: true, checkoutTurns: true } },
+        } as unknown as (typeof state.sessions)[string],
+      },
+    }));
+    queryClient.setQueryData(
+      [...checkoutTurnsQueryKey("srv-1", "/repo"), "limit", 20],
+      [
+        {
+          agentId: "agent-1",
+          turnId: "turn-2",
+          agentTitle: "Fix login",
+          prompt: "Make the login button work",
+          startedAt: "2026-01-02T00:00:00Z",
+          endedAt: null,
+          startRev: "c".repeat(40),
+          endRev: null,
+        },
+        {
+          agentId: "agent-1",
+          turnId: "turn-1",
+          agentTitle: null,
+          prompt: "Add a login page",
+          startedAt: "2026-01-01T00:00:00Z",
+          endedAt: "2026-01-01T00:10:00Z",
+          startRev: "a".repeat(40),
+          endRev: "c".repeat(40),
+        },
+      ],
+    );
+  }
+
+  function renderChangesSurface(queryClient: QueryClient) {
+    act(() =>
+      root?.render(
+        <TestProviders queryClient={queryClient}>
+          <ChangesSurface
+            serverId="srv-1"
+            workspaceId="ws-1"
+            cwd="/repo"
+            presentation="tree"
+            state={defaultChangesState}
+            onStateChange={ignoreStateChange}
+          />
+        </TestProviders>,
+      ),
+    );
+  }
+
   function byTestId(testID: string): HTMLElement | null {
     return document.querySelector<HTMLElement>(`[data-testid="${testID}"]`);
   }
@@ -588,5 +644,53 @@ describe("diff mode menu", () => {
     await expect.poll(() => byTestId("changes-diff-mode-committed") !== null).toBe(true);
     expect(byTestId("changes-diff-mode-last-commit")).toBeNull();
     expect(byTestId("changes-diff-mode-commit")).toBeNull();
+  });
+  it("picks a turn from the Turn… page and names it on the trigger", async () => {
+    await page.viewport(1280, 900);
+    const queryClient = seedWorkingDiffQueryClient();
+    seedTurnChoices(queryClient);
+    renderChangesSurface(queryClient);
+    await expect.poll(() => byTestId("changes-diff-status-trigger") !== null).toBe(true);
+
+    act(() => byTestId("changes-diff-status-trigger")?.click());
+    await expect.poll(() => byTestId("changes-diff-mode-last-turn") !== null).toBe(true);
+    act(() => byTestId("changes-diff-mode-turn")?.click());
+    await expect.poll(() => byTestId("changes-diff-turn-turn-1") !== null).toBe(true);
+    expect(byTestId("changes-diff-turn-turn-2")?.textContent).toContain(
+      "Make the login button work",
+    );
+    expect(byTestId("changes-diff-turn-turn-2")?.textContent).toContain("Running");
+
+    act(() => byTestId("changes-diff-turn-turn-2")?.click());
+
+    await expect
+      .poll(() =>
+        resolveWorkingDiffComparison({ serverId: "srv-1", workspaceId: "ws-1", cwd: "/repo" }),
+      )
+      .toEqual({
+        kind: "turn",
+        turn: {
+          agentId: "agent-1",
+          turnId: "turn-2",
+          agentTitle: "Fix login",
+          startRev: "c".repeat(40),
+          endRev: null,
+        },
+      });
+    await expect
+      .poll(() => byTestId("changes-diff-status-trigger")?.textContent)
+      .toContain("Turn: Fix login");
+  });
+
+  it("hides the turn modes when the host cannot list turns", async () => {
+    const queryClient = seedWorkingDiffQueryClient();
+    seedCommitChoices(queryClient);
+    renderChangesSurface(queryClient);
+    await expect.poll(() => byTestId("changes-diff-status-trigger") !== null).toBe(true);
+
+    act(() => byTestId("changes-diff-status-trigger")?.click());
+    await expect.poll(() => byTestId("changes-diff-mode-last-commit") !== null).toBe(true);
+    expect(byTestId("changes-diff-mode-last-turn")).toBeNull();
+    expect(byTestId("changes-diff-mode-turn")).toBeNull();
   });
 });

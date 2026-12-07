@@ -53,6 +53,10 @@ export function checkoutCommitsQueryKey(serverId: string, cwd: string) {
   return ["checkoutCommits", serverId, canonicalCheckoutCwd(cwd)] as const;
 }
 
+export function checkoutTurnsQueryKey(serverId: string, cwd: string) {
+  return ["checkoutTurns", serverId, canonicalCheckoutCwd(cwd)] as const;
+}
+
 export function checkoutCommitFileDiffQueryKey(
   serverId: string,
   cwd: string,

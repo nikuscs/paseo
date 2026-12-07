@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { CheckoutCommit } from "@getpaseo/protocol/messages";
+import type { CheckoutCommit, CheckoutTurn } from "@getpaseo/protocol/messages";
 import { checkoutDiffCompareRefKey, checkoutDiffSubscriptionEndpoints } from "@/git/diff-compare";
-import { resolveWorkingDiffCompare, selectedDiffCommit, workingDiffReviewTarget } from "./compare";
+import {
+  resolveWorkingDiffCompare,
+  selectedDiffCommit,
+  selectedDiffTurn,
+  workingDiffReviewTarget,
+} from "./compare";
 
 const SHA = "a".repeat(40);
 const PARENT = "b".repeat(40);
@@ -19,11 +24,29 @@ function commit(parentShas: string[] | undefined): CheckoutCommit {
   };
 }
 
-function endpointsFor(input: Parameters<typeof resolveWorkingDiffCompare>[0]) {
-  return checkoutDiffSubscriptionEndpoints(resolveWorkingDiffCompare(input));
+const START = "c".repeat(40);
+const END = "d".repeat(40);
+
+function turn(overrides: Partial<CheckoutTurn> = {}): CheckoutTurn {
+  return {
+    agentId: "agent-1",
+    turnId: "turn-1",
+    agentTitle: "Fix login",
+    prompt: "Fix the login flow",
+    startedAt: "2026-12-01T10:00:00Z",
+    endedAt: "2026-12-01T10:05:00Z",
+    startRev: START,
+    endRev: END,
+    ...overrides,
+  };
 }
 
-const defaults = { baseRef: "main", ignoreWhitespace: false, headIsRoot: false };
+function endpointsFor(input: Parameters<typeof resolveWorkingDiffCompare>[0]) {
+  const compare = resolveWorkingDiffCompare(input);
+  return compare ? checkoutDiffSubscriptionEndpoints(compare) : null;
+}
+
+const defaults = { baseRef: "main", ignoreWhitespace: false, headIsRoot: false, turns: [] };
 
 describe("resolveWorkingDiffCompare", () => {
   it("keeps the working-tree modes on their merge-base subscriptions", () => {
@@ -82,7 +105,49 @@ describe("resolveWorkingDiffCompare", () => {
       ...defaults,
       comparison: { kind: "commit", commit: selectedDiffCommit(commit([])) },
     });
+    expect(compare).not.toBeNull();
+    if (!compare) return;
     expect(checkoutDiffCompareRefKey(compare)).toBe(`<empty>..${SHA}`);
     expect(workingDiffReviewTarget(compare)).toEqual({ mode: "base", baseRef: `<empty>..${SHA}` });
+  });
+
+  it("diffs the last turn from its start to its end checkpoint", () => {
+    const older = turn({ turnId: "turn-0", startRev: "e".repeat(40) });
+    expect(
+      endpointsFor({ ...defaults, turns: [turn(), older], comparison: { kind: "lastTurn" } }),
+    ).toEqual({
+      base: { kind: "rev", rev: START },
+      head: { kind: "rev", rev: END },
+      mergeBase: false,
+    });
+  });
+
+  it("diffs a running turn from its start to the worktree", () => {
+    const running = turn({ endedAt: null, endRev: null });
+    expect(
+      endpointsFor({ ...defaults, turns: [running], comparison: { kind: "lastTurn" } }),
+    ).toEqual({ base: { kind: "rev", rev: START }, head: { kind: "worktree" }, mergeBase: false });
+    const compare = resolveWorkingDiffCompare({
+      ...defaults,
+      comparison: { kind: "turn", turn: selectedDiffTurn(running) },
+    });
+    expect(compare).not.toBeNull();
+    if (!compare) return;
+    expect(checkoutDiffCompareRefKey(compare)).toBe(`${START}..<worktree>`);
+  });
+
+  it("has no last-turn endpoints until the workspace has a turn", () => {
+    expect(resolveWorkingDiffCompare({ ...defaults, comparison: { kind: "lastTurn" } })).toBeNull();
+  });
+
+  it("follows a picked running turn to its end checkpoint once the list has it", () => {
+    const picked = selectedDiffTurn(turn({ endedAt: null, endRev: null }));
+    expect(
+      endpointsFor({ ...defaults, turns: [turn()], comparison: { kind: "turn", turn: picked } }),
+    ).toEqual({
+      base: { kind: "rev", rev: START },
+      head: { kind: "rev", rev: END },
+      mergeBase: false,
+    });
   });
 });

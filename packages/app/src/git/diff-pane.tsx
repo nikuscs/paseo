@@ -427,6 +427,7 @@ interface ChangesComparisonToolbarModel {
   cwd: string;
   mode: ChangesToolbarMode;
   revisionsSupported: boolean;
+  turnsSupported: boolean;
   selectedDiffStat: { additions: number; deletions: number } | null;
   serverId: string;
   onSelectComparison: (comparison: WorkingDiffComparison) => void;
@@ -454,6 +455,7 @@ interface BuildChangesHeaderModelInput {
   onSelectComparison: (comparison: WorkingDiffComparison) => void;
   pullRequest: PrHint | null;
   revisionsSupported: boolean;
+  turnsSupported: boolean;
   selectedDiffStat: { additions: number; deletions: number } | null;
   serverId: string;
   workspaceId?: string | null;
@@ -483,6 +485,7 @@ function buildChangesHeaderModel(input: BuildChangesHeaderModelInput): {
       cwd: input.cwd,
       mode: input.mode,
       revisionsSupported: input.revisionsSupported,
+      turnsSupported: input.turnsSupported,
       selectedDiffStat: input.selectedDiffStat,
       serverId: input.serverId,
       onSelectComparison: input.onSelectComparison,
@@ -718,6 +721,7 @@ function ChangesComparisonToolbar({
           comparison={model.comparison}
           committedDescription={model.committedDescription}
           revisionsSupported={model.revisionsSupported}
+          turnsSupported={model.turnsSupported}
           onSelect={model.onSelectComparison}
         />
         {model.selectedDiffStat ? (
@@ -1695,6 +1699,8 @@ export function ChangesSurface({
     compare,
     diffMode,
     revisionsSupported,
+    turnsSupported,
+    noTurnYet,
     selectComparison: handleSelectComparison,
     selectUncommitted: handleSelectUncommitted,
     selectBase: handleSelectBase,
@@ -1901,7 +1907,7 @@ export function ChangesSurface({
     hiddenTestFileCount,
     testFilesHiddenLabel,
     showTestFilesLabel: t("workspace.git.diff.showTestFiles"),
-    noChangesLabel: t("diffViewer.empty"),
+    noChangesLabel: noTurnYet ? t("workspace.git.diff.turns.empty") : t("diffViewer.empty"),
     onShowTestFiles: handleToggleHideTestFiles,
     changesEmptyAction,
   });
@@ -2041,6 +2047,7 @@ export function ChangesSurface({
         onOpenPullRequest: handleOpenPullRequest,
         onSelectComparison: handleSelectComparison,
         revisionsSupported,
+        turnsSupported,
         pullRequest: selectPrHintFromStatus(pullRequestStatus, forge),
         selectedDiffStat,
         serverId,
@@ -2058,6 +2065,7 @@ export function ChangesSurface({
       handleSelectComparison,
       isMobile,
       revisionsSupported,
+      turnsSupported,
       forge,
       pullRequestStatus,
       selectedDiffStat,

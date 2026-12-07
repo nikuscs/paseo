@@ -9,12 +9,24 @@ export interface SelectedDiffCommit {
   parentRev: string | null;
 }
 
+/** An agent turn picked from the turns list, kept whole so the trigger can name it while the list reloads. */
+export interface SelectedDiffTurn {
+  agentId: string;
+  turnId: string;
+  agentTitle: string | null;
+  startRev: string;
+  /** Null while the turn runs: the diff reaches the worktree. */
+  endRev: string | null;
+}
+
 export type WorkingDiffComparison =
   | { kind: "all" }
   | { kind: "uncommitted" }
   | { kind: "base" }
   | { kind: "lastCommit" }
-  | { kind: "commit"; commit: SelectedDiffCommit };
+  | { kind: "commit"; commit: SelectedDiffCommit }
+  | { kind: "lastTurn" }
+  | { kind: "turn"; turn: SelectedDiffTurn };
 
 export const DEFAULT_WORKING_DIFF_COMPARISON: WorkingDiffComparison = { kind: "uncommitted" };
 

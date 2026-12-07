@@ -1,10 +1,12 @@
 import { checkoutDiffCompareRefKey, type CheckoutDiffCompare } from "@/git/diff-compare";
 import type { ReviewDraftMode } from "@/review";
-import type { CheckoutCommit } from "@getpaseo/protocol/messages";
-import type { SelectedDiffCommit, WorkingDiffComparison } from "./state";
+import type { CheckoutCommit, CheckoutTurn } from "@getpaseo/protocol/messages";
+import type { SelectedDiffCommit, SelectedDiffTurn, WorkingDiffComparison } from "./state";
 
 /** How many recent commits the Commit… submenu offers. */
 export const DIFF_COMMIT_CHOICES = 20;
+/** How many recent agent turns the Turn… submenu offers. */
+export const DIFF_TURN_CHOICES = 20;
 
 interface ResolveWorkingDiffCompareInput {
   comparison: WorkingDiffComparison;
@@ -12,12 +14,14 @@ interface ResolveWorkingDiffCompareInput {
   ignoreWhitespace: boolean;
   /** HEAD has no parent, so the last commit diffs against the empty tree. */
   headIsRoot: boolean;
+  /** The workspace's agent turns, newest first. */
+  turns: readonly CheckoutTurn[];
 }
 
-/** The endpoints the Changes tab diffs for the chosen comparison. */
+/** The endpoints the Changes tab diffs for the chosen comparison; null while a turn mode has no turn. */
 export function resolveWorkingDiffCompare(
   input: ResolveWorkingDiffCompareInput,
-): CheckoutDiffCompare {
+): CheckoutDiffCompare | null {
   const { comparison, ignoreWhitespace } = input;
   switch (comparison.kind) {
     case "all":
@@ -40,7 +44,36 @@ export function resolveWorkingDiffCompare(
         ignoreWhitespace,
       };
     }
+    case "lastTurn": {
+      const newest = input.turns[0];
+      return newest ? turnCompare(selectedDiffTurn(newest), ignoreWhitespace) : null;
+    }
+    case "turn": {
+      // The listed turn is fresher: a turn picked while running gains its end rev when it finishes.
+      const { agentId, turnId } = comparison.turn;
+      const listed = input.turns.find((turn) => turn.agentId === agentId && turn.turnId === turnId);
+      return turnCompare(listed ? selectedDiffTurn(listed) : comparison.turn, ignoreWhitespace);
+    }
   }
+}
+
+function turnCompare(turn: SelectedDiffTurn, ignoreWhitespace: boolean): CheckoutDiffCompare {
+  return {
+    mode: "range",
+    base: { kind: "rev", rev: turn.startRev },
+    head: turn.endRev === null ? { kind: "worktree" } : { kind: "rev", rev: turn.endRev },
+    ignoreWhitespace,
+  };
+}
+
+export function selectedDiffTurn(turn: CheckoutTurn): SelectedDiffTurn {
+  return {
+    agentId: turn.agentId,
+    turnId: turn.turnId,
+    agentTitle: turn.agentTitle,
+    startRev: turn.startRev,
+    endRev: turn.endRev,
+  };
 }
 
 export function selectedDiffCommit(commit: CheckoutCommit): SelectedDiffCommit {

@@ -48,6 +48,27 @@ describe("working diff comparison", () => {
       kind: "commit",
       commit: { sha: "a".repeat(40), shortSha: "aaaaaaa", subject: "Fix", parentRev: null },
     },
+    { kind: "lastTurn" },
+    {
+      kind: "turn",
+      turn: {
+        agentId: "agent-1",
+        turnId: "turn-1",
+        agentTitle: "Fix login",
+        startRev: "c".repeat(40),
+        endRev: "d".repeat(40),
+      },
+    },
+    {
+      kind: "turn",
+      turn: {
+        agentId: "agent-1",
+        turnId: "turn-2",
+        agentTitle: null,
+        startRev: "d".repeat(40),
+        endRev: null,
+      },
+    },
   ])("keeps the selected $kind comparison", (comparison) => {
     const selected = selectWorkingDiffComparisonInState(emptyState(), {
       ...checkout,
