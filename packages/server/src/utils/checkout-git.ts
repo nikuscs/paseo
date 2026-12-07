@@ -908,6 +908,8 @@ export interface CheckoutStatusGitNonPaseo {
   // Push has nowhere to send the branch.
   pushRemote: string | null;
   firstPushRemote: string | null;
+  // The URL of pushRemote, so clients can link the branch on the remote it was pushed to.
+  pushRemoteUrl: string | null;
   remoteUrl: string | null;
   isPaseoOwnedWorktree: false;
 }
@@ -932,6 +934,7 @@ export interface CheckoutStatusGitPaseo {
   pullRemote: string | null;
   pushRemote: string | null;
   firstPushRemote: string | null;
+  pushRemoteUrl: string | null;
   remoteUrl: string | null;
   isPaseoOwnedWorktree: true;
 }
@@ -2621,6 +2624,22 @@ export async function getCheckoutIdentity(
   };
 }
 
+// The URL of the remote Push sends the branch to. origin's is already known.
+async function resolvePushRemoteUrl(input: {
+  cwd: string;
+  pushRemote: string | null;
+  remoteUrl: string | null;
+  context?: CheckoutContext;
+}): Promise<string | null> {
+  if (input.pushRemote === null) return null;
+  if (input.pushRemote === PUBLISH_REMOTE) return input.remoteUrl;
+  return resolveGitRemoteUrl({
+    cwd: input.cwd,
+    remote: input.pushRemote,
+    context: input.context,
+  }).catch(() => null);
+}
+
 export async function getCheckoutStatus(
   cwd: string,
   context?: CheckoutContext,
@@ -2653,6 +2672,7 @@ export async function getCheckoutStatus(
   const displayBaseRef = baseRef ? branchNameFromRef(baseRef) : null;
   const upstream = projectUpstreamStatus(facts.upstreamStatus);
   const pushRemote = facts.pushTarget?.remoteName ?? null;
+  const pushRemoteUrl = await resolvePushRemoteUrl({ cwd, pushRemote, remoteUrl, context });
   const remotes = {
     hasRemote,
     pullRemote: resolvePullRemote(facts.branchRemoteName, facts.branchMergeRef),
@@ -2661,6 +2681,7 @@ export async function getCheckoutStatus(
     // floor reads pushRemote. v0.17.4 apps offer a regular checkout's first push only when this
     // is set, and the daemon they shipped with set it when the push went to origin.
     firstPushRemote: pushRemote === PUBLISH_REMOTE ? pushRemote : null,
+    pushRemoteUrl,
   };
 
   if (paseoWorktree.isPaseoOwnedWorktree && baseRef) {

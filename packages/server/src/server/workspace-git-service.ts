@@ -212,6 +212,7 @@ export interface WorkspaceGitRuntimeSnapshot {
     pullRemote: string | null;
     pushRemote: string | null;
     firstPushRemote: string | null;
+    pushRemoteUrl: string | null;
     diffStat: { additions: number; deletions: number } | null;
   };
   forge: {
@@ -4196,6 +4197,7 @@ export class WorkspaceGitServiceImpl implements WorkspaceGitService {
       pullRemote: checkoutStatus.pullRemote,
       pushRemote: checkoutStatus.pushRemote,
       firstPushRemote: checkoutStatus.firstPushRemote,
+      pushRemoteUrl: checkoutStatus.pushRemoteUrl,
       diffStat,
     };
     const loadedAtMs = this.deps.now().getTime();
@@ -5238,6 +5240,7 @@ function buildNotGitSnapshot(cwd: string): WorkspaceGitRuntimeSnapshot {
       pullRemote: null,
       pushRemote: null,
       firstPushRemote: null,
+      pushRemoteUrl: null,
       diffStat: null,
     },
     forge: buildForgeUnavailableSnapshot(),

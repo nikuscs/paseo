@@ -1125,6 +1125,25 @@ const x = 1;
     });
   });
 
+  it("reports the push remote's URL for a branch pushed to a fork", async () => {
+    setupRemoteTrackingMain(repoDir, tempDir);
+    const forkDir = join(tempDir, "fork.git");
+    execFileSync("git", ["init", "--bare", "-b", "main", forkDir]);
+    execFileSync("git", ["remote", "add", "fork", forkDir], { cwd: repoDir });
+    execFileSync("git", ["checkout", "-b", "feature"], { cwd: repoDir });
+    commitFile(repoDir, "feature.txt", "feature\n", "feature commit");
+    execFileSync("git", ["push", "-u", "fork", "feature"], { cwd: repoDir, stdio: "ignore" });
+
+    const status = await getCheckoutStatus(repoDir);
+
+    expect(status).toMatchObject({
+      upstreamState: "tracked",
+      upstreamRef: "refs/remotes/fork/feature",
+      pushRemote: "fork",
+      pushRemoteUrl: forkDir,
+    });
+  });
+
   // Apps that predate pushRemote offer a regular checkout's first push from firstPushRemote.
   it("reports origin as the first push remote when a push refspec names the branch on origin", async () => {
     setupRemoteTrackingMain(repoDir, tempDir);

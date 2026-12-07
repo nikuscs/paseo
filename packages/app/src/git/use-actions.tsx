@@ -6,7 +6,7 @@ import { z } from "zod";
 import { useTranslation } from "react-i18next";
 import type { Theme } from "@/styles/theme";
 import { getForgePresentation, type Forge } from "@/git/forge";
-import type { ForgeBranchTreeUrlInput } from "@/git/forge-url";
+import { resolvePushedBranch, type PushedBranchStatus } from "@/git/pushed-branch";
 import { ForgeBrandIcon, getForgeBrandColorMapping } from "@/git/forge-icon";
 import { type CheckoutGitActionStatus, useCheckoutGitActionsStore } from "@/git/actions-store";
 import { type CheckoutStatusPayload, useCheckoutStatusQuery } from "@/git/use-status-query";
@@ -81,20 +81,18 @@ function forgeVocabulary(forge: Forge): { context: "mr" | undefined } {
   return { context: getForgePresentation(forge).changeRequestContext };
 }
 
-/** The checked-out branch's page on the forge, or null when the forge has no web URLs. */
-function useForgeBranchUrl(
-  forge: Forge,
-  gitStatus: {
-    remoteUrl?: string | null;
-    forgeWeb?: ForgeBranchTreeUrlInput["forgeWeb"];
-    currentBranch?: string | null;
-  } | null,
-): string | null {
-  const remoteUrl = gitStatus?.remoteUrl;
+/** The pushed branch's page on the forge, or null when there is none to open. */
+function useForgeBranchUrl(forge: Forge, gitStatus: PushedBranchStatus | null): string | null {
+  const pushed = resolvePushedBranch(gitStatus);
+  const remoteUrl = pushed?.remoteUrl;
+  const branch = pushed?.branch;
   const forgeWeb = gitStatus?.forgeWeb;
-  const branch = gitStatus?.currentBranch;
   return useMemo(
-    () => getForgePresentation(forge).buildBranchTreeUrl?.({ remoteUrl, forgeWeb, branch }) ?? null,
+    () =>
+      remoteUrl && branch
+        ? (getForgePresentation(forge).buildBranchTreeUrl?.({ remoteUrl, forgeWeb, branch }) ??
+          null)
+        : null,
     [forge, remoteUrl, forgeWeb, branch],
   );
 }

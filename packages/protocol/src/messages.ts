@@ -6340,6 +6340,10 @@ const CheckoutStatusCommonSchema = z.object({
   // pushRemote read it to offer a first push; newer clients read pushRemote instead. Absent from
   // daemons that predate it.
   firstPushRemote: z.string().nullable().optional(),
+  // The URL of pushRemote, so clients link the branch on the remote it was pushed to, which is
+  // not necessarily origin (remoteUrl). Null without a pushRemote. Absent from daemons that
+  // predate it.
+  pushRemoteUrl: z.string().nullable().optional(),
   forgeWeb: ForgeWebSchema.optional(),
 });
 
