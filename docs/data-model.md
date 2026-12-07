@@ -238,8 +238,10 @@ end checkpoint commits; the commits themselves live in the repository under
   captures in `<git common dir>/paseo-checkpoint-indexes/`, so `git add -A` rehashes only files
   changed since the last capture. A changed conversion config, a moved HEAD or an edited
   `.gitignore` rebuilds or resets it.
-- **Failure.** Captures run after the turn starts and ends, one at a time per agent, and never
-  block or fail the turn. A failed capture is logged and the turn goes unrecorded.
+- **Failure.** Captures run after the turn starts and ends, one at a time per agent, in the
+  background git lane, and never block or fail the turn. A failed start capture leaves the turn
+  unrecorded; a failed end capture ends it without an end checkpoint. A ref whose row cannot be
+  written is deleted. New untracked files over 50 MiB are left out and logged.
 - **Branch switches.** When HEAD's reflog shows a checkout during the turn, the start checkpoint is
   rewritten with the switch applied, so the turn's diff shows only the agent's edits.
 - **Cleanup.** Checkpoints never pile up; every deletion goes through

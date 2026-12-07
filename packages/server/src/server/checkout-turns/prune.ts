@@ -137,7 +137,6 @@ export function createCheckpointPruner(options: CheckpointPrunerOptions): Checkp
   }
 
   async function selectExpired(turns: StoredTurnKey[]): Promise<StoredTurnKey[]> {
-    const perCheckout = new Map<string, number>();
     const activeAgents = new Map<string, boolean>();
     for (const agentId of new Set(turns.map((turn) => turn.agentId))) {
       activeAgents.set(agentId, await options.isAgentActive(agentId));
@@ -146,20 +145,35 @@ export function createCheckpointPruner(options: CheckpointPrunerOptions): Checkp
     for (const root of new Set(turns.map((turn) => turn.repoRoot))) {
       presentRoots.set(root, await exists(root));
     }
-    return turns.filter((turn, index) => {
+    const departed = turns.filter(
+      (turn) => !activeAgents.get(turn.agentId) || !presentRoots.get(turn.repoRoot),
+    );
+    // Retention never takes a running turn, and only turns that survive count toward the caps.
+    const tooOld = turns.filter(
+      (turn) =>
+        !turn.isRunning &&
+        !departed.includes(turn) &&
+        now() - Date.parse(turn.startedAt) > limits.maxAgeMs,
+    );
+    const survivors = turns.filter((turn) => !departed.includes(turn) && !tooOld.includes(turn));
+    return [...departed, ...tooOld, ...overCaps(survivors)];
+  }
+
+  /** Survivors, newest first, past the per-checkout or total cap; running turns are kept. */
+  function overCaps(survivors: StoredTurnKey[]): StoredTurnKey[] {
+    const perCheckout = new Map<string, number>();
+    return survivors.filter((turn, index) => {
       const rank = perCheckout.get(turn.repoRoot) ?? 0;
       perCheckout.set(turn.repoRoot, rank + 1);
-      const tooOld = now() - Date.parse(turn.startedAt) > limits.maxAgeMs;
       const overCap = rank >= limits.perCheckout || index >= limits.total;
-      const departed = !activeAgents.get(turn.agentId) || !presentRoots.get(turn.repoRoot);
-      return tooOld || overCap || departed;
+      return overCap && !turn.isRunning;
     });
   }
 
   return {
     async pruneCheckout(repoRoot) {
       const turns = store.all().filter((turn) => turn.repoRoot === repoRoot);
-      await removeTurns(turns.slice(limits.perCheckout));
+      await removeTurns(turns.slice(limits.perCheckout).filter((turn) => !turn.isRunning));
     },
     async removeAgent(agentId) {
       const turns = store.all().filter((turn) => turn.agentId === agentId);

@@ -16,9 +16,9 @@ import { createTestLogger } from "../../test-utils/test-logger.js";
 import type { AgentManagerEvent, AgentSubscriber } from "../agent/agent-manager.js";
 import { openDaemonDatabase, type DaemonDatabase } from "../database/index.js";
 import { listComparison } from "../diff/git.js";
-import { checkpointRef } from "./capture.js";
+import { captureCheckpoint, checkpointRef, landBranchSwitches } from "./capture.js";
 import type { RetentionLimits } from "./prune.js";
-import { createCheckoutTurns, type CheckoutTurns } from "./service.js";
+import { createCheckoutTurns, type CheckpointGit, type CheckoutTurns } from "./service.js";
 import { checkoutTurnsSchema, createCheckoutTurnStore, type CheckoutTurnStore } from "./store.js";
 
 const tempDirs: string[] = [];
@@ -66,6 +66,8 @@ function createHarness(input: {
   agents: Record<string, string>;
   limits?: Partial<RetentionLimits>;
   database?: DaemonDatabase;
+  checkpointGit?: CheckpointGit;
+  wrapStore?: (store: CheckoutTurnStore) => CheckoutTurnStore;
   enabled?: boolean;
 }): Harness {
   const database =
@@ -80,9 +82,11 @@ function createHarness(input: {
   let enabled = input.enabled ?? true;
   let clockOffset = 0;
   const retired = new Set<string>();
-  const store = createCheckoutTurnStore(database);
+  const baseStore = createCheckoutTurnStore(database);
+  const store = input.wrapStore ? input.wrapStore(baseStore) : baseStore;
   const turns = createCheckoutTurns({
     store,
+    checkpointGit: input.checkpointGit,
     agents: {
       subscribe(callback) {
         subscribers.add(callback);
@@ -551,5 +555,127 @@ describe("checkpoint lifecycle", () => {
     expect(restarted.store.all()).toEqual([]);
     expect(checkpointRefs(repo)).toEqual([]);
     expect(userGitState(repo)).toBe(state);
+  });
+});
+
+describe("checkpoint failures and concurrency", () => {
+  function failingEnd(): CheckpointGit {
+    return {
+      captureCheckpoint: async (input) => {
+        if (input.ref.endsWith("/end")) throw new Error("end capture failed");
+        return captureCheckpoint(input);
+      },
+      landBranchSwitches,
+    };
+  }
+
+  it("ends the turn without an end checkpoint when the end capture fails", async () => {
+    const repo = makeUserRepo();
+    const harness = createHarness({ agents: { a1: repo }, checkpointGit: failingEnd() });
+
+    await recordTurn(harness, "a1", "t1");
+
+    const [turn] = await harness.turns.list(repo);
+    expect(turn!.endedAt).not.toBeNull();
+    expect(turn!.endRev).toBeNull();
+    expect(checkpointRefs(repo)).toEqual(["refs/paseo/checkpoints/a1/t1/start"]);
+  });
+
+  it("ends the turn with its end checkpoint when folding branch switches fails", async () => {
+    const repo = makeUserRepo();
+    const harness = createHarness({
+      agents: { a1: repo },
+      checkpointGit: {
+        captureCheckpoint,
+        landBranchSwitches: async () => {
+          throw new Error("reflog unreadable");
+        },
+      },
+    });
+
+    await recordTurn(harness, "a1", "t1");
+
+    const [turn] = await harness.turns.list(repo);
+    expect(turn!.endRev).toBe(git(repo, "rev-parse", "refs/paseo/checkpoints/a1/t1/end"));
+  });
+
+  it("records nothing when the start capture fails and recovers on the next turn", async () => {
+    const repo = makeUserRepo();
+    let failStart = true;
+    const harness = createHarness({
+      agents: { a1: repo },
+      checkpointGit: {
+        captureCheckpoint: async (input) => {
+          if (failStart) throw new Error("start capture failed");
+          return captureCheckpoint(input);
+        },
+        landBranchSwitches,
+      },
+    });
+
+    await recordTurn(harness, "a1", "t1");
+    expect(harness.store.all()).toEqual([]);
+    expect(checkpointRefs(repo)).toEqual([]);
+
+    failStart = false;
+    await recordTurn(harness, "a1", "t2");
+    expect(harness.store.all().map((turn) => turn.turnId)).toEqual(["t2"]);
+  });
+
+  it("deletes refs whose record could not be written", async () => {
+    const repo = makeUserRepo();
+    const harness = createHarness({
+      agents: { a1: repo },
+      wrapStore: (store) => ({
+        ...store,
+        end: () => {
+          throw new Error("database closed");
+        },
+      }),
+    });
+
+    await recordTurn(harness, "a1", "t1");
+
+    expect(checkpointRefs(repo)).toEqual(["refs/paseo/checkpoints/a1/t1/start"]);
+  });
+
+  it("prunes one repository from two agents without losing a running turn", async () => {
+    const repo = makeUserRepo();
+    const harness = createHarness({ agents: { a1: repo, a2: repo }, limits: { perCheckout: 1 } });
+    harness.startTurn("a1", "running");
+    for (const turnId of ["t1", "t2", "t3"]) {
+      harness.startTurn("a2", turnId);
+      harness.endTurn("a2", turnId);
+    }
+    await harness.turns.settled();
+    await harness.turns.sweep();
+
+    const turns = harness.store.all();
+    expect(turns.map((turn) => turn.turnId).toSorted()).toEqual(["running", "t3"]);
+    expect(checkpointRefs(repo)).toEqual([
+      "refs/paseo/checkpoints/a1/running/start",
+      "refs/paseo/checkpoints/a2/t3/end",
+      "refs/paseo/checkpoints/a2/t3/start",
+    ]);
+  });
+
+  it("counts only surviving turns toward the caps", async () => {
+    const liveRepo = makeUserRepo();
+    const goneRepo = makeUserRepo();
+    const harness = createHarness({
+      agents: { live: liveRepo, gone: goneRepo },
+      limits: { total: 2 },
+    });
+    await recordTurn(harness, "live", "l1");
+    await recordTurn(harness, "live", "l2");
+    await recordTurn(harness, "gone", "g1");
+    await recordTurn(harness, "gone", "g2");
+    harness.retire("gone");
+
+    await harness.turns.sweep();
+
+    // The departed agent's newer turns no longer hold the two global slots.
+    expect(harness.store.all().map((turn) => turn.turnId)).toEqual(["l2", "l1"]);
+    expect(checkpointRefs(goneRepo)).toEqual([]);
   });
 });

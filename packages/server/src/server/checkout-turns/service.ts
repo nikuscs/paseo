@@ -5,6 +5,7 @@ import { getAgentStreamEventTurnId } from "../agent/agent-sdk-types.js";
 import {
   captureCheckpoint,
   checkpointRef,
+  deleteCheckpointRefs,
   landBranchSwitches,
   resolveCheckpointRepository,
   type CheckpointRepository,
@@ -49,6 +50,13 @@ export interface CheckoutTurnsOptions {
   logger: pino.Logger;
   limits?: Partial<RetentionLimits>;
   now?: () => number;
+  /** Injected so tests can make a capture fail. */
+  checkpointGit?: CheckpointGit;
+}
+
+export interface CheckpointGit {
+  captureCheckpoint: typeof captureCheckpoint;
+  landBranchSwitches: typeof landBranchSwitches;
 }
 
 interface ActiveTurn {
@@ -70,6 +78,7 @@ function promptSnippet(text: string): string {
  */
 export function createCheckoutTurns(options: CheckoutTurnsOptions): CheckoutTurns {
   const { store, agents, resolveTitle, isEnabled, logger } = options;
+  const checkpointGit = options.checkpointGit ?? { captureCheckpoint, landBranchSwitches };
   const pruner = createCheckpointPruner({
     store,
     isAgentActive: options.isAgentActive,
@@ -120,21 +129,91 @@ export function createCheckoutTurns(options: CheckoutTurnsOptions): CheckoutTurn
     enqueue(agentId, async () => {
       const repo = await resolveCheckpointRepository(agent.cwd);
       if (!repo) return;
+      const agentTitle = await resolveTitle(agentId);
       const ref = checkpointRef({ agentId, turnId, side: "start" });
-      const commit = await captureCheckpoint({ repo, scope: agentId, ref });
-      store.start({
-        agentId,
-        turnId,
-        repoRoot: repo.root,
-        gitCommonDir: repo.commonDir,
-        agentTitle: await resolveTitle(agentId),
-        prompt: turn.prompt,
-        startedAt: turn.startedAt.toISOString(),
-        startCommit: commit,
+      const { commit, skipped } = await checkpointGit.captureCheckpoint({
+        repo,
+        scope: agentId,
+        ref,
       });
+      logSkipped({ agentId, turnId, skipped });
+      await recordOrDrop({ commonDir: repo.commonDir, refs: [ref] }, () =>
+        store.start({
+          agentId,
+          turnId,
+          repoRoot: repo.root,
+          gitCommonDir: repo.commonDir,
+          agentTitle,
+          prompt: turn.prompt,
+          startedAt: turn.startedAt.toISOString(),
+          startCommit: commit,
+        }),
+      );
       turn.start = { repo, commit };
-      await pruner.pruneCheckout(repo.root);
     });
+    // After the capture, alone: two agents pruning one repository would race on its ref locks.
+    void runCleanup(async () => {
+      if (turn.start) await pruner.pruneCheckout(turn.start.repo.root);
+    });
+  }
+
+  function logSkipped(input: { agentId: string; turnId: string; skipped: string[] }): void {
+    if (input.skipped.length === 0) return;
+    logger.warn(input, "Turn checkpoint left out oversized untracked files");
+  }
+
+  /** Records a turn whose refs are written; when the record fails, the refs go too. */
+  async function recordOrDrop(
+    written: { commonDir: string; refs: string[] },
+    record: () => void,
+  ): Promise<void> {
+    try {
+      record();
+    } catch (error) {
+      await deleteCheckpointRefs(written.commonDir, written.refs).catch((err: unknown) =>
+        logger.warn({ err, refs: written.refs }, "Could not delete unrecorded checkpoint refs"),
+      );
+      throw error;
+    }
+  }
+
+  /** The end checkpoint, and the start with branch switches folded in; null when either failed. */
+  async function captureEnd(input: {
+    agentId: string;
+    turnId: string;
+    turn: ActiveTurn;
+    start: NonNullable<ActiveTurn["start"]>;
+  }): Promise<{ endCommit: string | null; startCommit: string }> {
+    const { agentId, turnId, turn, start } = input;
+    const unchanged = { endCommit: null, startCommit: start.commit };
+    // Switched off mid-turn: close the turn without capturing its end.
+    if (!isEnabled()) return unchanged;
+    try {
+      const repo = await resolveCheckpointRepository(start.repo.root);
+      if (!repo) return unchanged;
+      const end = await checkpointGit.captureCheckpoint({
+        repo,
+        scope: agentId,
+        ref: checkpointRef({ agentId, turnId, side: "end" }),
+      });
+      logSkipped({ agentId, turnId, skipped: end.skipped });
+      const landed = await checkpointGit
+        .landBranchSwitches({
+          repo,
+          startCommit: start.commit,
+          startHead: start.repo.head,
+          startedAt: turn.startedAt,
+          ref: checkpointRef({ agentId, turnId, side: "start" }),
+        })
+        .catch((err: unknown) => {
+          logger.warn({ err, agentId, turnId }, "Could not fold branch switches into the turn");
+          return null;
+        });
+      return { endCommit: end.commit, startCommit: landed ?? start.commit };
+    } catch (err) {
+      logger.warn({ err, agentId, turnId }, "Turn end checkpoint failed");
+      return unchanged;
+    }
   }
 
   function endTurn(agentId: string, turnId: string, timestamp: string | undefined): void {
@@ -143,35 +222,23 @@ export function createCheckoutTurns(options: CheckoutTurnsOptions): CheckoutTurn
     active.delete(agentId);
     const endedAt = timestamp ?? new Date().toISOString();
     enqueue(agentId, async () => {
-      if (!turn.start) return;
-      const startRepo = turn.start.repo;
-      // Switched off mid-turn: close the turn without capturing its end.
-      const repo = isEnabled() ? await resolveCheckpointRepository(startRepo.root) : null;
-      const endCommit = repo
-        ? await captureCheckpoint({
-            repo,
-            scope: agentId,
-            ref: checkpointRef({ agentId, turnId, side: "end" }),
-          })
-        : null;
-      const landed = repo
-        ? await landBranchSwitches({
-            repo,
-            startCommit: turn.start.commit,
-            startHead: startRepo.head,
-            startedAt: turn.startedAt,
-            ref: checkpointRef({ agentId, turnId, side: "start" }),
-          })
-        : null;
-      store.end({
-        agentId,
-        turnId,
-        agentTitle: await resolveTitle(agentId),
-        prompt: turn.prompt,
-        endedAt,
-        startCommit: landed ?? turn.start.commit,
-        endCommit,
-      });
+      const start = turn.start;
+      if (!start) return;
+      // Whatever the capture did, the turn ends: a failed capture leaves endCommit null.
+      const { endCommit, startCommit } = await captureEnd({ agentId, turnId, turn, start });
+      const agentTitle = await resolveTitle(agentId).catch(() => null);
+      const endRefs = endCommit ? [checkpointRef({ agentId, turnId, side: "end" })] : [];
+      await recordOrDrop({ commonDir: start.repo.commonDir, refs: endRefs }, () =>
+        store.end({
+          agentId,
+          turnId,
+          agentTitle,
+          prompt: turn.prompt,
+          endedAt,
+          startCommit,
+          endCommit,
+        }),
+      );
     });
   }
 
@@ -233,7 +300,9 @@ export function createCheckoutTurns(options: CheckoutTurnsOptions): CheckoutTurn
 
   return {
     async list(cwd, limit = DEFAULT_LIST_LIMIT) {
-      const repo = isEnabled() ? await resolveCheckpointRepository(cwd) : null;
+      const repo = isEnabled()
+        ? await resolveCheckpointRepository(cwd, { forRequest: true })
+        : null;
       return repo ? store.list({ repoRoot: repo.root, limit }) : [];
     },
     settled,

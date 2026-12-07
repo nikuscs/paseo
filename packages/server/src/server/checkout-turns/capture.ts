@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { runGitCommand } from "../../utils/run-git-command.js";
+import { createRunGitCommand, type RunGitCommand } from "../../utils/run-git-command.js";
 
 /**
  * Checkpoints are commits of the whole worktree, untracked files included and ignored files left
@@ -11,6 +11,15 @@ import { runGitCommand } from "../../utils/run-git-command.js";
  */
 const SCRATCH_DIRECTORY = "paseo-checkpoint-indexes";
 const REFLOG_SCAN_LIMIT = 50;
+/** A new untracked file past this size stays out of the checkpoint, so one stray build artifact
+ * or dump cannot copy gigabytes into the object store. */
+export const MAX_CAPTURED_FILE_BYTES = 50 * 1024 * 1024;
+const STAT_BATCH = 64;
+
+// Daemon-initiated work, so it waits in the background lane behind anything a user waits for.
+const captureGit = createRunGitCommand("turn-checkpoint-capture", { priority: "background" });
+const cleanupGit = createRunGitCommand("turn-checkpoint-cleanup", { priority: "background" });
+const requestGit = createRunGitCommand("turn-checkpoint-list");
 
 // The scratch index must never share state with the real one: no fsmonitor daemon answers, no
 // split index whose shared file another writer could expire, no sparse index, and no
@@ -57,25 +66,30 @@ interface ScratchMeta {
 }
 
 function git(args: string[], cwd: string, options: { input?: string; index?: string } = {}) {
-  return runGitCommand(args, {
+  return captureGit(args, {
     cwd,
     input: options.input,
     envOverlay: options.index ? { ...COMMIT_ENV, GIT_INDEX_FILE: options.index } : COMMIT_ENV,
   });
 }
 
-/** The checkout `cwd` belongs to, or null when it is not inside a git worktree. */
+/**
+ * The checkout `cwd` belongs to, or null when it is not inside a git worktree. `forRequest` runs
+ * it in the normal lane, for a caller waiting on the answer.
+ */
 export async function resolveCheckpointRepository(
   cwd: string,
+  options: { forRequest?: boolean } = {},
 ): Promise<CheckpointRepository | null> {
-  const located = await runGitCommand(
+  const runGit: RunGitCommand = options.forRequest ? requestGit : captureGit;
+  const located = await runGit(
     ["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"],
     { cwd, envOverlay: BASE_ENV, acceptExitCodes: [0, 128] },
   ).catch(() => null);
   if (!located || located.exitCode !== 0) return null;
   const [root, commonDir] = located.stdout.trim().split("\n");
   if (!root || !commonDir) return null;
-  const head = await runGitCommand(["rev-parse", "--verify", "-q", "HEAD^{commit}"], {
+  const head = await runGit(["rev-parse", "--verify", "-q", "HEAD^{commit}"], {
     cwd: root,
     envOverlay: BASE_ENV,
     acceptExitCodes: [0, 1],
@@ -110,7 +124,7 @@ export function checkpointRef(input: {
 
 /** What decides the blob `git add` records for a file whose stat is unchanged. */
 async function readFingerprint(repo: CheckpointRepository): Promise<string> {
-  const config = await runGitCommand(
+  const config = await captureGit(
     [
       "config",
       "-z",
@@ -147,12 +161,18 @@ async function seedIndex(repo: CheckpointRepository, index: string): Promise<voi
     },
     () => false,
   );
-  if (copied && repo.head) {
-    // Single-tree merge: the index becomes HEAD, keeping stat data where contents match.
-    await git([...INDEX_CONFIG, "read-tree", "-m", repo.head], repo.root, { index });
-  } else {
-    await git([...INDEX_CONFIG, "read-tree", repo.head ?? "--empty"], repo.root, { index });
-  }
+  await resetIndexToHead(repo, index, copied);
+}
+
+/**
+ * Makes the index HEAD. `--reset` keeps stat data where contents match, like `-m`, but drops the
+ * unmerged entries a merge or rebase conflict leaves in a copied index instead of refusing them.
+ */
+async function resetIndexToHead(repo: CheckpointRepository, index: string, keepStat: boolean) {
+  const args = repo.head
+    ? ["read-tree", ...(keepStat ? ["--reset"] : []), repo.head]
+    : ["read-tree", "--empty"];
+  await git([...INDEX_CONFIG, ...args], repo.root, { index });
 }
 
 /**
@@ -186,14 +206,51 @@ async function claimIndex(input: {
   }
   if (meta.head === repo.head) return meta.tree;
   // HEAD moved: reset to it, keeping stat data for every file whose contents still match.
-  await git([...INDEX_CONFIG, "read-tree", "-m", repo.head ?? "--empty"], repo.root, { index });
+  await resetIndexToHead(repo, index, true);
   return null;
 }
 
-async function stageWorktree(repo: CheckpointRepository, index: string): Promise<string> {
-  await git([...INDEX_CONFIG, "add", "-A", "--", "."], repo.root, { index });
+/** New untracked files past the size cap; files the index already holds were hashed before. */
+async function findOversizedUntracked(repo: CheckpointRepository, index: string) {
+  const listed = await git(
+    [...INDEX_CONFIG, "ls-files", "-z", "--others", "--exclude-standard"],
+    repo.root,
+    { index },
+  );
+  const paths = listed.stdout.split("\0").filter(Boolean);
+  const oversized: string[] = [];
+  for (let start = 0; start < paths.length; start += STAT_BATCH) {
+    const batch = paths.slice(start, start + STAT_BATCH);
+    const sizes = await Promise.all(
+      batch.map((path) =>
+        stat(join(repo.root, path)).then(
+          (info) => info.size,
+          () => 0,
+        ),
+      ),
+    );
+    batch.forEach((path, offset) => {
+      if (sizes[offset]! > MAX_CAPTURED_FILE_BYTES) oversized.push(path);
+    });
+  }
+  return oversized;
+}
+
+interface StagedTree {
+  tree: string;
+  skipped: string[];
+}
+
+async function stageWorktree(repo: CheckpointRepository, index: string): Promise<StagedTree> {
+  const skipped = await findOversizedUntracked(repo, index);
+  const pathspecs = [".", ...skipped.map((path) => `:(exclude,literal)${path}`)];
+  await git(
+    [...INDEX_CONFIG, "add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul"],
+    repo.root,
+    { index, input: `${pathspecs.join("\0")}\0` },
+  );
   const tree = await git([...INDEX_CONFIG, "write-tree"], repo.root, { index });
-  return tree.stdout.trim();
+  return { tree: tree.stdout.trim(), skipped };
 }
 
 /** A kept index still holds paths an edited .gitignore now excludes; a rebuilt one would not. */
@@ -229,12 +286,21 @@ async function commitTree(repo: CheckpointRepository, tree: string, parents: str
   return commit.stdout.trim();
 }
 
-/** Commits the worktree to `ref` and returns the commit. */
+export interface CapturedCheckpoint {
+  commit: string;
+  /** Untracked files left out for exceeding MAX_CAPTURED_FILE_BYTES. */
+  skipped: string[];
+}
+
+/**
+ * Commits the worktree to `ref`. Writing the ref is the last step, so a capture that throws has
+ * written no ref.
+ */
 export async function captureCheckpoint(input: {
   repo: CheckpointRepository;
   scope: string;
   ref: string;
-}): Promise<string> {
+}): Promise<CapturedCheckpoint> {
   const { repo, scope, ref } = input;
   const directory = scratchDirectory(repo, scope);
   await mkdir(directory, { recursive: true });
@@ -242,18 +308,18 @@ export async function captureCheckpoint(input: {
   try {
     const fingerprint = await readFingerprint(repo);
     const previousTree = await claimIndex({ repo, directory, index, fingerprint });
-    let tree = await stageWorktree(repo, index);
-    if (previousTree !== null && (await ignoreRulesChanged(repo, previousTree, tree))) {
+    let staged = await stageWorktree(repo, index);
+    if (previousTree !== null && (await ignoreRulesChanged(repo, previousTree, staged.tree))) {
       await rm(index, { force: true });
       await seedIndex(repo, index);
-      tree = await stageWorktree(repo, index);
+      staged = await stageWorktree(repo, index);
     }
-    const commit = await commitTree(repo, tree, repo.head ? [repo.head] : []);
-    await git(["update-ref", ref, commit], repo.root);
+    const commit = await commitTree(repo, staged.tree, repo.head ? [repo.head] : []);
     await rename(index, join(directory, "index"));
-    const meta: ScratchMeta = { head: repo.head, fingerprint, tree };
+    const meta: ScratchMeta = { head: repo.head, fingerprint, tree: staged.tree };
     await writeFile(join(directory, "meta.json"), JSON.stringify(meta));
-    return commit;
+    await git(["update-ref", ref, commit], repo.root);
+    return { commit, skipped: staged.skipped };
   } finally {
     await rm(index, { force: true });
   }
@@ -310,14 +376,19 @@ export async function landBranchSwitches(input: {
   const moves = await readHeadMoves(repo);
   const switches: HeadSwitch[] = [];
   for (const [index, move] of moves.entries()) {
+    // HEAD stood at startHead when the turn began: anything older is not the turn's, even within
+    // the same second.
+    if (move.to === startHead || move.at < since) break;
     const from = moves[index + 1]?.to;
-    if (move.at < since || !move.reason.startsWith("checkout: moving from ")) continue;
+    if (!move.reason.startsWith("checkout: moving from ")) continue;
     if (from && from !== move.to) switches.unshift({ from, to: move.to });
   }
   const landedOn = switches.at(-1)?.to;
   if (!landedOn) return null;
 
-  const index = join(repo.commonDir, `paseo-checkpoint-switch-${randomUUID()}`);
+  // Under the scratch root, so a sweep removes it if the daemon dies mid-way.
+  await mkdir(scratchRoot(repo.commonDir), { recursive: true });
+  const index = join(scratchRoot(repo.commonDir), `switch-${randomUUID()}`);
   try {
     await git([...INDEX_CONFIG, "read-tree", startCommit], repo.root, { index });
     for (const { from, to } of switches) {
@@ -347,7 +418,7 @@ export async function landBranchSwitches(input: {
 
 /** Every checkpoint ref in the repository at `commonDir`. */
 export async function listCheckpointRefs(commonDir: string): Promise<string[]> {
-  const refs = await runGitCommand(
+  const refs = await cleanupGit(
     ["--git-dir", commonDir, "for-each-ref", "--format=%(refname)", "refs/paseo/checkpoints/"],
     { cwd: commonDir, envOverlay: BASE_ENV },
   );
@@ -357,7 +428,7 @@ export async function listCheckpointRefs(commonDir: string): Promise<string[]> {
 /** Deletes checkpoint refs through the common dir, which outlives a removed worktree. */
 export async function deleteCheckpointRefs(commonDir: string, refs: string[]): Promise<void> {
   if (refs.length === 0) return;
-  await runGitCommand(["--git-dir", commonDir, "update-ref", "--stdin"], {
+  await cleanupGit(["--git-dir", commonDir, "update-ref", "--stdin"], {
     cwd: commonDir,
     input: refs.map((ref) => `delete ${ref}\n`).join(""),
     envOverlay: BASE_ENV,

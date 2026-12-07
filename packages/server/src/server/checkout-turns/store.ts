@@ -68,8 +68,7 @@ export interface StoredTurnKey {
   repoRoot: string;
   gitCommonDir: string;
   startedAt: string;
-  /** False while running, and for a turn whose end was never captured. */
-  hasEnd: boolean;
+  isRunning: boolean;
 }
 
 export type TurnId = Pick<StoredTurnKey, "agentId" | "turnId">;
@@ -160,9 +159,9 @@ export function createCheckoutTurnStore(database: DaemonDatabase): CheckoutTurnS
           repo_root: string;
           git_common_dir: string;
           started_at: string;
-          end_commit: string | null;
+          ended_at: string | null;
         }>(
-          "SELECT agent_id, turn_id, repo_root, git_common_dir, started_at, end_commit " +
+          "SELECT agent_id, turn_id, repo_root, git_common_dir, started_at, ended_at " +
             "FROM checkout_turns ORDER BY started_at DESC, rowid DESC",
         ),
       );
@@ -172,7 +171,7 @@ export function createCheckoutTurnStore(database: DaemonDatabase): CheckoutTurnS
         repoRoot: row.repo_root,
         gitCommonDir: row.git_common_dir,
         startedAt: row.started_at,
-        hasEnd: row.end_commit !== null,
+        isRunning: row.ended_at === null,
       }));
     },
     remove(turns) {

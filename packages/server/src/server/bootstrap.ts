@@ -2229,6 +2229,14 @@ async function assemblePaseoDaemon({
       unsubscribeIdleRuntimeCleanup();
       unsubscribeTurnCheckpointsConfig();
       checkoutTurns.dispose();
+      // A capture still writing its row needs the database open; a slow one is cut off.
+      await withTimeout({
+        promise: checkoutTurns.settled(),
+        timeoutMs: CHECKOUT_TURNS_SETTLE_TIMEOUT_MS,
+        label: "finish turn checkpoints",
+      }).catch((error) =>
+        logger.warn({ err: error }, "Turn checkpoints did not finish before shutdown"),
+      );
       await idleRuntimeCleanup.close();
       // Freeze both ingress and registration before taking the agent closure snapshot.
       wsServer?.prepareForShutdown();
@@ -2349,6 +2357,7 @@ async function assemblePaseoDaemon({
  * close that outlives this deadline is abandoned; `agentProviderRuntime`
  * shutdown runs next and rejects the request that was still pending.
  */
+const CHECKOUT_TURNS_SETTLE_TIMEOUT_MS = 5_000;
 const AGENT_CLOSE_TIMEOUT_MS = 5_000;
 
 async function closeAllAgents(logger: Logger, agentManager: AgentManager): Promise<void> {
