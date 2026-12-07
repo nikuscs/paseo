@@ -110,6 +110,15 @@ const patchedPackages = [
     patchPrefix: "lucide-react-native+",
     cwd: "packages/app",
   },
+  // makeImageFromView on iOS: a view that unmounted before the queued capture ran made
+  // ViewScreenshotService call RCTFatal and abort the app (composer reference chip snapshots at
+  // launch). Log and return no image instead, so the JS promise rejects and the caller handles it.
+  // No upstream fix; check ViewScreenshotService.mm when upgrading @shopify/react-native-skia.
+  {
+    nodeModulesPath: "packages/app/node_modules/@shopify/react-native-skia",
+    patchPrefix: "@shopify+react-native-skia+",
+    cwd: "packages/app",
+  },
   // Reconcile ResponderEventPlugin trackedTouchCount and ResponderTouchHistoryStore touchBank with
   // nativeEvent.touches.length so an unmatched touch start or single-pointer synthetic cancel
   // (e.g. Modal dismiss while touching, RNGH pinch takeover, or double ACTION_DOWN in

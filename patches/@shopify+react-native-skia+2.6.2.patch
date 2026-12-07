@@ -1,0 +1,21 @@
+diff --git a/node_modules/@shopify/react-native-skia/apple/ViewScreenshotService.mm b/node_modules/@shopify/react-native-skia/apple/ViewScreenshotService.mm
+--- a/node_modules/@shopify/react-native-skia/apple/ViewScreenshotService.mm
++++ b/node_modules/@shopify/react-native-skia/apple/ViewScreenshotService.mm
+@@ -1,5 +1,6 @@
+ #import "ViewScreenshotService.h"
+ #import <QuartzCore/QuartzCore.h>
++#import <React/RCTLog.h>
+ 
+ #pragma clang diagnostic push
+ #pragma clang diagnostic ignored "-Wdocumentation"
+@@ -24,7 +25,9 @@
+   // Find view corresponding to the tag
+   auto view = [_uiManager viewForReactTag:viewTag];
+   if (view == NULL) {
+-    RCTFatal(RCTErrorWithMessage(@"Could not find view with tag"));
++    // Paseo patch: a view that unmounted before the queued capture ran is not fatal. Return no
++    // image so makeImageFromView resolves null and the caller handles it.
++    RCTLogWarn(@"Could not find view with tag %@ to snapshot", viewTag);
+     return nullptr;
+   }
+ 
