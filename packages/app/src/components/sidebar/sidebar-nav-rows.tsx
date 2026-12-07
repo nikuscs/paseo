@@ -303,8 +303,10 @@ const styles = StyleSheet.create((theme) => ({
   // the row starts 6px below it: the nav block's bottom padding when it is the only row, or the
   // 2px row gap plus a plugin SidebarSeparator's 4px margin. The rail draws its line inside its
   // own height, so the row stops one line short of it, and the next line lands on the rail's.
+  // A minimum, not a fixed height: icons that wrap onto a second line in a narrow sidebar, or
+  // touch-sized buttons taller than the row, grow it instead of being clipped.
   compactFirstRowOnRail: (hairline: number) => ({
-    height: WORKSPACE_SECONDARY_HEADER_HEIGHT.md - theme.spacing[1.5] - hairline,
+    minHeight: WORKSPACE_SECONDARY_HEADER_HEIGHT.md - theme.spacing[1.5] - hairline,
   }),
   firstRowItem: {
     flex: 1,
