@@ -52,6 +52,8 @@ export interface AutocompleteOption {
   description?: string;
   /** Where the option comes from, when that is not the provider itself: `Skill`, `Paseo`, a plugin. */
   tag?: string;
+  /** Muted plain text at the row's right edge, such as when it was last used. A `tag` replaces it. */
+  trailingText?: string;
   /** Group heading. A run of neighbouring options with the same section sits under one header. */
   section?: string;
 }
@@ -148,6 +150,11 @@ const AutocompleteRow = memo(function AutocompleteRow({
         {description ?? ""}
       </Text>
       {option.tag ? <StatusBadge label={option.tag} size="xs" /> : null}
+      {!option.tag && option.trailingText ? (
+        <Text style={styles.itemTrailingText} numberOfLines={1}>
+          {option.trailingText}
+        </Text>
+      ) : null}
     </Pressable>
   );
 });
@@ -459,6 +466,11 @@ const styles = StyleSheet.create((theme: Theme) => ({
   itemDescription: {
     flex: 1,
     minWidth: 0,
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+  },
+  itemTrailingText: {
+    flexShrink: 0,
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
   },

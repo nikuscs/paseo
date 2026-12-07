@@ -601,6 +601,10 @@ test.describe("Composer autocomplete", () => {
       // An agent row leads with its project's initial, not the provider mark.
       await expect(popover.locator('[aria-label^="Alpha helper,"]')).toHaveText(/^AAlpha helper/);
       await expect(popover.locator('[aria-label^="Beta worker,"]')).toHaveText(/^BBeta worker/);
+      // The section header says what a row is; each row ends in when it was last active.
+      await expect(popover.getByText("Project", { exact: true })).toHaveCount(0);
+      await expect(popover.getByText("Agent", { exact: true })).toHaveCount(0);
+      await expect(popover.locator('[aria-label^="Alpha helper,"]')).toHaveText(/(now|\d+[smhd])$/);
 
       // Rows hold still while the menu is open, even when another agent becomes the most recent.
       const openLayout = await dollarMenuLayout(page);

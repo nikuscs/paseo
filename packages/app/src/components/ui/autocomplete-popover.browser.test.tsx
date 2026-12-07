@@ -696,3 +696,30 @@ it("never selects a header, and reveals the row with its header at both ends", a
   );
   expect(header?.closest("[aria-label]")).toBeNull();
 });
+
+function leafText(text: string): HTMLElement | null {
+  return (
+    [...document.querySelectorAll<HTMLElement>("div")].find(
+      (element) => element.childElementCount === 0 && element.textContent === text,
+    ) ?? null
+  );
+}
+
+it("shows trailing text muted at the right edge, and a tag in its place when both are given", async () => {
+  const withTime = { ...commandOptions("agent", 1)[0], tag: undefined, trailingText: "2h" };
+  const withBoth = { ...commandOptions("other", 1)[0], trailingText: "5m" };
+  const without = { ...commandOptions("plain", 1)[0], tag: undefined };
+  await openSettled({ options: [without, withBoth, withTime] });
+
+  const time = leafText("2h");
+  const description = leafText("Description of agent 1");
+  expect(time).not.toBeNull();
+  expect(getComputedStyle(time!).color).toBe(getComputedStyle(description!).color);
+  const popover = rectOf("composer-autocomplete-popover")!;
+  expect(Math.round(popover.right - time!.getBoundingClientRect().right)).toBeLessThanOrEqual(16);
+
+  expect(leafText("Skill")).not.toBeNull();
+  expect(leafText("5m")).toBeNull();
+  const plainRow = document.querySelector('[aria-label^="/plain-1,"]')!;
+  expect(plainRow.textContent).toBe("/plain-1Description of plain 1");
+});

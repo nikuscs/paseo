@@ -20,6 +20,7 @@ import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store"
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { useSessionStore, type WorkspaceDescriptor } from "@/stores/session-store";
 import type { Theme } from "@/styles/theme";
+import { formatCompactTimeAgo } from "@/utils/time";
 
 // Icons
 
@@ -179,13 +180,6 @@ function resolveSection(entry: AgentMentionEntry, t: TFunction): string {
   return t("agentAutocomplete.agentsSection");
 }
 
-function resolveTag(entry: AgentMentionEntry, t: TFunction): string {
-  if (entry.kind === "project") return t("agentAutocomplete.projectTag");
-  if (entry.kind === "workspace") return t("agentAutocomplete.workspaceTag");
-  if (entry.isRunning) return t("agentAutocomplete.runningAgentTag");
-  return t("agentAutocomplete.agentTag");
-}
-
 /**
  * A project row says what picking it does: inside `paseo/` it stands for the whole project,
  * at the top level it counts the workspaces it opens. Inside a project, workspace rows drop the
@@ -218,7 +212,12 @@ export function buildAgentMentionOptions(input: {
     leading: renderLeading(entry, input.serverId),
     labelMatches: findHighlightRanges(highlightQuery, entry.label),
     description: resolveDescription(entry, isScoped, input.t) || undefined,
-    tag: resolveTag(entry, input.t),
+    // A running agent says so in the slot where the other rows say when they were last used.
+    tag: entry.isRunning ? input.t("agentAutocomplete.runningAgentTag") : undefined,
+    trailingText:
+      entry.lastActivityAt && !entry.isRunning
+        ? formatCompactTimeAgo(new Date(entry.lastActivityAt))
+        : undefined,
     section: resolveSection(entry, input.t),
     entry,
     mention: input.mention,
