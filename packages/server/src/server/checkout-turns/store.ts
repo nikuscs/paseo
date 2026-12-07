@@ -61,23 +61,28 @@ export interface EndedTurn {
   endCommit: string | null;
 }
 
-export interface PrunedTurn {
+/** What cleanup needs to know about a recorded turn. */
+export interface StoredTurnKey {
   agentId: string;
   turnId: string;
+  repoRoot: string;
   gitCommonDir: string;
+  startedAt: string;
+  /** False while running, and for a turn whose end was never captured. */
+  hasEnd: boolean;
 }
+
+export type TurnId = Pick<StoredTurnKey, "agentId" | "turnId">;
 
 export interface CheckoutTurnStore {
   start(turn: StartedTurn): void;
   end(turn: EndedTurn): void;
   list(input: { repoRoot: string; limit: number }): CheckoutTurn[];
-  /** Deletes the rows past the newest `keep` of a worktree and returns them. */
-  prune(input: { repoRoot: string; keep: number }): PrunedTurn[];
+  /** Every recorded turn, newest first. */
+  all(): StoredTurnKey[];
+  remove(turns: TurnId[]): void;
   /** A turn left running by a stopped daemon never ends; close it where it stood. */
   closeRunning(endedAt: string): void;
-  /** Every git common dir holding recorded checkpoints. */
-  listCommonDirs(): string[];
-  deleteCommonDir(gitCommonDir: string): void;
 }
 
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
@@ -147,43 +152,43 @@ export function createCheckoutTurnStore(database: DaemonDatabase): CheckoutTurnS
         )
         .map(toTurn);
     },
-    prune({ repoRoot, keep }) {
-      return database.write((sql) => {
-        const stale = sql.all<{ agent_id: string; turn_id: string; git_common_dir: string }>(
-          "SELECT agent_id, turn_id, git_common_dir FROM checkout_turns WHERE repo_root = ? " +
-            "ORDER BY started_at DESC, rowid DESC LIMIT -1 OFFSET ?",
-          repoRoot,
-          keep,
-        );
-        for (const row of stale) {
+    all() {
+      const rows = database.read((sql) =>
+        sql.all<{
+          agent_id: string;
+          turn_id: string;
+          repo_root: string;
+          git_common_dir: string;
+          started_at: string;
+          end_commit: string | null;
+        }>(
+          "SELECT agent_id, turn_id, repo_root, git_common_dir, started_at, end_commit " +
+            "FROM checkout_turns ORDER BY started_at DESC, rowid DESC",
+        ),
+      );
+      return rows.map((row) => ({
+        agentId: row.agent_id,
+        turnId: row.turn_id,
+        repoRoot: row.repo_root,
+        gitCommonDir: row.git_common_dir,
+        startedAt: row.started_at,
+        hasEnd: row.end_commit !== null,
+      }));
+    },
+    remove(turns) {
+      database.write((sql) => {
+        for (const turn of turns) {
           sql.run(
             "DELETE FROM checkout_turns WHERE agent_id = ? AND turn_id = ?",
-            row.agent_id,
-            row.turn_id,
+            turn.agentId,
+            turn.turnId,
           );
         }
-        return stale.map((row) => ({
-          agentId: row.agent_id,
-          turnId: row.turn_id,
-          gitCommonDir: row.git_common_dir,
-        }));
       });
     },
     closeRunning(endedAt) {
       database.write((sql) =>
         sql.run("UPDATE checkout_turns SET ended_at = ? WHERE ended_at IS NULL", endedAt),
-      );
-    },
-    listCommonDirs() {
-      return database
-        .read((sql) =>
-          sql.all<{ git_common_dir: string }>("SELECT DISTINCT git_common_dir FROM checkout_turns"),
-        )
-        .map((row) => row.git_common_dir);
-    },
-    deleteCommonDir(gitCommonDir) {
-      database.write((sql) =>
-        sql.run("DELETE FROM checkout_turns WHERE git_common_dir = ?", gitCommonDir),
       );
     },
   };

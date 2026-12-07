@@ -1112,6 +1112,11 @@ async function assemblePaseoDaemon({
     agents: agentManager,
     resolveTitle: async (agentId) => (await agentStorage.get(agentId))?.title ?? null,
     isEnabled: () => daemonConfigStore.get().turnCheckpoints !== false,
+    isAgentActive: async (agentId) => {
+      if (agentManager.getAgent(agentId)) return true;
+      const record = await agentStorage.get(agentId);
+      return record !== null && !record.archivedAt;
+    },
     logger: logger.child({ module: "checkout-turns" }),
   });
   const unsubscribeTurnCheckpointsConfig = daemonConfigStore.onFieldChange(
@@ -1593,6 +1598,8 @@ async function assemblePaseoDaemon({
   });
 
   agentManager.setAgentArchivedCallback(async (agentId) => {
+    // In the background: deleting refs never holds up the archive.
+    void checkoutTurns.removeAgent(agentId);
     await wsServer?.agentMessages
       .clearRecipient(agentId)
       .catch((err) => logger.warn({ err, agentId }, "Could not clear archived agent's queue"));

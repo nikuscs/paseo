@@ -1,20 +1,19 @@
-import { access } from "node:fs/promises";
 import type pino from "pino";
 import type { CheckoutTurn } from "@getpaseo/protocol/messages";
 import type { AgentManager, AgentManagerEvent, ManagedAgent } from "../agent/agent-manager.js";
 import { getAgentStreamEventTurnId } from "../agent/agent-sdk-types.js";
 import {
   captureCheckpoint,
-  deleteCheckpointRefs,
+  checkpointRef,
   landBranchSwitches,
-  removeAllCheckpoints,
   resolveCheckpointRepository,
   type CheckpointRepository,
 } from "./capture.js";
-import type { CheckoutTurnStore, PrunedTurn } from "./store.js";
+import { createCheckpointPruner, type RetentionLimits } from "./prune.js";
+import type { CheckoutTurnStore } from "./store.js";
 
-const DEFAULT_KEEP_PER_CHECKOUT = 50;
 const DEFAULT_LIST_LIMIT = 20;
+const SWEEP_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const PROMPT_SNIPPET_LENGTH = 200;
 
 export interface CheckoutTurns {
@@ -27,6 +26,10 @@ export interface CheckoutTurns {
    * while the setting stays off. A repository that fails keeps its rows for the next purge.
    */
   purge(): Promise<void>;
+  /** Deletes an archived or deleted agent's turns, refs and scratch indexes. */
+  removeAgent(agentId: string): Promise<void>;
+  /** The daily sweep; see prune.ts. */
+  sweep(): Promise<void>;
   dispose(): void;
 }
 
@@ -39,10 +42,13 @@ export interface CheckoutTurnsOptions {
   store: CheckoutTurnStore;
   agents: TurnAgentSource;
   resolveTitle(agentId: string): Promise<string | null>;
-  /** The host setting; off skips captures and hides recorded turns without deleting them. */
+  /** The host setting; off skips captures and empties the list. */
   isEnabled(): boolean;
+  /** False for an agent that was archived or deleted. */
+  isAgentActive(agentId: string): Promise<boolean>;
   logger: pino.Logger;
-  keepPerCheckout?: number;
+  limits?: Partial<RetentionLimits>;
+  now?: () => number;
 }
 
 interface ActiveTurn {
@@ -51,18 +57,6 @@ interface ActiveTurn {
   startedAt: Date;
   /** Set once the start checkpoint is recorded; null outside git or after a failed capture. */
   start: { repo: CheckpointRepository; commit: string } | null;
-}
-
-function refSegment(value: string): string {
-  return value.replace(/[^A-Za-z0-9_-]/g, "_") || "_";
-}
-
-export function checkpointRef(input: {
-  agentId: string;
-  turnId: string;
-  side: "start" | "end";
-}): string {
-  return `refs/paseo/checkpoints/${refSegment(input.agentId)}/${refSegment(input.turnId)}/${input.side}`;
 }
 
 function promptSnippet(text: string): string {
@@ -76,14 +70,25 @@ function promptSnippet(text: string): string {
  */
 export function createCheckoutTurns(options: CheckoutTurnsOptions): CheckoutTurns {
   const { store, agents, resolveTitle, isEnabled, logger } = options;
-  const keep = options.keepPerCheckout ?? DEFAULT_KEEP_PER_CHECKOUT;
+  const pruner = createCheckpointPruner({
+    store,
+    isAgentActive: options.isAgentActive,
+    logger,
+    limits: options.limits,
+    now: options.now,
+  });
   const active = new Map<string, ActiveTurn>();
   const queues = new Map<string, Promise<void>>();
+  // Cleanup runs alone: a sweep between a capture's ref and its row would take the ref for an
+  // orphan. Captures queued meanwhile wait for it; it waits for the captures queued before it.
+  let cleanup: Promise<void> = Promise.resolve();
 
   store.closeRunning(new Date().toISOString());
 
   function enqueue(agentId: string, task: () => Promise<void>): void {
+    const cleanupBefore = cleanup;
     const next = (queues.get(agentId) ?? Promise.resolve())
+      .then(() => cleanupBefore)
       .then(task)
       .catch((err: unknown) => logger.warn({ err, agentId }, "Turn checkpoint capture failed"));
     queues.set(agentId, next);
@@ -92,19 +97,14 @@ export function createCheckoutTurns(options: CheckoutTurnsOptions): CheckoutTurn
     });
   }
 
-  async function pruneCheckout(repoRoot: string): Promise<void> {
-    const pruned = store.prune({ repoRoot, keep });
-    const byCommonDir = new Map<string, PrunedTurn[]>();
-    for (const turn of pruned) {
-      byCommonDir.set(turn.gitCommonDir, [...(byCommonDir.get(turn.gitCommonDir) ?? []), turn]);
-    }
-    for (const [commonDir, turns] of byCommonDir) {
-      const refs = turns.flatMap((turn) => [
-        checkpointRef({ ...turn, side: "start" }),
-        checkpointRef({ ...turn, side: "end" }),
-      ]);
-      await deleteCheckpointRefs(commonDir, refs);
-    }
+  function runCleanup(job: () => Promise<void>): Promise<void> {
+    const capturesBefore = [...queues.values()];
+    const cleanupBefore = cleanup;
+    const run = Promise.all(capturesBefore)
+      .then(() => cleanupBefore)
+      .then(job);
+    cleanup = run.catch((err: unknown) => logger.warn({ err }, "Turn checkpoint cleanup failed"));
+    return cleanup;
   }
 
   function startTurn(agentId: string, turnId: string, timestamp: string | undefined): void {
@@ -133,7 +133,7 @@ export function createCheckoutTurns(options: CheckoutTurnsOptions): CheckoutTurn
         startCommit: commit,
       });
       turn.start = { repo, commit };
-      await pruneCheckout(repo.root);
+      await pruner.pruneCheckout(repo.root);
     });
   }
 
@@ -176,6 +176,10 @@ export function createCheckoutTurns(options: CheckoutTurnsOptions): CheckoutTurn
   }
 
   function observe(event: AgentManagerEvent): void {
+    if (event.type === "agent_removed") {
+      void removeAgent(event.agentId);
+      return;
+    }
     if (event.type !== "agent_stream") return;
     const turnId = getAgentStreamEventTurnId(event.event);
     if (!turnId) return;
@@ -202,38 +206,30 @@ export function createCheckoutTurns(options: CheckoutTurnsOptions): CheckoutTurn
 
   async function settled(): Promise<void> {
     while (queues.size > 0) await Promise.all(queues.values());
+    await cleanup;
   }
-
-  let purging: Promise<void> | null = null;
 
   function purge(): Promise<void> {
-    purging ??= purgeRepositories().finally(() => {
-      purging = null;
+    return runCleanup(async () => {
+      if (!isEnabled()) await pruner.removeAll();
     });
-    return purging;
   }
 
-  async function purgeRepositories(): Promise<void> {
-    await settled();
-    for (const commonDir of store.listCommonDirs()) {
-      if (isEnabled()) return;
-      try {
-        const exists = await access(commonDir).then(
-          () => true,
-          () => false,
-        );
-        // A deleted repository took its refs with it; only the rows remain.
-        if (exists) await removeAllCheckpoints(commonDir);
-        store.deleteCommonDir(commonDir);
-      } catch (err) {
-        logger.warn({ err, commonDir }, "Could not delete turn checkpoints");
-      }
-    }
+  function removeAgent(agentId: string): Promise<void> {
+    // A turn still open would capture an end nothing records.
+    active.delete(agentId);
+    return runCleanup(() => pruner.removeAgent(agentId));
+  }
+
+  function sweep(): Promise<void> {
+    return runCleanup(() => pruner.sweep());
   }
 
   const unsubscribe = agents.subscribe(observe, { replayState: false });
-  // A purge cut short by a restart finishes here.
-  if (!isEnabled()) void purge();
+  // A purge or deletion cut short by a restart finishes here.
+  void (isEnabled() ? sweep() : purge());
+  const sweepTimer = setInterval(() => void (isEnabled() ? sweep() : purge()), SWEEP_INTERVAL_MS);
+  sweepTimer.unref();
 
   return {
     async list(cwd, limit = DEFAULT_LIST_LIMIT) {
@@ -242,6 +238,11 @@ export function createCheckoutTurns(options: CheckoutTurnsOptions): CheckoutTurn
     },
     settled,
     purge,
-    dispose: unsubscribe,
+    removeAgent,
+    sweep,
+    dispose() {
+      clearInterval(sweepTimer);
+      unsubscribe();
+    },
   };
 }

@@ -242,9 +242,20 @@ end checkpoint commits; the commits themselves live in the repository under
   block or fail the turn. A failed capture is logged and the turn goes unrecorded.
 - **Branch switches.** When HEAD's reflog shows a checkout during the turn, the start checkpoint is
   rewritten with the switch applied, so the turn's diff shows only the agent's edits.
-- **Pruning.** Each checkout keeps its newest 50 turns; older rows go with their refs. Scratch
-  indexes idle for 14 days are deleted. Rows of a removed worktree stay until that root records a
-  turn again.
+- **Cleanup.** Checkpoints never pile up; every deletion goes through
+  `checkout-turns/prune.ts`, which deletes refs before rows so an interrupted deletion leaves rows
+  the next sweep finishes. It only touches `refs/paseo/checkpoints/` and the scratch indexes, never
+  a branch, tag, the user's index, stash or HEAD.
+  - Retention: 50 turns per checkout (applied after each capture), 14 days, and 500 across the
+    daemon; the oldest go first. A checkpoint keeps the commit it was taken on reachable, a deleted
+    branch's included, until its turn goes.
+  - An archived or deleted agent loses its turns, refs and scratch index at once. Archiving a
+    workspace archives its agents. A linked worktree's refs and scratch indexes live in the main
+    repository's common dir, so cleanup goes through that dir and works after the folder is gone.
+  - The sweep runs at daemon start and daily. It applies retention, drops turns of departed agents
+    and of repositories deleted or moved outside Paseo (their refs go too while the common dir
+    exists), deletes refs no row points at and rows whose start ref is gone, and removes scratch
+    indexes that are unknown, idle for 14 days, or past 32 per repository.
 - **Setting.** `agents.turnCheckpoints: false` in `config.json` (Host settings → Turn snapshots)
   stops captures and empties the turn list. Switching it off deletes every recorded turn with its
   refs and scratch indexes in the background, one repository at a time; a repository that fails

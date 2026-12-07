@@ -1,15 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import {
-  copyFile,
-  mkdir,
-  readdir,
-  readFile,
-  rename,
-  rm,
-  stat,
-  utimes,
-  writeFile,
-} from "node:fs/promises";
+import { copyFile, mkdir, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { runGitCommand } from "../../utils/run-git-command.js";
 
@@ -20,7 +10,6 @@ import { runGitCommand } from "../../utils/run-git-command.js";
  * trusts the stat data of files it already hashed instead of rehashing the tree.
  */
 const SCRATCH_DIRECTORY = "paseo-checkpoint-indexes";
-const SCRATCH_IDLE_MS = 14 * 24 * 60 * 60 * 1000;
 const REFLOG_SCAN_LIMIT = 50;
 
 // The scratch index must never share state with the real one: no fsmonitor daemon answers, no
@@ -94,9 +83,29 @@ export async function resolveCheckpointRepository(
   return { root, commonDir, head: head.stdout.trim() || null };
 }
 
-export function scratchDirectory(repo: CheckpointRepository, scope: string): string {
+/** Holds every scope's kept index; it lives in the common dir, outside every worktree. */
+export function scratchRoot(commonDir: string): string {
+  return join(commonDir, SCRATCH_DIRECTORY);
+}
+
+export function scratchDirectory(
+  repo: Pick<CheckpointRepository, "root" | "commonDir">,
+  scope: string,
+): string {
   const id = createHash("sha256").update(`${scope}\0${repo.root}`).digest("hex").slice(0, 16);
-  return join(repo.commonDir, SCRATCH_DIRECTORY, id);
+  return join(scratchRoot(repo.commonDir), id);
+}
+
+function refSegment(value: string): string {
+  return value.replace(/[^A-Za-z0-9_-]/g, "_") || "_";
+}
+
+export function checkpointRef(input: {
+  agentId: string;
+  turnId: string;
+  side: "start" | "end";
+}): string {
+  return `refs/paseo/checkpoints/${refSegment(input.agentId)}/${refSegment(input.turnId)}/${input.side}`;
 }
 
 /** What decides the blob `git add` records for a file whose stat is unchanged. */
@@ -220,18 +229,6 @@ async function commitTree(repo: CheckpointRepository, tree: string, parents: str
   return commit.stdout.trim();
 }
 
-async function pruneIdleScratch(directory: string): Promise<void> {
-  const root = join(directory, "..");
-  const now = Date.now();
-  for (const entry of await readdir(root)) {
-    const path = join(root, entry);
-    if (path === directory) continue;
-    const info = await stat(path).catch(() => null);
-    if (info && now - info.mtimeMs > SCRATCH_IDLE_MS)
-      await rm(path, { recursive: true, force: true });
-  }
-}
-
 /** Commits the worktree to `ref` and returns the commit. */
 export async function captureCheckpoint(input: {
   repo: CheckpointRepository;
@@ -256,7 +253,6 @@ export async function captureCheckpoint(input: {
     await rename(index, join(directory, "index"));
     const meta: ScratchMeta = { head: repo.head, fingerprint, tree };
     await writeFile(join(directory, "meta.json"), JSON.stringify(meta));
-    await pruneIdleScratch(directory);
     return commit;
   } finally {
     await rm(index, { force: true });
@@ -349,14 +345,13 @@ export async function landBranchSwitches(input: {
   }
 }
 
-/** Deletes every checkpoint ref and scratch index of the repository at `commonDir`. */
-export async function removeAllCheckpoints(commonDir: string): Promise<void> {
+/** Every checkpoint ref in the repository at `commonDir`. */
+export async function listCheckpointRefs(commonDir: string): Promise<string[]> {
   const refs = await runGitCommand(
     ["--git-dir", commonDir, "for-each-ref", "--format=%(refname)", "refs/paseo/checkpoints/"],
     { cwd: commonDir, envOverlay: BASE_ENV },
   );
-  await deleteCheckpointRefs(commonDir, refs.stdout.split("\n").filter(Boolean));
-  await rm(join(commonDir, SCRATCH_DIRECTORY), { recursive: true, force: true });
+  return refs.stdout.split("\n").filter(Boolean);
 }
 
 /** Deletes checkpoint refs through the common dir, which outlives a removed worktree. */
