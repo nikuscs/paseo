@@ -76,6 +76,13 @@ function SnapshotView({
 }) {
   const ref = useRef<View>(null);
   const startedRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const pendingCountRef = useRef(0);
   const readyResolversRef = useRef<Array<() => void>>([]);
   const snapshotChannel = useMemo(
@@ -124,6 +131,12 @@ function SnapshotView({
           await nextFrame();
           await waitForReady();
           await nextFrame();
+          // The chip can unmount while we wait (a theme or font change re-keys every snapshot,
+          // as when the plugin theme lands at launch). Skia would then hand native a dead view
+          // tag, and React Native aborts the app with RCTFatal instead of throwing to us.
+          if (!mountedRef.current || !ref.current) {
+            throw new Error("Reference chip unmounted before its snapshot");
+          }
           const image = await makeImageFromView(ref);
           if (!image) throw new Error("Reference chip snapshot returned no image");
           const file = new File(Paths.cache, `reference-chip-${hashKey(request.key)}.png`);
