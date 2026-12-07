@@ -722,6 +722,41 @@ test.describe("Composer autocomplete", () => {
     }
   });
 
+  test("pins the section of the visible $ rows when the list overflows", async ({ page }) => {
+    const { alpha, beta } = await seedDollarMenuWorkspaces();
+    try {
+      for (let index = 1; index <= 8; index += 1) {
+        await alpha.client.createAgent({
+          provider: "mock",
+          cwd: alpha.cwd,
+          workspaceId: alpha.workspaceId,
+          title: `Overflow agent ${index}`,
+          modeId: "load-test",
+          model: "e2e-fast-stream",
+        });
+      }
+      await openAgentRoute(page, alpha);
+      await expectComposerVisible(page);
+      const popover = page.getByTestId("composer-autocomplete-popover");
+      const pinned = page.getByTestId("composer-autocomplete-pinned-section");
+
+      await fillComposerDraft(page, "$");
+      await expect(popover.getByText("Overflow agent 8", { exact: true })).toBeVisible({
+        timeout: 30_000,
+      });
+      // Only agent rows fit: the line says so and names what else the menu holds.
+      await expect(pinned).toHaveText("Agents · Projects");
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await fillComposerDraft(page, "");
+      await fillComposerDraft(page, "$");
+      await expect(pinned).toHaveText("Agents · Projects");
+    } finally {
+      await beta.cleanup();
+      await alpha.cleanup();
+    }
+  });
+
   test("lists profiles and models in the $ menu, and # opens nothing", async ({ page }) => {
     const profiles = await seedAgentProfiles([
       {
@@ -760,6 +795,10 @@ test.describe("Composer autocomplete", () => {
       expect(layout).toContain("Agents");
       expect(layout).toContain("Stream helper");
       expect(layout).toContain("One minute stream");
+      // The models' header is scrolled out above the four visible rows: the pinned line names it, and what lies beyond.
+      await expect(page.getByTestId("composer-autocomplete-pinned-section")).toHaveText(
+        "Models · Profiles",
+      );
 
       await popover.locator('[aria-label^="One minute stream,"]').click();
       await expect(page.getByTestId("composer-badge-model")).toContainText("One minute stream");

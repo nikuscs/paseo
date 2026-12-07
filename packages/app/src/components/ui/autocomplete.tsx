@@ -6,6 +6,7 @@ import {
   Pressable,
   type ListRenderItemInfo,
   type PressableStateCallbackType,
+  type ViewToken,
 } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
@@ -291,6 +292,8 @@ interface AutocompleteRowsProps {
   restsAt: ListEnd;
   maxHeight: number;
   sectionHeads: ReadonlyMap<string, SectionHead>;
+  /** Every section, the one nearest the composer first. */
+  sections: readonly string[];
   onSelect: (option: AutocompleteOption) => void;
 }
 
@@ -305,6 +308,7 @@ function AutocompleteRows({
   restsAt,
   maxHeight,
   sectionHeads,
+  sections,
   onSelect,
 }: AutocompleteRowsProps) {
   const isCompact = useIsCompactFormFactor();
@@ -315,6 +319,21 @@ function AutocompleteRows({
     activeIndex: selectedRow < 0 ? null : selectedRow,
     waitForViewable: true,
   });
+  // The row at the far edge from the composer, as the list's own viewability reports it.
+  const [edgeRow, setEdgeRow] = useState<AutocompleteOption | null>(null);
+  const revealViewable = reveal.onViewableItemsChanged;
+  const handleViewableItemsChanged = useCallback(
+    (info: { viewableItems: ViewToken<AutocompleteOption>[] }) => {
+      revealViewable(info);
+      const visible = info.viewableItems.filter((token) => token.item.section !== undefined);
+      if (visible.length === 0) return;
+      const indexes = visible.map((token) => token.index ?? 0);
+      const edgeIndex = restsAt === "composer" ? Math.max(...indexes) : Math.min(...indexes);
+      const edge = visible.find((token) => token.index === edgeIndex);
+      if (edge) setEdgeRow(edge.item);
+    },
+    [restsAt, revealViewable],
+  );
 
   const renderRow = useCallback(
     ({ item, index }: ListRenderItemInfo<AutocompleteOption>) => {
@@ -341,27 +360,46 @@ function AutocompleteRows({
     [isCompact, onSelect, sectionHeads, selectedRow],
   );
 
+  // The edge row's section needs naming only while its own header is out of view.
+  const pinnedAt =
+    edgeRow?.section !== undefined && !sectionHeads.has(edgeRow.id)
+      ? sections.indexOf(edgeRow.section)
+      : -1;
+  const beyond = sections.slice(pinnedAt + 1);
+
   return (
-    <FlatList
-      ref={listRef}
-      inverted={restsAt === "composer"}
-      data={rows}
-      renderItem={renderRow}
-      keyExtractor={keyOfOption}
-      // The first commit fills the tallest popover, so the popover never opens short and grows.
-      initialNumToRender={Math.ceil(maxHeight / ROW_MIN_HEIGHT) + 1}
-      removeClippedSubviews={false}
-      viewabilityConfig={reveal.viewabilityConfig}
-      onViewableItemsChanged={reveal.onViewableItemsChanged}
-      onLayout={reveal.onLayout}
-      onContentSizeChange={reveal.onContentSizeChange}
-      onScrollToIndexFailed={reveal.onScrollToIndexFailed}
-      // The list's padding. As a header and footer it counts in the list's own scroll positions.
-      ListHeaderComponent={ListPadding}
-      ListFooterComponent={ListPadding}
-      style={styles.scrollView}
-      keyboardShouldPersistTaps="always"
-    />
+    <>
+      <FlatList
+        ref={listRef}
+        inverted={restsAt === "composer"}
+        data={rows}
+        renderItem={renderRow}
+        keyExtractor={keyOfOption}
+        // The first commit fills the tallest popover, so the popover never opens short and grows.
+        initialNumToRender={Math.ceil(maxHeight / ROW_MIN_HEIGHT) + 1}
+        removeClippedSubviews={false}
+        viewabilityConfig={reveal.viewabilityConfig}
+        onViewableItemsChanged={handleViewableItemsChanged}
+        onLayout={reveal.onLayout}
+        onContentSizeChange={reveal.onContentSizeChange}
+        onScrollToIndexFailed={reveal.onScrollToIndexFailed}
+        // The list's padding. As a header and footer it counts in the list's own scroll positions.
+        ListHeaderComponent={ListPadding}
+        ListFooterComponent={ListPadding}
+        style={styles.scrollView}
+        keyboardShouldPersistTaps="always"
+      />
+      {pinnedAt >= 0 ? (
+        <View style={styles.pinned} pointerEvents="none">
+          <MenuLabel testID="composer-autocomplete-pinned-section">
+            {sections[pinnedAt]}
+            {beyond.length > 0 ? (
+              <Text style={styles.pinnedBeyond}>{` · ${beyond.join(" · ")}`}</Text>
+            ) : null}
+          </MenuLabel>
+        </View>
+      ) : null}
+    </>
   );
 }
 
@@ -383,6 +421,10 @@ export function Autocomplete({
       ? options.length - 1 - selectedIndex
       : selectedIndex;
   const sectionHeads = useMemo(() => findSectionHeads(options), [options]);
+  const sections = useMemo(
+    () => [...new Set(options.toReversed().flatMap((option) => option.section ?? []))],
+    [options],
+  );
   const containerStyle = useMemo(() => [styles.container, { maxHeight }], [maxHeight]);
 
   const noResultsMessage = t("common.empty.noResults");
@@ -408,6 +450,7 @@ export function Autocomplete({
         restsAt={scroller.restsAt}
         maxHeight={maxHeight}
         sectionHeads={sectionHeads}
+        sections={sections}
         onSelect={onSelect}
       />
     </View>
@@ -468,6 +511,16 @@ const styles = StyleSheet.create((theme: Theme) => ({
     minWidth: 0,
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
+  },
+  pinned: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: theme.colors.surface1,
+  },
+  pinnedBeyond: {
+    color: theme.colors.foregroundExtraMuted,
   },
   itemTrailingText: {
     flexShrink: 0,

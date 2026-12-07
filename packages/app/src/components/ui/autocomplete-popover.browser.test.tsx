@@ -723,3 +723,41 @@ it("shows trailing text muted at the right edge, and a tag in its place when bot
   const plainRow = document.querySelector('[aria-label^="/plain-1,"]')!;
   expect(plainRow.textContent).toBe("/plain-1Description of plain 1");
 });
+
+/** Profiles far away, then projects, then eight agents against the composer: a bare `$`. */
+function overflowingSectionedOptions(): AutocompleteOption[] {
+  return [
+    ...commandOptions("profile", 2, "Profiles"),
+    ...commandOptions("project", 3, "Projects"),
+    ...commandOptions("agent", 8, "Agents"),
+  ];
+}
+
+function pinnedSection(): string | null {
+  return (
+    document.querySelector('[data-testid="composer-autocomplete-pinned-section"]')?.textContent ??
+    null
+  );
+}
+
+it("pins the visible rows' section and names the sections beyond when the header is out of view", async () => {
+  const options = overflowingSectionedOptions();
+  await openSettled({ options });
+  await expect.poll(pinnedSection).toBe("Agents · Projects · Profiles");
+
+  // Arrowing up into the projects scrolls them to the far edge; their header is still above.
+  render(<Screen visible options={options} selectedFromBest={8} />);
+  await expect.poll(pinnedSection, { timeout: 3000 }).toBe("Projects · Profiles");
+});
+
+it("shows no pinned section when the list fits or has no sections", async () => {
+  await openSettled({ options: commandOptions("agent", 3, "Agents") });
+  expect(pinnedSection()).toBeNull();
+  expect(headerRect("Agents")).not.toBeNull();
+});
+
+it("shows no pinned section for options without sections", async () => {
+  await openSettled({ options: commandOptions("skill", 30) });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  expect(pinnedSection()).toBeNull();
+});
