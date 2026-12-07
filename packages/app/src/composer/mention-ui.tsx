@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import type { TFunction } from "i18next";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { AgentProfileGlyph } from "@/agent-profiles";
@@ -12,11 +13,14 @@ import {
   type MentionTagKind,
   type TriggerMentionRange,
 } from "@/composer/mentions";
-import { projectIconDataUri, useProjectIcon } from "@/projects/icons";
+import { createProjectIconTarget } from "@/projects/icon-target";
+import { useProjectIcons } from "@/projects/icons";
+import { createProjectViewKey } from "@/projects/workspace-structure";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { navigateToAgent } from "@/utils/navigate-to-agent";
 import { useSessionStore, type WorkspaceDescriptor } from "@/stores/session-store";
 import type { Theme } from "@/styles/theme";
+import { projectIconPlaceholderLabelFromDisplayName } from "@/utils/project-display-name";
 import { formatCompactTimeAgo } from "@/utils/time";
 
 // Icons
@@ -49,7 +53,7 @@ export const ForegroundProviderIcon = withUnistyles(ProviderIcon, (theme: Theme)
 // The initial sits in a 12–14px square, below the smallest font-size token.
 const INITIAL_FONT_SIZE = 8;
 
-/** A project's icon, or its colored initial, keyed on the folder like the sidebar. */
+/** A project's icon as the sidebar draws it: its image, or its initial on its color. */
 export function MentionProjectIcon({
   serverId,
   rootPath,
@@ -58,15 +62,41 @@ export function MentionProjectIcon({
 }: {
   serverId: string;
   rootPath: string;
+  /** Letters the square only while the host lists no project for the folder. */
   name: string;
   size: number;
 }) {
-  const { icon } = useProjectIcon({ serverId, cwd: rootPath });
+  const project = useSessionStore((state) => {
+    for (const candidate of state.sessions[serverId]?.projects.values() ?? []) {
+      if (candidate.projectRootPath === rootPath) return candidate;
+    }
+    return undefined;
+  });
+  // The sidebar's lookup, by project: a lookup by folder never returns a custom icon.
+  const target = useMemo(() => {
+    if (!project) return null;
+    return createProjectIconTarget({
+      projectViewKey: project.projectKey
+        ? createProjectViewKey({ kind: "equivalence", projectKey: project.projectKey })
+        : createProjectViewKey({ kind: "placement", serverId, projectId: project.projectId }),
+      placement: {
+        serverId,
+        projectId: project.projectId,
+        iconWorkingDir: project.projectRootPath,
+        customIconRevision: project.projectCustomIconRevision,
+        iconRevision: project.projectIconRevision,
+      },
+    });
+  }, [project, serverId]);
+  const targets = useMemo(() => (target ? [target] : []), [target]);
+  const icons = useProjectIcons({ projects: targets });
+  const projectViewKey = target?.projectViewKey ?? rootPath;
+  const label = project ? (project.projectCustomName ?? project.projectDisplayName) : name;
   return (
     <ProjectIconView
-      iconDataUri={projectIconDataUri(icon)}
-      initial={name.trim().charAt(0).toUpperCase() || "?"}
-      projectViewKey={rootPath}
+      iconDataUri={icons.get(projectViewKey) ?? null}
+      initial={projectIconPlaceholderLabelFromDisplayName(label).charAt(0).toUpperCase() || "?"}
+      projectViewKey={projectViewKey}
       size={size}
       textStyle={iconStyles.initial}
     />
