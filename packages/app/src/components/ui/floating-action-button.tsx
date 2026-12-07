@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useMemo } from "react";
-import { Text, type PressableStateCallbackType, type View } from "react-native";
+import { Text, View, type PressableStateCallbackType } from "react-native";
 import type { LucideIcon } from "lucide-react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { PressHighlight } from "@/components/ui/press-highlight";
@@ -41,33 +41,44 @@ export const FloatingActionButton = forwardRef<View, FloatingActionButtonProps>(
         label && styles.labeled,
         pressed && styles.pressed,
         disabled && styles.disabled,
-        { bottom: FLOATING_ACTION_BUTTON_INSET + bottomInset },
       ],
-      [bottomInset, disabled, label],
+      [disabled, label],
+    );
+    const anchorStyle = useMemo(
+      () => [styles.anchor, { bottom: FLOATING_ACTION_BUTTON_INSET + bottomInset }],
+      [bottomInset],
     );
     return (
-      <PressHighlight
-        ref={ref}
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        accessibilityState={accessibilityState}
-        disabled={disabled}
-        onPress={onPress}
-        style={buttonStyle}
-        testID={testID}
-      >
-        <Icon size={ICON_SIZE.lg} color={styles.glyph.color} />
-        {label ? <Text style={styles.label}>{label}</Text> : null}
-      </PressHighlight>
+      // The dimmed disabled button floats over content, so it dims against its own surface
+      // and the content below never shows through it.
+      <View pointerEvents="box-none" style={anchorStyle}>
+        <PressHighlight
+          ref={ref}
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel}
+          accessibilityState={accessibilityState}
+          disabled={disabled}
+          onPress={onPress}
+          style={buttonStyle}
+          testID={testID}
+        >
+          <Icon size={ICON_SIZE.lg} color={styles.glyph.color} />
+          {label ? <Text style={styles.label}>{label}</Text> : null}
+        </PressHighlight>
+      </View>
     );
   },
 );
 
 const styles = StyleSheet.create((theme) => ({
-  button: {
+  anchor: {
     position: "absolute",
     right: FLOATING_ACTION_BUTTON_INSET,
     bottom: FLOATING_ACTION_BUTTON_INSET,
+    borderRadius: theme.borderRadius.full,
+    backgroundColor: theme.colors.surface0,
+  },
+  button: {
     width: FLOATING_ACTION_BUTTON_SIZE,
     height: FLOATING_ACTION_BUTTON_SIZE,
     alignItems: "center",

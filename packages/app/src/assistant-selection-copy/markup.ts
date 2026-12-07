@@ -4,6 +4,12 @@ export const MARKDOWN_COPY_LIST_MARKER_ATTRIBUTE = "data-paseo-markdown-list-mar
 export const MARKDOWN_COPY_UNWRAP_ATTRIBUTE = "data-paseo-markdown-unwrap";
 /** A link Paseo recognized in the reply text, as opposed to one the Markdown wrote. */
 export const MARKDOWN_COPY_RECOGNIZED_LINK_ATTRIBUTE = "data-paseo-markdown-recognized-link";
+/**
+ * The words a recognized link had in the reply, when its chip shows them shorter (`app.ts:12`
+ * for `/repo/src/app.ts:12`). `inline-code` when the reply wrote them as code.
+ */
+export const MARKDOWN_COPY_SOURCE_TEXT_ATTRIBUTE = "data-paseo-markdown-source-text";
+export const MARKDOWN_COPY_SOURCE_CODE_ATTRIBUTE = "data-paseo-markdown-source-code";
 export const MARKDOWN_COPY_LIST_START_ATTRIBUTE = "data-paseo-markdown-list-start";
 export const MARKDOWN_COPY_LANGUAGE_ATTRIBUTE = "data-paseo-markdown-language";
 export const MARKDOWN_COPY_FENCE_SOURCE_ATTRIBUTE = "data-paseo-markdown-fence-source";

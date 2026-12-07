@@ -9,6 +9,8 @@ export interface CodeBlockRendererProps {
 export interface LinkRendererProps {
     link: LinkPressEvent;
     anchorProps: ComponentProps<'a'>;
+    /** The link's words as plain text, without the markup `children` renders. */
+    text?: string;
     children: ReactNode;
 }
 /** A plain quote. Admonitions keep the library's own renderer. */

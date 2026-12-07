@@ -1,4 +1,7 @@
+import { PortalProvider } from "@gorhom/portal";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ActionRegistryProvider, createActionRegistry, createActionScopeStore } from "@/actions";
+import { FloatingPanelPortalHost } from "@/components/ui/floating-panel-portal";
 import { act } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -367,5 +370,106 @@ describe("web markdown layout and scrolling", () => {
     expect(content?.plainText).toBe("| Name | Status |\n| :-- | :-- |\n| API | Ready |");
     expect(content?.html).toContain("<table>");
     expect(content?.html).not.toContain("Copy table");
+  });
+});
+
+describe("web markdown reference chips", () => {
+  function renderReply(markdown: string) {
+    const client = new QueryClient();
+    const scopes = createActionScopeStore();
+    const actions = createActionRegistry({ scopes });
+    flushSync(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <I18nextProvider i18n={i18n}>
+            <ToastApiProvider api={TEST_TOAST}>
+              <ActionRegistryProvider actions={actions} scopes={scopes}>
+                <PortalProvider>
+                  <MarkdownRenderer text={markdown} />
+                  <FloatingPanelPortalHost />
+                </PortalProvider>
+              </ActionRegistryProvider>
+            </ToastApiProvider>
+          </I18nextProvider>
+        </QueryClientProvider>,
+      ),
+    );
+  }
+
+  beforeEach(async () => {
+    await preloadMarkdownParser();
+  });
+
+  it("draws a recognized path as a file chip with its name and copies the full path", async () => {
+    renderReply("Edited /repo/src/AGENTS.md:12 for you.");
+    await expect
+      .poll(() => container.querySelector('[data-reference-chip="file"]')?.textContent)
+      .toBe("AGENTS.md:12");
+    const message = container.querySelector("a")?.closest("p") ?? container;
+    expect(createElementClipboardContent(message)?.plainText).toContain("/repo/src/AGENTS.md:12");
+  });
+
+  it("keeps a markdown link's words on its chip", async () => {
+    renderReply("Read [the setup guide](/repo/docs/setup.md).");
+    await expect
+      .poll(() => container.querySelector('[data-reference-chip="file"]')?.textContent)
+      .toBe("the setup guide");
+  });
+
+  it("leaves web links as plain links", async () => {
+    renderReply("See [Paseo](https://paseo.sh).");
+    await expect.poll(() => container.querySelector("a")?.textContent).toBe("Paseo");
+    expect(container.querySelector("[data-reference-chip]")).toBeNull();
+  });
+
+  it("opens right-click copy actions for paths, URLs, agents and workspaces", async () => {
+    const rightClick = (selector: string) => {
+      const target = container.querySelector(selector);
+      expect(target).not.toBeNull();
+      flushSync(() => {
+        target!.dispatchEvent(
+          new MouseEvent("contextmenu", {
+            bubbles: true,
+            cancelable: true,
+            clientX: 40,
+            clientY: 40,
+          }),
+        );
+      });
+    };
+
+    renderReply(
+      "Path /repo/src/AGENTS.md, link https://paseo.sh, agent [[agent:agt_123|Fix login]], workspace [[workspace:/worktrees/paseo/feat|feat]].",
+    );
+    await expect
+      .poll(() => container.querySelector('[data-reference-chip="workspace"]')?.textContent)
+      .toBe("feat");
+
+    rightClick('[data-reference-chip="file"]');
+    await expect
+      .poll(
+        () => document.querySelector('[data-testid="markdown-link-menu-copy-path"]')?.textContent,
+      )
+      .toContain("Copy path");
+
+    rightClick('a[href="https://paseo.sh"]');
+    await expect
+      .poll(() => document.querySelector('[data-testid="markdown-link-menu-copy"]')?.textContent)
+      .toContain("Copy link");
+
+    rightClick('[data-reference-chip="agent"]');
+    await expect
+      .poll(
+        () =>
+          document.querySelector('[data-testid="markdown-link-menu-copy-agent-id"]')?.textContent,
+      )
+      .toContain("Copy agent id");
+
+    rightClick('[data-reference-chip="workspace"]');
+    await expect
+      .poll(
+        () => document.querySelector('[data-testid="markdown-link-menu-copy-path"]')?.textContent,
+      )
+      .toContain("Copy workspace path");
   });
 });

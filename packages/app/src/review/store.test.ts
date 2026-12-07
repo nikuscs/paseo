@@ -16,6 +16,7 @@ import {
   addCommentToState,
   clearReviewInState,
   deleteCommentFromState,
+  formatReviewLineReference,
   normalizePersistedState,
   type ReviewDraftComment,
   type ReviewDraftStoreState,
@@ -254,12 +255,14 @@ describe("buildReviewAttachmentSnapshot", () => {
         },
       ],
       diffFiles: [makeFile()],
+      rangesSupported: true,
     });
 
     expect(snapshot).toEqual({
       kind: "review",
       reviewDraftKey: "review:key",
       commentCount: 1,
+      commentIds: ["comment-1"],
       attachment: {
         type: "review",
         mimeType: "application/paseo-review",
@@ -311,6 +314,119 @@ describe("buildReviewAttachmentSnapshot", () => {
         ],
       },
     });
+  });
+});
+
+describe("multi-line review comments", () => {
+  function snapshotComment(comment: Partial<ReviewDraftComment>, rangesSupported = true) {
+    const snapshot = buildReviewAttachmentSnapshot({
+      reviewDraftKey: "review:key",
+      cwd: "/repo",
+      mode: "uncommitted",
+      comments: [makeComment(comment)],
+      diffFiles: [makeFile()],
+      rangesSupported,
+    });
+    return snapshot!.attachment.comments[0]!;
+  }
+
+  it("sends a host without ranges the comment on its last line alone", () => {
+    const range = { lineNumber: 42, startLineNumber: 40 };
+    const ranged = snapshotComment(range);
+    expect(ranged).toMatchObject({ lineNumber: 42, startSide: "new", startLineNumber: 40 });
+
+    const single = snapshotComment(range, false);
+    expect(single).not.toHaveProperty("startLineNumber");
+    expect(single).not.toHaveProperty("startSide");
+    expect(single).toEqual(snapshotComment({ lineNumber: 42 }));
+  });
+
+  it("sends the first line and widens the context to cover the whole range", () => {
+    const file = makeFile();
+    const hunk = file.hunks[0]!;
+    const longFile: ParsedDiffFile = {
+      ...file,
+      hunks: [
+        {
+          ...hunk,
+          lines: [
+            hunk.lines[0]!,
+            ...Array.from({ length: 12 }, (_, index) => ({
+              type: "add" as const,
+              content: `line ${index}`,
+            })),
+          ],
+        },
+      ],
+    };
+    const snapshot = buildReviewAttachmentSnapshot({
+      reviewDraftKey: "review:key",
+      cwd: "/repo",
+      mode: "uncommitted",
+      comments: [makeComment({ lineNumber: 47, startLineNumber: 45 })],
+      diffFiles: [longFile],
+      rangesSupported: true,
+    });
+    const comment = snapshot!.attachment.comments[0]!;
+
+    expect(comment).toMatchObject({ lineNumber: 47, startSide: "new", startLineNumber: 45 });
+    expect(comment.context.targetLine.newLineNumber).toBe(47);
+    expect(comment.context.lines.map((line) => line.newLineNumber)).toEqual([
+      42, 43, 44, 45, 46, 47, 48, 49, 50,
+    ]);
+  });
+
+  it("carries a range that starts on the other side of the diff", () => {
+    expect(
+      snapshotComment({ lineNumber: 41, startSide: "old", startLineNumber: 41 }),
+    ).toMatchObject({
+      side: "new",
+      lineNumber: 41,
+      startSide: "old",
+      startLineNumber: 41,
+    });
+  });
+
+  it("falls back to the last line when the first line is no longer in the hunk", () => {
+    const comment = snapshotComment({ lineNumber: 41, startLineNumber: 12 });
+    expect(comment).not.toHaveProperty("startLineNumber");
+    expect(comment).not.toHaveProperty("startSide");
+    expect(comment.lineNumber).toBe(41);
+  });
+
+  it("keeps the range through a body edit and a persistence round trip", () => {
+    resetReviewDraftStore();
+    const saved = addReviewDraftComment({
+      key: "review:key",
+      comment: {
+        filePath: "src/example.ts",
+        side: "new",
+        lineNumber: 41,
+        startLineNumber: 40,
+        body: "First",
+      },
+    });
+    expect(saved).toMatchObject({ startSide: "new", startLineNumber: 40 });
+    saveReviewDraftComment({
+      key: "review:key",
+      id: saved.id,
+      comment: { filePath: "src/example.ts", side: "new", lineNumber: 41, body: "Edited" },
+    });
+    const state = { drafts: { "review:key": getReviewDraftComments("review:key")! } };
+    expect(state.drafts["review:key"]).toMatchObject([
+      { body: "Edited", startSide: "new", startLineNumber: 40 },
+    ]);
+    expect(normalizePersistedState(serializeReviewDraftState(state))).toEqual(state);
+    resetReviewDraftStore();
+  });
+
+  it("labels a comment by the lines it covers", () => {
+    expect(formatReviewLineReference(makeComment())).toBe("+41");
+    expect(formatReviewLineReference(makeComment({ side: "old" }))).toBe("−41");
+    expect(formatReviewLineReference(makeComment({ startLineNumber: 38 }))).toBe("+38–+41");
+    expect(formatReviewLineReference(makeComment({ startSide: "old", startLineNumber: 39 }))).toBe(
+      "−39–+41",
+    );
   });
 });
 

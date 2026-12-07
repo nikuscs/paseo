@@ -131,6 +131,63 @@ describe("prompt attachments", () => {
     );
   });
 
+  it("marks every line of a multi-line review comment", () => {
+    const line = (
+      oldLineNumber: number | null,
+      newLineNumber: number | null,
+      type: "add" | "remove" | "context",
+      content: string,
+    ) => ({ oldLineNumber, newLineNumber, type, content });
+    const lines = [
+      line(40, 40, "context", "const before = true;"),
+      line(41, null, "remove", "const value = input;"),
+      line(null, 41, "add", "const value = maybeNull.name;"),
+      line(null, 42, "add", "use(value);"),
+      line(42, 43, "context", "const after = true;"),
+    ];
+    const review = (startSide: "old" | "new", startLineNumber: number) =>
+      renderPromptAttachmentAsText({
+        type: "review",
+        mimeType: "application/paseo-review",
+        cwd: "/tmp/repo",
+        mode: "uncommitted",
+        comments: [
+          {
+            filePath: "src/index.ts",
+            side: "new",
+            lineNumber: 42,
+            startSide,
+            startLineNumber,
+            body: "Guard this.",
+            context: { hunkHeader: "@@ -40,3 +40,4 @@", targetLine: lines[3]!, lines },
+          },
+        ],
+      }).split("\n");
+
+    expect(review("new", 41).slice(3)).toEqual([
+      "Comment 1: src/index.ts:new:41-42",
+      "Guard this.",
+      "@@ -40,3 +40,4 @@",
+      "  40 40  const before = true;",
+      "  41  - -const value = input;",
+      ">  - 41 +const value = maybeNull.name;",
+      ">  - 42 +use(value);",
+      "  42 43  const after = true;",
+    ]);
+    expect(review("old", 41).slice(3)).toEqual([
+      "Comment 1: src/index.ts:old:41-new:42",
+      "Guard this.",
+      "@@ -40,3 +40,4 @@",
+      "  40 40  const before = true;",
+      "> 41  - -const value = input;",
+      ">  - 41 +const value = maybeNull.name;",
+      ">  - 42 +use(value);",
+      "  42 43  const after = true;",
+    ]);
+    // A start the context does not contain leaves the comment on its last line.
+    expect(review("new", 12).slice(3, 4)).toEqual(["Comment 1: src/index.ts:new:42"]);
+  });
+
   it("renders github_issue attachments as readable text", () => {
     expect(
       renderPromptAttachmentAsText({

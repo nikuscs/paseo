@@ -43,6 +43,7 @@ function makeAttachment(comments: readonly ReviewDraftComment[]): FeedbackAttach
     kind: "review",
     reviewDraftKey: "draft",
     commentCount: comments.length,
+    commentIds: comments.map((comment) => comment.id),
     attachment: {
       type: "review",
       mimeType: "application/paseo-review",
@@ -150,11 +151,49 @@ describe("review feedback", () => {
     await feedback.model.press();
     expect(feedback.model.getState()).toMatchObject({
       canSend: false,
+      showsAction: false,
       disabledReason: "no-agents",
       commentCount: 1,
     });
     expect(feedback.sends).toEqual([]);
     expect(feedback.comments()).toEqual([makeComment("first")]);
+  });
+  it("offers the send action only while there are comments and an agent to receive them", async () => {
+    const feedback = setup(["one"]);
+    expect(feedback.model.getState().showsAction).toBe(true);
+
+    feedback.disconnect();
+    expect(feedback.model.getState()).toMatchObject({ showsAction: true, canSend: false });
+
+    feedback.setRecipients([]);
+    expect(feedback.model.getState().showsAction).toBe(false);
+    feedback.setRecipients(["one"]);
+    feedback.setComments([]);
+    expect(feedback.model.getState().showsAction).toBe(false);
+  });
+  it("keeps the send action in place while its feedback is on the way", async () => {
+    const feedback = setup(["one"]);
+    const sent = feedback.model.press();
+    feedback.setRecipients([]);
+    expect(feedback.model.getState()).toMatchObject({
+      phase: { kind: "sending" },
+      showsAction: true,
+    });
+    feedback.succeed();
+    await sent;
+  });
+  it("keeps a draft the attachment left out, even one on the same line with the same words", async () => {
+    const feedback = setup(["one"], ["second"]);
+    // Same file, side, last line and body as the first: only the range tells them apart.
+    feedback.setComments([
+      makeComment("first"),
+      { ...makeComment("second"), body: makeComment("first").body, startLineNumber: 1 },
+    ]);
+    const sent = feedback.model.press();
+    feedback.succeed();
+    await sent;
+    expect(feedback.sends).toHaveLength(1);
+    expect(feedback.comments().map((comment) => comment.id)).toEqual(["second"]);
   });
   it("sends once to the only recipient and clears only sent versions", async () => {
     const feedback = setup(["one"]);

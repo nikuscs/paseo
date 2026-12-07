@@ -180,24 +180,28 @@ export function renderPromptAttachmentAsText(attachment: AgentAttachment): strin
         lines.push(`Base: ${attachment.baseRef}`);
       }
       attachment.comments.forEach((comment, index) => {
-        lines.push(
-          "",
-          `Comment ${index + 1}: ${comment.filePath}:${comment.side}:${comment.lineNumber}`,
-          comment.body,
-          comment.context.hunkHeader,
-        );
         const target = comment.context.targetLine;
-        for (const line of comment.context.lines) {
-          const isTarget =
+        const targetIndex = comment.context.lines.findIndex(
+          (line) =>
             line.oldLineNumber === target.oldLineNumber &&
             line.newLineNumber === target.newLineNumber &&
             line.type === target.type &&
-            line.content === target.content;
+            line.content === target.content,
+        );
+        const startIndex = reviewRangeStartIndex(comment, targetIndex);
+        lines.push(
+          "",
+          `Comment ${index + 1}: ${comment.filePath}:${reviewLineReference(comment, startIndex !== targetIndex)}`,
+          comment.body,
+          comment.context.hunkHeader,
+        );
+        comment.context.lines.forEach((line, lineIndex) => {
+          const isTarget = targetIndex >= 0 && startIndex <= lineIndex && lineIndex <= targetIndex;
           const prefix = isTarget ? "> " : "  ";
           const oldLn = padLineNumber(line.oldLineNumber);
           const newLn = padLineNumber(line.newLineNumber);
           lines.push(`${prefix}${oldLn} ${newLn} ${REVIEW_LINE_MARKERS[line.type]}${line.content}`);
-        }
+        });
       });
       return lines.join("\n");
     }
@@ -278,6 +282,30 @@ function formatChangeRequestNumber(forge: string, number: number): string {
 
 function formatIssueNumber(forge: string, number: number): string {
   return `${getForgeDefinitionOrNeutral(forge).issueNumberPrefix}${number}`;
+}
+
+type ReviewAttachmentComment = Extract<AgentAttachment, { type: "review" }>["comments"][number];
+
+/** A range that does not resolve above the target line falls back to the target line alone. */
+function reviewRangeStartIndex(comment: ReviewAttachmentComment, targetIndex: number): number {
+  const { startLineNumber } = comment;
+  if (startLineNumber === undefined || targetIndex < 0) return targetIndex;
+  const startSide = comment.startSide ?? comment.side;
+  const startIndex = comment.context.lines.findIndex((line) =>
+    startSide === "old"
+      ? line.type !== "add" && line.oldLineNumber === startLineNumber
+      : line.type !== "remove" && line.newLineNumber === startLineNumber,
+  );
+  return startIndex >= 0 && startIndex < targetIndex ? startIndex : targetIndex;
+}
+
+function reviewLineReference(comment: ReviewAttachmentComment, isRange: boolean): string {
+  const end = `${comment.side}:${comment.lineNumber}`;
+  if (!isRange || comment.startLineNumber === undefined) return end;
+  const startSide = comment.startSide ?? comment.side;
+  return startSide === comment.side
+    ? `${comment.side}:${comment.startLineNumber}-${comment.lineNumber}`
+    : `${startSide}:${comment.startLineNumber}-${end}`;
 }
 
 function padLineNumber(lineNumber: number | null): string {

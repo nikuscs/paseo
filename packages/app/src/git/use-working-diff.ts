@@ -91,13 +91,22 @@ export function useWorkingDiff({
       }),
     [baseRef, cwd, diffMode, ignoreWhitespace, serverId, workspaceId],
   );
-  const reviewActions = useInlineReviewController({ reviewDraftKey, presentation });
+  // COMPAT(reviewCommentRanges): added after v0.20.0, remove gate after 2027-06-07.
+  const canCommentOnRange = useSessionStore(
+    (state) => state.sessions[serverId]?.serverInfo?.features?.reviewCommentRanges === true,
+  );
+  const reviewActions = useInlineReviewController({
+    reviewDraftKey,
+    presentation,
+    canCommentOnRange,
+  });
   const reviewAttachment = useReviewAttachmentSnapshot({
     key: reviewDraftKey,
     diffFiles: files,
     cwd,
     mode: diffMode,
     baseRef,
+    rangesSupported: canCommentOnRange,
   });
 
   const reviewFeedback = useReviewFeedback({

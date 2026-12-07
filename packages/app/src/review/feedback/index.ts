@@ -31,6 +31,8 @@ export interface ReviewFeedbackState {
   recipients: readonly FeedbackRecipient[];
   disabledReason: "no-agents" | "disconnected" | "no-context" | null;
   canSend: boolean;
+  /** With no agent to send to the action has nothing to do; the notice says how to get one. */
+  showsAction: boolean;
 }
 
 export function createReviewFeedback(ports: ReviewFeedbackPorts) {
@@ -99,15 +101,7 @@ function createFeedbackView(
     const recipient = snapshot.recipients.find((candidate) => candidate.agentId === agentId);
     if (!current.canSend || !recipient || !snapshot.attachment) return;
     const attachment = snapshot.attachment;
-    const sentComments = snapshot.comments.filter((comment) =>
-      attachment.attachment.comments.some(
-        (sent) =>
-          sent.filePath === comment.filePath &&
-          sent.side === comment.side &&
-          sent.lineNumber === comment.lineNumber &&
-          sent.body === comment.body,
-      ),
-    );
+    const sentComments = snapshot.comments.filter((comment) => isSentComment(attachment, comment));
     choosing = false;
     workflow.changePhase({ kind: "sending", recipient, commentCount: attachment.commentCount });
     publish();
@@ -160,17 +154,34 @@ function createFeedbackView(
   };
 }
 
+/**
+ * The attachment names the drafts it was built from. Matching by what was sent would also
+ * claim a draft saved since on the same last line with the same words.
+ */
+function isSentComment(attachment: FeedbackAttachment, comment: ReviewDraftComment): boolean {
+  if (attachment.commentIds) return attachment.commentIds.includes(comment.id);
+  return attachment.attachment.comments.some(
+    (sent) =>
+      sent.filePath === comment.filePath &&
+      sent.side === comment.side &&
+      sent.lineNumber === comment.lineNumber &&
+      sent.body === comment.body,
+  );
+}
+
 function deriveState(snapshot: ReviewFeedbackSnapshot, phase: FeedbackPhase): ReviewFeedbackState {
   let disabledReason: ReviewFeedbackState["disabledReason"] = null;
   if (snapshot.recipients.length === 0) disabledReason = "no-agents";
   else if (!snapshot.connected) disabledReason = "disconnected";
   else if (!snapshot.attachment) disabledReason = "no-context";
+  const sending = phase.kind === "sending";
   return {
     phase,
+    showsAction: snapshot.comments.length > 0 && (snapshot.recipients.length > 0 || sending),
     commentCount: snapshot.comments.length,
     sendableCommentCount: snapshot.attachment?.commentCount ?? 0,
     recipients: snapshot.recipients,
     disabledReason,
-    canSend: snapshot.comments.length > 0 && disabledReason === null && phase.kind !== "sending",
+    canSend: snapshot.comments.length > 0 && disabledReason === null && !sending,
   };
 }

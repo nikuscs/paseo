@@ -345,6 +345,9 @@ interface ProviderReviewAttachment {
     filePath: string;
     side: "old" | "new";
     lineNumber: number;
+    /** A comment on several lines ends at `side`/`lineNumber` and starts here. */
+    startSide?: "old" | "new";
+    startLineNumber?: number;
     body: string;
     context: {
       hunkHeader: string;
@@ -1057,6 +1060,8 @@ const providerContentSchema: z.ZodType<ProviderContent> = z.union([
             filePath: z.string(),
             side: z.enum(["old", "new"]),
             lineNumber: z.number().int().positive(),
+            startSide: z.enum(["old", "new"]).optional(),
+            startLineNumber: z.number().int().positive().optional(),
             body: z.string(),
             context: z
               .object({

@@ -20,6 +20,8 @@ import {
   MARKDOWN_COPY_SRC_ATTRIBUTE,
   MARKDOWN_COPY_TAG_ATTRIBUTE,
   MARKDOWN_COPY_RECOGNIZED_LINK_ATTRIBUTE,
+  MARKDOWN_COPY_SOURCE_CODE_ATTRIBUTE,
+  MARKDOWN_COPY_SOURCE_TEXT_ATTRIBUTE,
   MARKDOWN_COPY_UNWRAP_ATTRIBUTE,
   MARKDOWN_MATH_DISPLAY_ATTRIBUTE,
   MARKDOWN_MATH_SOURCE_ATTRIBUTE,
@@ -82,13 +84,20 @@ function createTurndown(flavor: "markdown" | "plain"): TurndownService {
     },
   });
   // A link Paseo recognized pastes as the text the reply showed. Rich paste keeps it as a
-  // link when it points to a web page, such as a forge reference.
+  // link when it points to a web page, such as a forge reference. A chip that shortened the
+  // text (a path to its file name) pastes the reply's own words.
   turndown.addRule("recognizedLink", {
     filter: (node) =>
       node.nodeName === "A" &&
       node.hasAttribute(MARKDOWN_COPY_RECOGNIZED_LINK_ATTRIBUTE) &&
       (flavor === "plain" || !isWebUrl(node.getAttribute("href") ?? "")),
-    replacement: (content) => content,
+    replacement: (content, node) => {
+      const element = node as HTMLElement;
+      const source = element.getAttribute(MARKDOWN_COPY_SOURCE_TEXT_ATTRIBUTE);
+      if (source === null) return content;
+      const code = element.hasAttribute(MARKDOWN_COPY_SOURCE_CODE_ATTRIBUTE);
+      return code && flavor === "markdown" ? `\`${source}\`` : source;
+    },
   });
   if (flavor === "markdown") {
     // Turndown leaves `<` unescaped, so displayed text such as `<http://localhost>`

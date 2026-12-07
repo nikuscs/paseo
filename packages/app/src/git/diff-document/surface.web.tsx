@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ViewStyle } from "react-native";
+import type { PointerEvent as NativePointerEvent, ViewStyle } from "react-native";
 import { DomOverlayScrollbar } from "@/components/ui/overlay-scrollbar/dom-overlay-scrollbar";
 import {
   ContextMenu,
@@ -35,6 +35,15 @@ import {
   resolveRelayoutScrollTop,
 } from "./model";
 import { paintWebFileHeader, paintWebViewport } from "./paint.web";
+import {
+  nearestRowIndexAtDocumentOffset,
+  reviewRangeForDrag,
+  reviewRangeSpan,
+  reviewRangeSpanForEditor,
+  reviewRangeStartAnchor,
+  type ReviewRange,
+  type ReviewRangeSpan,
+} from "./review-range";
 import {
   hasPointerDragStarted,
   lineSelectionForDrag,
@@ -119,6 +128,16 @@ export function DiffSurface(props: DiffSurfaceProps) {
       | { kind: "line"; anchor: LineAtPosition };
     pointerType: string;
   } | null>(null);
+  // A press on the hover affordance. Releasing in place comments on that line; dragging
+  // first extends the comment over the lines between.
+  const reviewDragRef = useRef<{
+    pointerId: number;
+    anchor: { rowIndex: number; cellIndex: number };
+    startX: number;
+    startY: number;
+    moved: boolean;
+    range: ReviewRange;
+  } | null>(null);
   const frameRef = useRef<number | null>(null);
   const activeHeaderPathRef = useRef<string | null>(null);
   const resizeSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -140,6 +159,7 @@ export function DiffSurface(props: DiffSurfaceProps) {
     top: number;
   } | null>(null);
   const hasHoveredAffordanceRef = useRef(false);
+  const [isExtendingReviewRange, setIsExtendingReviewRange] = useState(false);
   const family = props.displayPreferences.monoFontFamily.trim() || DEFAULT_MONO_STACK;
   useLayoutEffect(() => {
     const stats = (window as typeof window & { __PASEO_DIFF_REACT_STATS__?: { commits: number } })
@@ -229,6 +249,15 @@ export function DiffSurface(props: DiffSurfaceProps) {
     workspaceCache,
   ]);
   modelRef.current = model;
+  const editorReviewRange = useMemo(
+    () =>
+      reviewActions?.canCommentOnRange
+        ? reviewRangeSpanForEditor(model, reviewActions.openEditor)
+        : null,
+    [model, reviewActions?.canCommentOnRange, reviewActions?.openEditor],
+  );
+  const editorReviewRangeRef = useRef(editorReviewRange);
+  editorReviewRangeRef.current = editorReviewRange;
 
   const paintStickyHeaderPool = useCallback(
     (currentModel: ReturnType<typeof buildDiffDocumentModel>, scrollTop: number) => {
@@ -365,6 +394,7 @@ export function DiffSurface(props: DiffSurfaceProps) {
       viewportHeight: canvasHeight,
       horizontalOffsets: horizontalOffsetsRef.current,
       selection: selectionRef.current,
+      reviewRange: paintedReviewRange(reviewDragRef.current, editorReviewRangeRef.current),
       activeHeaderPath: activeHeaderPathRef.current,
       devicePixelRatio: ratio,
       paintTop,
@@ -487,6 +517,9 @@ export function DiffSurface(props: DiffSurfaceProps) {
     paintStickyHeaderPool(model, scrollTopRef.current);
     updateInteractionFiles(scrollTopRef.current);
   }, [model, paintStickyHeaderPool, schedulePaint, updateInteractionFiles]);
+  useLayoutEffect(() => {
+    schedulePaint();
+  }, [editorReviewRange, schedulePaint]);
   useEffect(
     () => () => {
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
@@ -597,6 +630,11 @@ export function DiffSurface(props: DiffSurfaceProps) {
   // repaint callback (header typography, palette, viewport height) does not.
   useEffect(() => {
     dragRef.current = null;
+    reviewDragRef.current = null;
+    setIsExtendingReviewRange(false);
+    // The affordance remembers a row of the previous layout.
+    hasHoveredAffordanceRef.current = false;
+    setHoveredAffordance(null);
     setSelection(null);
   }, [
     props.collapsedFilePaths,
@@ -731,8 +769,84 @@ export function DiffSurface(props: DiffSurfaceProps) {
     },
     [viewport.width],
   );
+  const startReviewDrag = useCallback(
+    (event: NativePointerEvent) => {
+      const hit = hoveredAffordance?.hit;
+      const scroll = scrollRef.current;
+      if (event.nativeEvent.button !== 0 || !hit?.target || !scroll) return;
+      const { pointerId } = event.nativeEvent;
+      // The affordance sits outside the scroll container; capture routes the rest of the
+      // gesture through the container's pointer handlers. Without it the release would
+      // never arrive, so the press is dropped.
+      try {
+        scroll.setPointerCapture(pointerId);
+      } catch {
+        return;
+      }
+      // The press must not also start a text selection, and Escape has to reach the diff.
+      event.preventDefault();
+      scroll.focus({ preventScroll: true });
+      dragRef.current = null;
+      setSelection(null);
+      reviewDragRef.current = {
+        pointerId,
+        anchor: { rowIndex: hit.position.rowIndex, cellIndex: hit.position.cellIndex },
+        startX: event.nativeEvent.clientX,
+        startY: event.nativeEvent.clientY,
+        moved: false,
+        range: { start: hit.target, end: hit.target },
+      };
+    },
+    [hoveredAffordance?.hit, setSelection],
+  );
+  const rowIndexAtClientY = useCallback((clientY: number): number | null => {
+    const currentModel = modelRef.current;
+    const root = rootRef.current;
+    if (!currentModel || !root) return null;
+    const documentY = clientY - root.getBoundingClientRect().top + scrollTopRef.current;
+    return nearestRowIndexAtDocumentOffset(currentModel.rows, documentY);
+  }, []);
+  const extendReviewDrag = useCallback(
+    (clientX: number, clientY: number) => {
+      const reviewDrag = reviewDragRef.current;
+      const currentModel = modelRef.current;
+      const focusRowIndex = rowIndexAtClientY(clientY);
+      if (!reviewDrag || !currentModel || focusRowIndex === null) return;
+      reviewDrag.moved = hasPointerDragStarted({
+        startX: reviewDrag.startX,
+        startY: reviewDrag.startY,
+        x: clientX,
+        y: clientY,
+        alreadyDragging: reviewDrag.moved,
+      });
+      if (!reviewDrag.moved || !reviewActions?.canCommentOnRange) return;
+      setIsExtendingReviewRange(true);
+      const range = reviewRangeForDrag({
+        model: currentModel,
+        anchor: reviewDrag.anchor,
+        focusRowIndex,
+      });
+      if (
+        !range ||
+        (range.start.key === reviewDrag.range.start.key &&
+          range.end.key === reviewDrag.range.end.key)
+      ) {
+        return;
+      }
+      reviewDrag.range = range;
+      schedulePaint();
+    },
+    [reviewActions?.canCommentOnRange, rowIndexAtClientY, schedulePaint],
+  );
   const pointerMove = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
+      const reviewDrag = reviewDragRef.current;
+      if (reviewDrag) {
+        if (event.pointerId === reviewDrag.pointerId) {
+          extendReviewDrag(event.clientX, event.clientY);
+        }
+        return;
+      }
       updateActiveHeader(event.target);
       const drag = dragRef.current;
       if (drag) {
@@ -768,10 +882,43 @@ export function DiffSurface(props: DiffSurfaceProps) {
       }
       setSelection({ anchor: drag.anchor, focus: hit.position });
     },
-    [lineAt, pointHit, setSelection, updateActiveHeader, updateHoveredAffordance, wordAt],
+    [
+      extendReviewDrag,
+      lineAt,
+      pointHit,
+      setSelection,
+      updateActiveHeader,
+      updateHoveredAffordance,
+      wordAt,
+    ],
+  );
+  const finishReviewDrag = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      const reviewDrag = reviewDragRef.current;
+      if (!reviewDrag || event.pointerId !== reviewDrag.pointerId) return;
+      extendReviewDrag(event.clientX, event.clientY);
+      reviewDragRef.current = null;
+      setIsExtendingReviewRange(false);
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
+      schedulePaint();
+      // A host without ranges keeps the press a click: dragging off the line abandons it.
+      const abandoned =
+        !reviewActions?.canCommentOnRange &&
+        reviewDrag.moved &&
+        rowIndexAtClientY(event.clientY) !== reviewDrag.anchor.rowIndex;
+      if (abandoned) return;
+      reviewActions?.onStartComment(reviewDrag.range.end, reviewRangeStartAnchor(reviewDrag.range));
+    },
+    [extendReviewDrag, reviewActions, rowIndexAtClientY, schedulePaint],
   );
   const pointerUp = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
+      if (reviewDragRef.current) {
+        finishReviewDrag(event);
+        return;
+      }
       const drag = dragRef.current;
       const hit = pointHit(event);
       dragRef.current = null;
@@ -803,11 +950,15 @@ export function DiffSurface(props: DiffSurfaceProps) {
         reviewActions.onStartComment(hit.target);
       }
     },
-    [pointHit, reviewActions, setSelection],
+    [finishReviewDrag, pointHit, reviewActions, setSelection],
   );
   const cancelPointer = useCallback(() => {
     dragRef.current = null;
-  }, []);
+    if (!reviewDragRef.current) return;
+    reviewDragRef.current = null;
+    setIsExtendingReviewRange(false);
+    schedulePaint();
+  }, [schedulePaint]);
   const pointerLeave = useCallback(() => updateActiveHeader(null), [updateActiveHeader]);
   const copy = useCallback(
     (event: React.ClipboardEvent<HTMLDivElement>) => {
@@ -865,12 +1016,22 @@ export function DiffSurface(props: DiffSurfaceProps) {
         selectAll();
         return;
       }
-      if (event.key === "Escape" && selectionRef.current) {
+      if (event.key !== "Escape") return;
+      const reviewDrag = reviewDragRef.current;
+      if (reviewDrag) {
+        event.preventDefault();
+        if (event.currentTarget.hasPointerCapture(reviewDrag.pointerId)) {
+          event.currentTarget.releasePointerCapture(reviewDrag.pointerId);
+        }
+        cancelPointer();
+        return;
+      }
+      if (selectionRef.current) {
         event.preventDefault();
         setSelection(null);
       }
     },
-    [selectAll, setSelection],
+    [cancelPointer, selectAll, setSelection],
   );
   const rootStyle = useMemo<React.CSSProperties>(
     () => ({ ...ROOT_STYLE, background: props.palette.surface }),
@@ -892,10 +1053,6 @@ export function DiffSurface(props: DiffSurfaceProps) {
     }),
     [hoveredAffordance?.left, hoveredAffordance?.top],
   );
-  const addHoveredComment = useCallback(() => {
-    const target = hoveredAffordance?.hit.target;
-    if (target) reviewActions?.onStartComment(target);
-  }, [hoveredAffordance?.hit.target, reviewActions]);
   const canvasStyle = useMemo<React.CSSProperties>(
     () => ({
       ...CANVAS_STYLE,
@@ -922,7 +1079,7 @@ export function DiffSurface(props: DiffSurfaceProps) {
         onContextMenu={prepareContextMenu}
         onCopy={copy}
         onKeyDown={keyDown}
-        style={SCROLL_STYLE}
+        style={isExtendingReviewRange ? REVIEW_RANGE_SCROLL_STYLE : SCROLL_STYLE}
       >
         <div style={contentStyle} onMouseDown={preventDocumentMouseSelection}>
           <canvas ref={canvasRef} data-testid="git-diff-canvas" style={canvasStyle} />
@@ -981,7 +1138,7 @@ export function DiffSurface(props: DiffSurfaceProps) {
       </div>
       <DomOverlayScrollbar scrollContainerRef={scrollRef} onUserScrollUp={noop} />
       {hoveredAffordance?.hit.target && reviewActions ? (
-        <InlineReviewAddButton onPress={addHoveredComment} style={affordanceStyle} />
+        <InlineReviewAddButton onPointerDown={startReviewDrag} style={affordanceStyle} />
       ) : null}
     </div>
   );
@@ -1013,6 +1170,14 @@ export function DiffSurface(props: DiffSurfaceProps) {
       </ContextMenuContent>
     </ContextMenu>
   );
+}
+
+/** A press on the affordance owns the highlight until it ends, even while it covers one line. */
+function paintedReviewRange(
+  drag: { range: ReviewRange } | null,
+  editorRange: ReviewRangeSpan | null,
+): ReviewRangeSpan | null {
+  return drag ? reviewRangeSpan(drag.range) : editorRange;
 }
 
 function StickyHeaderCanvasSlotView({
@@ -1188,6 +1353,10 @@ const SCROLL_STYLE: React.CSSProperties = {
   cursor: "text",
 };
 
+// The captured pointer shows the scroll container's cursor: a range drag grabs lines, it does
+// not place a text caret.
+const REVIEW_RANGE_SCROLL_STYLE: React.CSSProperties = { ...SCROLL_STYLE, cursor: "grabbing" };
+
 function noop(): void {}
 const CONTENT_STYLE: React.CSSProperties = {
   position: "relative",
@@ -1241,6 +1410,7 @@ const CANVAS_STYLE: React.CSSProperties = {
 const AFFORDANCE_STYLE: ViewStyle = {
   position: "absolute",
   zIndex: 5,
+  cursor: "pointer",
 };
 
 function emptyDiffDocumentModel(input: {

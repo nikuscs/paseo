@@ -63,7 +63,7 @@ function LinkMenuHost({
   const open = useStableEvent((link: LinkMenuLink, point: Point) => {
     const subject = describeLink(link);
     if (!subject) return false;
-    if (subject.kind === "link") {
+    if (subject.kind === "link" || subject.kind === "chip") {
       setOpened(subject);
     } else {
       // The menu opens on what the link says and settles on what the host finds.
@@ -97,7 +97,8 @@ export function useLinkMenuLongPress(markdown: string) {
   const onLinkLongPress = useStableEvent(({ url }: { url: string }) => {
     // Nor does it say how the link was written. One that is no `](destination)` was recognized
     // in the text.
-    open?.({ url, sourceType: markdown.includes(`](${url}`) ? "markdown" : "text" }, touch.current);
+    const isMarkdownLink = markdown.includes(`](${url}`) || markdown.includes(`](<${url}>`);
+    open?.({ url, sourceType: isMarkdownLink ? "markdown" : "text" }, touch.current);
   });
   return useMemo(
     () => (isWeb ? null : { onTouchStart, onLinkLongPress }),

@@ -2,6 +2,14 @@ import type { MarkdownStyle } from "react-native-enriched-markdown";
 import type { Theme } from "@/styles/theme";
 import { isWeb } from "@/constants/platform";
 
+// A chip reads as the words around it: no box, only its icon and colour.
+const CHIP_PILL = { paddingHorizontal: 0, paddingVertical: 0, borderRadius: 0, borderWidth: 0 };
+// Paths: no URL scheme but `file:` (a drive letter is not one), not a lone `/command`, not a
+// forge `#12`, not a `#anchor`, and not a bare `www.` autolink.
+// The library tries the longest pattern first, so these beat the catch-all above.
+const FILE_LINK_PATTERN = String.raw`^(?!(?!file:)[a-zA-Z][a-zA-Z0-9+.-]+:)(?!/[A-Za-z][\w:.-]*$)(?!#)(?!www\.)(?!.*#\d+$).+`;
+const COMMAND_LINK_PATTERN = String.raw`^/[A-Za-z][\w:.-]*$`;
+
 // iOS Safari needs the prefix to override the gesture host's selection suppression.
 const WEB_CONTAINER = { userSelect: "text", WebkitUserSelect: "text" } as const;
 
@@ -69,6 +77,51 @@ export function createMarkdownStyles(
         "^(?!https?://).+": {
           color: theme.colors.accentBright,
         },
+        // Reference chips on native: the library draws these as pills, and
+        // `reference-chip/reference-pills.native.tsx` gives each its label and icon. Web
+        // ignores `pill` and draws chips in its link renderer. Setting `fontFamily` keeps
+        // inline-code file paths (e.g. `` `AGENTS.md` ``) in the UI font on native.
+        [FILE_LINK_PATTERN]: {
+          color: theme.colors.chip.file,
+          fontFamily: theme.fontFamily.ui,
+          pill: CHIP_PILL,
+        },
+        [COMMAND_LINK_PATTERN]: {
+          color: theme.colors.chip.command,
+          fontFamily: theme.fontFamily.ui,
+          pill: CHIP_PILL,
+        },
+        "^paseo-tag:agent/.*": {
+          color: theme.colors.chip.agent,
+          fontFamily: theme.fontFamily.ui,
+          pill: CHIP_PILL,
+        },
+        "^paseo-tag:workspace/.*": {
+          color: theme.colors.chip.workspace,
+          fontFamily: theme.fontFamily.ui,
+          pill: CHIP_PILL,
+        },
+        "^paseo-tag:project/.*": {
+          color: theme.colors.chip.workspace,
+          fontFamily: theme.fontFamily.ui,
+          pill: CHIP_PILL,
+        },
+        "^paseo-tag:model/.*": {
+          color: theme.colors.chip.model,
+          fontFamily: theme.fontFamily.ui,
+          pill: CHIP_PILL,
+        },
+        "^paseo-tag:profile/.*": {
+          color: theme.colors.chip.profile,
+          fontFamily: theme.fontFamily.ui,
+          pill: CHIP_PILL,
+        },
+        ...Object.fromEntries(
+          Object.entries(theme.colors.chipBrand).map(([provider, color]) => [
+            `^paseo-tag:model/${provider}(?:%2F.*)?$`,
+            { color, fontFamily: theme.fontFamily.ui, pill: CHIP_PILL },
+          ]),
+        ),
       },
       code: {
         fontFamily: theme.fontFamily.mono === "ui-monospace" && !isWeb ? "" : theme.fontFamily.mono,

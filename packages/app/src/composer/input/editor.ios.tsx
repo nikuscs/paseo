@@ -23,14 +23,14 @@ import type { ComposerBadgeSpec, ComposerTextRange } from "@/composer/mentions";
 import { reportNativeUserActivity } from "@/hooks/native-user-activity";
 import { registerNativeEditor, trackNativeEditorFocus } from "@/keyboard";
 import type { Theme } from "@/styles/theme";
-import { composerLineHeight } from "@/composer/badge-pill";
+import { composerLineHeight } from "@/reference-chip";
 import {
   type ComposerEditorHandle,
   type ComposerEditorProps,
   type ComposerEditorSelection,
 } from "./editor-model";
 import { badgeMemory } from "./badge-memory";
-import { badgeForSnapshot, useBadgeSnapshots } from "./native-badge-snapshots";
+import { badgeForSnapshot, useBadgeSnapshots } from "@/reference-chip/snapshots";
 import {
   badgeTextRanges,
   displayToTextOffset,
@@ -69,7 +69,7 @@ function textAsBadgesMissing(
 
 /**
  * The composer on iOS: a native rich input whose badges are snapshots of the same
- * pill web shows (see `native-badge-snapshots.tsx`). The input speaks HTML in displayed
+ * chip web shows (see `reference-chip/snapshots.tsx`). The input speaks HTML in displayed
  * characters; `native-document.ts` maps that to the text a message sends.
  */
 const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNativeProps>(

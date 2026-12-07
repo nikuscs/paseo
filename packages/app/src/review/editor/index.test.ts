@@ -96,12 +96,32 @@ describe("review editor", () => {
     ]);
   });
 
+  it("saves the first line of a multi-line comment and reopens the comment on the same lines", () => {
+    const storage = memoryWriter();
+    const editor = createReviewEditor("first", storage.writer);
+    editor.start(target, { side: "old", lineNumber: 1 });
+    editor.save("Covers both lines");
+    const saved = storage.comments("first")[0]!;
+    expect(saved).toMatchObject({
+      side: "new",
+      lineNumber: 2,
+      startSide: "old",
+      startLineNumber: 1,
+    });
+    editor.edit(target, saved);
+    expect(editor.getState()!.rangeStart).toEqual({ side: "old", lineNumber: 1 });
+    editor.save("Edited");
+    expect(storage.comments("first")).toMatchObject([
+      { body: "Edited", startSide: "old", startLineNumber: 1 },
+    ]);
+  });
+
   it("rejects empty saves and repeated saves after the editor closes", () => {
     const storage = memoryWriter();
     const editor = createReviewEditor("first", storage.writer);
     editor.start(target);
     editor.save(" \n ");
-    expect(editor.getState()).toEqual({ target, commentId: null, body: "" });
+    expect(editor.getState()).toEqual({ target, rangeStart: null, commentId: null, body: "" });
     expect(storage.comments("first")).toEqual([]);
     editor.save("Saved once");
     editor.save("Duplicate");

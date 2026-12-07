@@ -6,6 +6,7 @@ import { AdaptiveModalSheet } from "@/components/adaptive-modal-sheet";
 import { FormTextInput } from "@/components/ui/form-field";
 import { Button } from "@/components/ui/button";
 import type { InlineReviewActions, InlineReviewEditorState } from "./geometry";
+import { formatReviewLineReference } from "./state";
 
 export function ReviewCommentSheet({
   editor,
@@ -38,7 +39,12 @@ function OpenReviewCommentSheet({
   onChangeBody: (body: string) => void;
 }) {
   const { t } = useTranslation();
-  const context = `${editor.target.filePath} · ${editor.target.side === "old" ? "−" : "+"}${editor.target.lineNumber}`;
+  const context = `${editor.target.filePath} · ${formatReviewLineReference({
+    side: editor.target.side,
+    lineNumber: editor.target.lineNumber,
+    startSide: reviewActions.canCommentOnRange ? editor.rangeStart?.side : undefined,
+    startLineNumber: reviewActions.canCommentOnRange ? editor.rangeStart?.lineNumber : undefined,
+  })}`;
   const header = useMemo(
     () => ({
       title: t("review.comment.label"),

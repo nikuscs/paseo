@@ -56,20 +56,18 @@ function OpenReviewFeedbackAction({
     },
     [model],
   );
+  const sending = state.phase.kind === "sending";
+  const { showsAction } = state;
   const noteStyle = useMemo(
     () => [
       styles.note,
       !isCompact && styles.centered,
       {
-        bottom:
-          bottom +
-          bottomOffset +
-          (isCompact ? 88 : controlHeightForLayout("md", isCompact) + SPACING[4] + SPACING[2]),
+        bottom: bottom + bottomOffset + noteClearance(showsAction, isCompact),
       },
     ],
-    [bottom, bottomOffset, isCompact],
+    [bottom, bottomOffset, isCompact, showsAction],
   );
-  const sending = state.phase.kind === "sending";
   const label = t(sending ? "review.feedback.sending" : "review.feedback.send", {
     count: state.phase.kind === "sending" ? state.phase.commentCount : state.sendableCommentCount,
   });
@@ -82,7 +80,7 @@ function OpenReviewFeedbackAction({
     notice = <Text style={styles.error}>{state.phase.message}</Text>;
   return (
     <>
-      {state.commentCount > 0 ? (
+      {showsAction ? (
         <DropdownMenu
           open={state.phase.kind === "choosing"}
           onOpenChange={onOpenChange}
@@ -120,6 +118,12 @@ function OpenReviewFeedbackAction({
   );
 }
 
+/** The notice sits above the action, or in its place when there is none. */
+function noteClearance(showsAction: boolean, isCompact: boolean): number {
+  if (!showsAction) return SPACING[4];
+  return isCompact ? 88 : controlHeightForLayout("md", isCompact) + SPACING[4] + SPACING[2];
+}
+
 function FeedbackTrigger({
   model,
   label,
@@ -142,16 +146,19 @@ function FeedbackTrigger({
         pointerEvents="box-none"
         style={[styles.wideAction, { bottom: bottomInset + SPACING[4] }]}
       >
-        <Button
-          ref={triggerRef}
-          variant="default"
-          leftIcon={Send}
-          accessibilityLabel={label}
-          disabled={disabled}
-          onPress={press}
-        >
-          {label}
-        </Button>
+        {/* The dimmed disabled button dims against this surface, not the diff below it. */}
+        <View style={styles.wideActionSurface}>
+          <Button
+            ref={triggerRef}
+            variant="default"
+            leftIcon={Send}
+            accessibilityLabel={label}
+            disabled={disabled}
+            onPress={press}
+          >
+            {label}
+          </Button>
+        </View>
       </View>
     );
   }
@@ -248,6 +255,10 @@ export function FeedbackSentMessage({
 
 const styles = StyleSheet.create((theme) => ({
   wideAction: { position: "absolute", left: 0, right: 0, alignItems: "center" },
+  wideActionSurface: {
+    backgroundColor: theme.colors.surface0,
+    borderRadius: theme.borderRadius.full,
+  },
   centered: { alignItems: "center" },
   note: {
     position: "absolute",

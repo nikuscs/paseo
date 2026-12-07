@@ -2502,6 +2502,8 @@ export class VoiceAssistantWebSocketServer {
         providerOptionControls: true,
         entityMetadata: true,
         diffSubscription: true,
+        // COMPAT(reviewCommentRanges): added after v0.20.0, remove gate after 2027-06-07.
+        reviewCommentRanges: true,
         binaryChunkingV1: true,
         ...(this.frameCodecs.length > 0
           ? { frameCodecs: this.frameCodecs.map((codec) => codec.id) }

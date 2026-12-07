@@ -3,11 +3,20 @@ import { z } from "zod";
 export type ReviewDraftMode = "uncommitted" | "base" | "all";
 export type ReviewDraftSide = "old" | "new";
 
+/** One line of one side of a diff. */
+export interface ReviewLineAnchor {
+  side: ReviewDraftSide;
+  lineNumber: number;
+}
+
 export interface ReviewDraftComment {
   id: string;
   filePath: string;
   side: ReviewDraftSide;
   lineNumber: number;
+  /** A comment on several lines ends at `side`/`lineNumber` and starts here. */
+  startSide?: ReviewDraftSide;
+  startLineNumber?: number;
   body: string;
   createdAt: string;
   updatedAt: string;
@@ -28,6 +37,8 @@ export const ReviewDraftCommentSchema: z.ZodType<ReviewDraftComment> = z.strictO
   filePath: z.string(),
   side: z.enum(["old", "new"]),
   lineNumber: z.number().int().positive(),
+  startSide: z.enum(["old", "new"]).optional(),
+  startLineNumber: z.number().int().positive().optional(),
   body: z.string(),
   createdAt: IsoDateTimeSchema,
   updatedAt: IsoDateTimeSchema,
@@ -130,13 +141,22 @@ function applyCommentUpdates(
   if (comment.id !== targetId) {
     return comment;
   }
-  return {
-    id: comment.id,
-    filePath: comment.filePath,
-    side: comment.side,
-    lineNumber: comment.lineNumber,
-    body: updates.body ?? comment.body,
-    createdAt: comment.createdAt,
-    updatedAt,
-  };
+  return { ...comment, body: updates.body ?? comment.body, updatedAt };
+}
+
+export function reviewCommentRangeStart(
+  comment: Pick<ReviewDraftComment, "side" | "startSide" | "startLineNumber">,
+): ReviewLineAnchor | null {
+  if (comment.startLineNumber === undefined) return null;
+  return { side: comment.startSide ?? comment.side, lineNumber: comment.startLineNumber };
+}
+
+/** `+12` for one line of the new side, `−10–+12` for a range that starts on the old side. */
+export function formatReviewLineReference(
+  comment: Pick<ReviewDraftComment, "side" | "lineNumber" | "startSide" | "startLineNumber">,
+): string {
+  const label = (anchor: ReviewLineAnchor) =>
+    `${anchor.side === "old" ? "−" : "+"}${anchor.lineNumber}`;
+  const start = reviewCommentRangeStart(comment);
+  return start ? `${label(start)}–${label(comment)}` : label(comment);
 }

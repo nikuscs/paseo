@@ -145,6 +145,36 @@ describe("shared messages attachments", () => {
     ]);
   });
 
+  it("keeps the first line of a multi-line review comment", () => {
+    const line = { oldLineNumber: null, newLineNumber: 42, type: "add", content: "use(value);" };
+    const comment = {
+      filePath: "src/index.ts",
+      side: "new",
+      lineNumber: 42,
+      startSide: "old",
+      startLineNumber: 40,
+      body: "Guard this.",
+      context: { hunkHeader: "@@ -40,3 +40,4 @@", targetLine: line, lines: [line] },
+    };
+    const parsed = SendAgentMessageRequestSchema.parse({
+      type: "send_agent_message_request",
+      requestId: "req-review-range",
+      agentId: "agent-1",
+      text: "Please address these comments",
+      attachments: [
+        {
+          type: "review",
+          mimeType: "application/paseo-review",
+          cwd: "/tmp/repo",
+          mode: "uncommitted",
+          comments: [comment],
+        },
+      ],
+    });
+
+    expect(parsed.attachments?.[0]).toMatchObject({ comments: [comment] });
+  });
+
   it("drops malformed review attachments while keeping valid attachments", () => {
     const parsed = SendAgentMessageRequestSchema.parse({
       type: "send_agent_message_request",

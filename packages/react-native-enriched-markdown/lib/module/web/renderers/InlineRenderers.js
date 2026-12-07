@@ -146,6 +146,7 @@ function LinkRenderer({
     return /*#__PURE__*/_jsx(CustomLink, {
       link,
       anchorProps,
+      text: extractNodeText(node),
       children: renderChildren(node)
     });
   }

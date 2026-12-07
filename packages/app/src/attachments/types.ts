@@ -134,6 +134,8 @@ export type WorkspaceComposerAttachment =
       attachment: Extract<AgentAttachment, { type: "review" }>;
       reviewDraftKey: string;
       commentCount: number;
+      /** The draft comments this attachment was built from, in the order it lists them. */
+      commentIds?: readonly string[];
     };
 
 export type ComposerAttachment = UserComposerAttachment | WorkspaceComposerAttachment;

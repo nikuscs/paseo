@@ -25,7 +25,7 @@ import { withUnistyles } from "react-native-unistyles";
 import { extractLinkedClipboardMarkdown } from "@/composer/pasted-text.web";
 import { resolveDensity } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
-import { ComposerBadgePill, composerLineHeight } from "@/composer/badge-pill";
+import { composerLineHeight, ReferenceChip, ReferenceChipMenu } from "@/reference-chip";
 import { badgeMemory } from "./badge-memory";
 import { COMPOSER_PADDING_HORIZONTAL, COMPOSER_PADDING_TOP } from "./toolbar-rails";
 import {
@@ -182,7 +182,7 @@ function ComposerBadgeView({ node }: NodeViewProps) {
       className="paseo-composer-badge-wrapper"
       title={formatBadgeTooltip(badge.text)}
     >
-      <ComposerBadgePill badge={badge} />
+      <ReferenceChip badge={badge} />
     </NodeViewWrapper>
   );
 }
@@ -639,9 +639,15 @@ const TiptapEditorInner = forwardRef<ComposerEditorHandle, TiptapEditorInnerProp
     );
 
     return (
-      <div className="paseo-composer-editor-host" style={cssVars} onMouseDown={handleHostMouseDown}>
-        <EditorContent editor={editor} />
-      </div>
+      <ReferenceChipMenu>
+        <div
+          className="paseo-composer-editor-host"
+          style={cssVars}
+          onMouseDown={handleHostMouseDown}
+        >
+          <EditorContent editor={editor} />
+        </div>
+      </ReferenceChipMenu>
     );
   },
 );

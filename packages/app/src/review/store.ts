@@ -9,7 +9,9 @@ import {
   clearReviewInState,
   deleteCommentFromState,
   normalizePersistedState,
+  reviewCommentRangeStart,
   type ReviewDraftComment,
+  type ReviewLineAnchor,
   type ReviewDraftMode,
   type ReviewDraftSide,
   type ReviewDraftStoreState,
@@ -22,7 +24,12 @@ import { buildNumberedDiffHunks, type NumberedDiffLine } from "@/utils/diff-layo
 import type { AgentAttachment } from "@getpaseo/protocol/messages";
 import { createValidatedPersistStorage } from "@/storage/validated-persist-storage";
 
-export type { ReviewDraftComment, ReviewDraftMode, ReviewDraftSide } from "@/review/state";
+export type {
+  ReviewDraftComment,
+  ReviewDraftMode,
+  ReviewDraftSide,
+  ReviewLineAnchor,
+} from "@/review/state";
 
 // v2 dropped the legacy persisted activeModesByScope field.
 const STORE_VERSION = 2;
@@ -51,6 +58,11 @@ export interface BuildReviewAttachmentSnapshotInput {
   baseRef?: string | null;
   comments: readonly ReviewDraftComment[];
   diffFiles: readonly ParsedDiffFile[];
+  /**
+   * Whether the host marks every line of a multi-line comment. A host that does not would
+   * read the wider context as plain context, so it gets the comment on its last line alone.
+   */
+  rangesSupported: boolean;
 }
 
 export type ReviewDraftCommentInput = Omit<ReviewDraftComment, "id" | "createdAt" | "updatedAt"> &
@@ -117,6 +129,9 @@ function createDraftComment(input: ReviewDraftCommentInput): ReviewDraftComment 
     filePath: input.filePath,
     side: input.side,
     lineNumber: input.lineNumber,
+    ...(input.startLineNumber === undefined
+      ? {}
+      : { startSide: input.startSide ?? input.side, startLineNumber: input.startLineNumber }),
     body: input.body,
     createdAt: input.createdAt ?? now,
     updatedAt: input.updatedAt ?? input.createdAt ?? now,
@@ -171,9 +186,22 @@ function toContextLine(line: NumberedDiffLine): ReviewAttachmentContextLine | nu
   };
 }
 
-function findTarget(input: { comment: ReviewDraftComment; diffFiles: readonly ParsedDiffFile[] }): {
+function findLineIndex(lines: readonly NumberedDiffLine[], anchor: ReviewLineAnchor): number {
+  return lines.findIndex((line) => {
+    const cell = anchor.side === "old" ? line.oldCell : line.newCell;
+    return cell?.lineNumber === anchor.lineNumber;
+  });
+}
+
+function findTarget(input: {
+  comment: ReviewDraftComment;
+  diffFiles: readonly ParsedDiffFile[];
+  rangesSupported: boolean;
+}): {
   hunkHeader: string;
   hunkLines: NumberedDiffLine[];
+  /** First line of the comment; equals `targetIndex` unless the range still resolves in this hunk. */
+  startIndex: number;
   targetIndex: number;
   targetLine: NumberedDiffLine;
 } | null {
@@ -182,16 +210,16 @@ function findTarget(input: { comment: ReviewDraftComment; diffFiles: readonly Pa
     return null;
   }
 
+  const rangeStart = input.rangesSupported ? reviewCommentRangeStart(input.comment) : null;
   for (const hunk of buildNumberedDiffHunks(file)) {
-    const targetIndex = hunk.lines.findIndex((line) => {
-      const cell = input.comment.side === "old" ? line.oldCell : line.newCell;
-      return cell?.lineNumber === input.comment.lineNumber;
-    });
+    const targetIndex = findLineIndex(hunk.lines, input.comment);
     const targetLine = hunk.lines[targetIndex];
     if (targetLine) {
+      const startIndex = rangeStart ? findLineIndex(hunk.lines, rangeStart) : -1;
       return {
         hunkHeader: hunk.hunkHeader,
         hunkLines: hunk.lines,
+        startIndex: startIndex >= 0 && startIndex < targetIndex ? startIndex : targetIndex,
         targetIndex,
         targetLine,
       };
@@ -205,11 +233,13 @@ export function buildReviewAttachmentSnapshot(
   input: BuildReviewAttachmentSnapshotInput,
 ): ReviewComposerAttachment | null {
   const comments: ReviewAttachment["comments"] = [];
+  const commentIds: string[] = [];
 
   for (const draftComment of input.comments) {
     const target = findTarget({
       comment: draftComment,
       diffFiles: input.diffFiles,
+      rangesSupported: input.rangesSupported,
     });
     if (!target) {
       continue;
@@ -220,17 +250,21 @@ export function buildReviewAttachmentSnapshot(
       continue;
     }
 
-    const contextStart = Math.max(0, target.targetIndex - CONTEXT_RADIUS);
+    const contextStart = Math.max(0, target.startIndex - CONTEXT_RADIUS);
     const contextEnd = Math.min(target.hunkLines.length, target.targetIndex + CONTEXT_RADIUS + 1);
     const lines = target.hunkLines
       .slice(contextStart, contextEnd)
       .map(toContextLine)
       .filter((line): line is ReviewAttachmentContextLine => line !== null);
 
+    const rangeStart =
+      target.startIndex < target.targetIndex ? reviewCommentRangeStart(draftComment) : null;
+    commentIds.push(draftComment.id);
     comments.push({
       filePath: draftComment.filePath,
       side: draftComment.side,
       lineNumber: draftComment.lineNumber,
+      ...(rangeStart ? { startSide: rangeStart.side, startLineNumber: rangeStart.lineNumber } : {}),
       body: draftComment.body,
       context: {
         hunkHeader: target.hunkHeader,
@@ -257,6 +291,7 @@ export function buildReviewAttachmentSnapshot(
     kind: "review",
     reviewDraftKey: input.reviewDraftKey,
     commentCount: comments.length,
+    commentIds,
     attachment,
   };
 }
@@ -305,6 +340,7 @@ export function useReviewAttachmentSnapshot(input: {
   cwd: string;
   mode: ReviewDraftMode;
   baseRef?: string | null;
+  rangesSupported: boolean;
 }): ReviewComposerAttachment | null {
   const comments = useReviewDraftComments(input.key);
   return useMemo(
@@ -316,8 +352,17 @@ export function useReviewAttachmentSnapshot(input: {
         baseRef: input.baseRef,
         comments,
         diffFiles: input.diffFiles,
+        rangesSupported: input.rangesSupported,
       }),
-    [comments, input.key, input.cwd, input.mode, input.baseRef, input.diffFiles],
+    [
+      comments,
+      input.key,
+      input.cwd,
+      input.mode,
+      input.baseRef,
+      input.diffFiles,
+      input.rangesSupported,
+    ],
   );
 }
 
@@ -343,7 +388,7 @@ export function clearSentReviewDraftComments(input: {
 export function saveReviewDraftComment(input: {
   key: string;
   id: string | null;
-  comment: Pick<ReviewDraftComment, "filePath" | "side" | "lineNumber" | "body">;
+  comment: ReviewDraftCommentInput;
 }): void {
   const store = useReviewDraftStore.getState();
   if (input.id && store.drafts[input.key]?.some((comment) => comment.id === input.id)) {
@@ -355,6 +400,8 @@ export function saveReviewDraftComment(input: {
         filePath: input.comment.filePath,
         side: input.comment.side,
         lineNumber: input.comment.lineNumber,
+        startSide: input.comment.startSide,
+        startLineNumber: input.comment.startLineNumber,
         body: input.comment.body,
       },
     });

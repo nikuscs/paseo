@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { paintWebViewport } from "./paint.web";
+import type { ReviewRangeSpan } from "./review-range";
 import type { DiffCell, DiffDocumentModel, DiffLineRow, DiffPalette, DiffSelection } from "./types";
 
 describe("web diff text shaping", () => {
@@ -77,6 +78,7 @@ describe("web diff text shaping", () => {
       viewportHeight: 100,
       horizontalOffsets: new Map(),
       selection: null,
+      reviewRange: null,
       devicePixelRatio: 1,
       activeHeaderPath: null,
     });
@@ -127,6 +129,7 @@ describe("web diff text shaping", () => {
       viewportHeight: 100,
       horizontalOffsets: new Map(),
       selection: null,
+      reviewRange: null,
       activeHeaderPath: null,
       devicePixelRatio: 1,
     });
@@ -172,6 +175,7 @@ describe("web diff text shaping", () => {
       viewportHeight: 100,
       horizontalOffsets: new Map(),
       selection: null,
+      reviewRange: null,
       activeHeaderPath: null,
       devicePixelRatio: 1,
     });
@@ -237,6 +241,7 @@ describe("web diff text shaping", () => {
       viewportHeight: 100,
       horizontalOffsets: new Map(),
       selection: null,
+      reviewRange: null,
       activeHeaderPath: null,
       devicePixelRatio: 1,
     });
@@ -293,11 +298,58 @@ interface Rectangle {
   height: number;
 }
 
+describe("web diff review range", () => {
+  const span: ReviewRangeSpan = {
+    path: "src/selection.ts",
+    hunkIndex: 0,
+    startLineIndex: 0,
+    endLineIndex: 1,
+    side: "new",
+  };
+  const tint = (model: DiffDocumentModel, reviewRange: ReviewRangeSpan) =>
+    paintedFills(model, { selection: null, reviewRange }, palette.selection).map(
+      ({ x, y, width, height }) => ({ x, y, width, height }),
+    );
+
+  it("tints the whole line, gutter included, with an edge marker", () => {
+    expect(tint(createSelectionModel("unified"), span)).toEqual([
+      { x: 0, y: 0, width: 2, height: 18 },
+      { x: 0, y: 0, width: 200, height: 18 },
+    ]);
+  });
+
+  it("tints only the column a one-sided split range lives in", () => {
+    expect(tint(createSelectionModel("split"), span)).toEqual([
+      { x: 100, y: 0, width: 2, height: 18 },
+      { x: 100, y: 0, width: 100, height: 18 },
+    ]);
+    expect(tint(createSelectionModel("split"), { ...span, side: null })).toHaveLength(4);
+  });
+
+  it("leaves lines outside the range alone", () => {
+    expect(
+      tint(createSelectionModel("unified"), { ...span, startLineIndex: 2, endLineIndex: 4 }),
+    ).toEqual([]);
+    expect(tint(createSelectionModel("unified"), { ...span, path: "src/other.ts" })).toEqual([]);
+  });
+});
+
 interface SelectionPaint extends Rectangle {
   clip: Rectangle | null;
 }
 
 function paintSelection(model: DiffDocumentModel, selection: DiffSelection): SelectionPaint[] {
+  return paintedFills(model, { selection, reviewRange: null }, palette.selection);
+}
+
+function paintedFills(
+  model: DiffDocumentModel,
+  {
+    selection,
+    reviewRange,
+  }: { selection: DiffSelection | null; reviewRange: ReviewRangeSpan | null },
+  color: string,
+): SelectionPaint[] {
   const paints: SelectionPaint[] = [];
   const clipStack: Array<Rectangle | null> = [];
   let fillStyle = "";
@@ -307,7 +359,7 @@ function paintSelection(model: DiffDocumentModel, selection: DiffSelection): Sel
     setTransform() {},
     clearRect() {},
     fillRect(x: number, y: number, width: number, height: number) {
-      if (fillStyle === palette.selection) {
+      if (fillStyle === color) {
         paints.push({ x, y, width, height, clip: currentClip });
       }
     },
@@ -350,6 +402,7 @@ function paintSelection(model: DiffDocumentModel, selection: DiffSelection): Sel
     viewportHeight: 100,
     horizontalOffsets: new Map([["src/selection.ts", 50]]),
     selection,
+    reviewRange,
     activeHeaderPath: null,
     devicePixelRatio: 1,
   });

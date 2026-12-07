@@ -357,7 +357,9 @@ function reviewActionsForFirstAddition(): NonNullable<
   };
   return {
     commentsByTarget: new Map(),
-    editor: { target, commentId: null, body: "" },
+    editor: { target, rangeStart: null, commentId: null, body: "" },
+    openEditor: null,
+    canCommentOnRange: false,
     onStartComment() {},
     onChangeEditorBody() {},
     onCancelEditor() {},

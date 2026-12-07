@@ -12,6 +12,7 @@ import Pencil from "lucide-react-native/icons/pencil";
 import Plus from "lucide-react-native/icons/plus";
 import Trash2 from "lucide-react-native/icons/trash";
 import {
+  type PointerEvent,
   Pressable,
   type PressableStateCallbackType,
   Text,
@@ -34,6 +35,7 @@ import {
   saveReviewDraftComment,
   type ReviewDraftComment,
 } from "./store";
+import { formatReviewLineReference, reviewCommentRangeStart } from "./state";
 import { buildReviewableDiffTargetKey, type ReviewableDiffTarget } from "@/utils/diff-layout";
 import {
   INLINE_REVIEW_EDITOR_HEIGHT,
@@ -79,24 +81,28 @@ function InlineReviewAddIcon({ style, testID }: { style?: StyleProp<ViewStyle>; 
   );
 }
 
+/**
+ * The hover affordance on a diff line. It reports the press itself, not a completed click:
+ * the surface starts a comment on release and may extend it over more lines while the
+ * pointer stays down.
+ */
 export function InlineReviewAddButton({
-  onPress,
+  onPointerDown,
   style,
 }: {
-  onPress: () => void;
+  onPointerDown: (event: PointerEvent) => void;
   style?: StyleProp<ViewStyle>;
 }) {
   const { t } = useTranslation();
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t("review.comment.add")}
-      hitSlop={SMALL_ACTION_HIT_SLOP}
-      onPress={onPress}
+    <View
+      role="button"
+      aria-label={t("review.comment.add")}
+      onPointerDown={onPointerDown}
       style={[styles.gutterActionVisual, style]}
     >
       <ThemedPlus size={16} strokeWidth={2.4} uniProps={accentForegroundIconColorMapping} />
-    </Pressable>
+    </View>
   );
 }
 
@@ -119,11 +125,13 @@ const reviewEditors = createReviewEditorScope({
 export function useInlineReviewController(input: {
   reviewDraftKey: string;
   presentation?: string;
+  canCommentOnRange?: boolean;
 }): InlineReviewActions & {
   sheetEditor: InlineReviewEditorState | null;
   onChangeEditorBody: (body: string) => void;
 } {
   const isCompact = useIsCompactFormFactor();
+  const canCommentOnRange = input.canCommentOnRange ?? false;
   const reviewComments = useReviewDraftComments(input.reviewDraftKey);
   const commentsByTarget = useMemo(
     () => groupInlineReviewCommentsByTarget(reviewComments),
@@ -139,6 +147,8 @@ export function useInlineReviewController(input: {
       commentsByTarget,
       editor: isCompact ? null : editor,
       sheetEditor: isCompact ? editor : null,
+      openEditor: editor,
+      canCommentOnRange,
       onChangeEditorBody: model.setBody,
       onStartComment: model.start,
       onEditComment: model.edit,
@@ -146,7 +156,7 @@ export function useInlineReviewController(input: {
       onSaveEditor: model.save,
       onDeleteComment: model.delete,
     }),
-    [commentsByTarget, editor, isCompact, model],
+    [canCommentOnRange, commentsByTarget, editor, isCompact, model],
   );
 }
 
@@ -284,6 +294,16 @@ export function InlineReviewThread({
   const editorElement = editor ? (
     <InlineReviewEditor
       key={editingCommentId ?? "new"}
+      rangeLabel={
+        editor.rangeStart && reviewActions.canCommentOnRange
+          ? formatReviewLineReference({
+              side: editor.target.side,
+              lineNumber: editor.target.lineNumber,
+              startSide: editor.rangeStart.side,
+              startLineNumber: editor.rangeStart.lineNumber,
+            })
+          : undefined
+      }
       body={editor.body}
       onChangeBody={reviewActions.onChangeEditorBody}
       onCancel={reviewActions.onCancelEditor}
@@ -312,6 +332,7 @@ export function InlineReviewThread({
             key={comment.id}
             comment={comment}
             reviewTarget={reviewTarget}
+            showsRange={reviewActions.canCommentOnRange}
             onEditComment={reviewActions.onEditComment}
             onDeleteComment={reviewActions.onDeleteComment}
           />
@@ -325,11 +346,14 @@ export function InlineReviewThread({
 function CommentRow({
   comment,
   reviewTarget,
+  showsRange,
   onEditComment,
   onDeleteComment,
 }: {
   comment: ReviewDraftComment;
   reviewTarget: ReviewableDiffTarget;
+  /** A host without ranges receives the comment on its last line, so it reads as that. */
+  showsRange: boolean;
   onEditComment: (target: ReviewableDiffTarget, comment: ReviewDraftComment) => void;
   onDeleteComment: (id: string) => void;
 }) {
@@ -346,6 +370,11 @@ function CommentRow({
 
   return (
     <View style={styles.commentBlock}>
+      {showsRange && reviewCommentRangeStart(comment) ? (
+        <Text style={styles.commentRange} testID={`review-comment-range-${comment.id}`}>
+          {formatReviewLineReference(comment)}
+        </Text>
+      ) : null}
       <Text style={styles.commentBody} numberOfLines={2}>
         {comment.body}
       </Text>
@@ -392,12 +421,15 @@ export function getInlineReviewThreadViewportStyle({
 }
 
 export function InlineReviewEditor({
+  rangeLabel,
   body,
   onChangeBody,
   onCancel,
   onSave,
   testID,
 }: {
+  /** The lines a multi-line comment covers. */
+  rangeLabel?: string;
   body: string;
   onChangeBody: (body: string) => void;
   onCancel: () => void;
@@ -463,6 +495,11 @@ export function InlineReviewEditor({
         inputStyle={styles.editorInput}
       />
       <View style={styles.editorActions}>
+        {rangeLabel ? (
+          <Text style={styles.editorRange} testID={testID ? `${testID}-range` : undefined}>
+            {rangeLabel}
+          </Text>
+        ) : null}
         <Button
           accessibilityLabel={t("review.comment.cancelAccessibility")}
           testID={testID ? `${testID}-cancel` : undefined}
@@ -541,6 +578,12 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     gap: theme.spacing[2],
   },
+  commentRange: {
+    flexShrink: 0,
+    color: theme.colors.foregroundMuted,
+    fontFamily: theme.fontFamily.mono,
+    fontSize: theme.fontSize.sm,
+  },
   commentBody: {
     flex: 1,
     minWidth: 0,
@@ -592,6 +635,13 @@ const styles = StyleSheet.create((theme) => ({
   editorInput: {
     fontSize: theme.fontSize.content,
     lineHeight: theme.fontSize.content * 1.4,
+  },
+  editorRange: {
+    flex: 1,
+    minWidth: 0,
+    color: theme.colors.foregroundMuted,
+    fontFamily: theme.fontFamily.mono,
+    fontSize: theme.fontSize.sm,
   },
   editorActions: {
     flexDirection: "row",

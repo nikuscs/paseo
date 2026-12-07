@@ -3,9 +3,9 @@ import { Platform, type StyleProp, type TextStyle } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useAgentSkillNames } from "@/agent-commands";
 import { AppearanceText } from "@/appearance/text";
-import { ComposerBadgePill, composerLineHeight } from "@/composer/badge-pill";
 import { badgeMemory } from "@/composer/input/badge-memory";
 import { isWeb } from "@/constants/platform";
+import { composerLineHeight, ReferenceChip, ReferenceChipMenu } from "@/reference-chip";
 import {
   badgeSpecFromTag,
   parseMentionSegments,
@@ -90,7 +90,7 @@ export const MentionText = memo(function MentionText({
     }
     offset += segment.raw.length;
     return (
-      <ComposerBadgePill
+      <ReferenceChip
         key={key}
         badge={sentBadge(segment, serverId, knownBadges)}
         style={inlineBadgeStyle()}
@@ -105,14 +105,16 @@ export const MentionText = memo(function MentionText({
     })
     .join("");
   return (
-    <AppearanceText
-      selectable
-      style={style}
-      dataSet={dataSet}
-      accessibilityLabel={accessibilityLabel}
-    >
-      {children}
-    </AppearanceText>
+    <ReferenceChipMenu>
+      <AppearanceText
+        selectable
+        style={style}
+        dataSet={dataSet}
+        accessibilityLabel={accessibilityLabel}
+      >
+        {children}
+      </AppearanceText>
+    </ReferenceChipMenu>
   );
 });
 

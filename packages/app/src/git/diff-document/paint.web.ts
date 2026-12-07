@@ -20,6 +20,7 @@ import {
   formatDiffCount,
 } from "@/git/file-header-presentation";
 import { reviewBackgroundPaint, reviewDividerHeight, reviewGapTop } from "./review-paint";
+import { isCellInReviewRange, type ReviewRangeSpan } from "./review-range";
 import type {
   DiffCell,
   DiffDocumentModel,
@@ -33,6 +34,8 @@ import type {
 } from "./types";
 
 const CODE_LEFT_PADDING = 8;
+const REVIEW_RANGE_TINT_ALPHA = 0.16;
+const REVIEW_RANGE_EDGE_WIDTH = 2;
 
 export interface PaintWebViewportInput {
   context: CanvasRenderingContext2D;
@@ -46,6 +49,8 @@ export interface PaintWebViewportInput {
   viewportHeight: number;
   horizontalOffsets: ReadonlyMap<string, number>;
   selection: DiffSelection | null;
+  /** Lines of the multi-line comment being selected or written. */
+  reviewRange: ReviewRangeSpan | null;
   activeHeaderPath: string | null;
   devicePixelRatio: number;
   paintTop?: number;
@@ -284,6 +289,23 @@ function paintLine(
       );
     }
     if (!cell) return;
+    if (
+      input.reviewRange &&
+      isCellInReviewRange({
+        span: input.reviewRange,
+        row: input.row,
+        cell,
+        layout: input.model.layout,
+      })
+    ) {
+      const textHeight = input.row.height - input.row.reviewHeight;
+      input.context.save();
+      input.context.fillStyle = input.palette.selection;
+      input.context.fillRect(x, input.y, REVIEW_RANGE_EDGE_WIDTH, textHeight);
+      input.context.globalAlpha = REVIEW_RANGE_TINT_ALPHA;
+      input.context.fillRect(x, input.y, columnWidth, textHeight);
+      input.context.restore();
+    }
     input.context.fillStyle = input.palette.border;
     input.context.fillRect(x + file.gutterWidth, input.y, 1, reviewDividerHeight(input.row.height));
     if (cell.lineNumber !== null) {

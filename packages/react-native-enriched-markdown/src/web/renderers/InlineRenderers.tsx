@@ -102,6 +102,7 @@ function LinkRenderer({
       <CustomLink
         link={link}
         anchorProps={anchorProps}
+        text={extractNodeText(node)}
       >
         {renderChildren(node)}
       </CustomLink>

@@ -113,6 +113,8 @@ function buildReviewActions(overrides: Partial<InlineReviewActions> = {}): Inlin
   return {
     commentsByTarget: new Map(),
     editor: null,
+    openEditor: null,
+    canCommentOnRange: false,
     onStartComment: vi.fn(),
     onEditComment: vi.fn(),
     onCancelEditor: vi.fn(),
@@ -156,7 +158,13 @@ describe("useInlineReviewController", () => {
     );
 
     act(() => result.current.onStartComment(reviewTarget));
-    expect(result.current.editor).toEqual({ target: reviewTarget, commentId: null, body: "" });
+    expect(result.current.editor).toEqual({
+      target: reviewTarget,
+      rangeStart: null,
+      commentId: null,
+      body: "",
+    });
+    expect(result.current.openEditor).toBe(result.current.editor);
 
     act(() => result.current.onSaveEditor(" first comment "));
     const savedComment = useReviewDraftStore.getState().drafts[firstKey]?.[0];
@@ -174,6 +182,7 @@ describe("useInlineReviewController", () => {
     act(() => result.current.onEditComment(reviewTarget, savedComment));
     expect(result.current.editor).toEqual({
       target: reviewTarget,
+      rangeStart: null,
       commentId: savedComment?.id,
       body: "first comment",
     });
@@ -194,6 +203,23 @@ describe("useInlineReviewController", () => {
     act(() => result.current.onStartComment(reviewTarget));
     rerender({ reviewDraftKey: secondKey });
     expect(result.current.editor).toBeNull();
+  });
+
+  it("starts a comment on several lines and saves where it begins", () => {
+    const reviewTarget = target();
+    const reviewDraftKey = "review:range";
+    const { result } = renderHook(() =>
+      useInlineReviewController({ reviewDraftKey, canCommentOnRange: true }),
+    );
+    expect(result.current.canCommentOnRange).toBe(true);
+
+    act(() => result.current.onStartComment(reviewTarget, { side: "old", lineNumber: 1 }));
+    expect(result.current.openEditor?.rangeStart).toEqual({ side: "old", lineNumber: 1 });
+
+    act(() => result.current.onSaveEditor("both lines"));
+    expect(useReviewDraftStore.getState().drafts[reviewDraftKey]).toMatchObject([
+      { side: "new", lineNumber: 2, startSide: "old", startLineNumber: 1, body: "both lines" },
+    ]);
   });
 });
 
@@ -229,7 +255,7 @@ describe("git diff inline review helpers", () => {
     const rightComment = comment();
     const actions = buildReviewActions({
       commentsByTarget: groupInlineReviewCommentsByTarget([rightComment]),
-      editor: { target: rightTarget, commentId: null, body: "" },
+      editor: { target: rightTarget, rangeStart: null, commentId: null, body: "" },
     });
 
     const rowState = getSplitInlineReviewThreadState({
@@ -246,7 +272,7 @@ describe("git diff inline review helpers", () => {
   it("includes thread padding in the inline editor height", () => {
     const reviewTarget = target();
     const actions = buildReviewActions({
-      editor: { target: reviewTarget, commentId: null, body: "" },
+      editor: { target: reviewTarget, rangeStart: null, commentId: null, body: "" },
     });
 
     expect(getInlineReviewThreadState({ reviewTarget, reviewActions: actions })?.height).toBe(148);
@@ -444,6 +470,50 @@ describe("InlineReviewThread", () => {
     expect(actions.onEditComment).toHaveBeenCalledWith(reviewTarget, draftComment);
     fireEvent.click(getByTestId("review-comment-delete-comment-1"));
     expect(actions.onDeleteComment).toHaveBeenCalledWith("comment-1");
+  });
+
+  it("shows the selected lines in the editor of a multi-line comment", () => {
+    const reviewTarget = target();
+    const editor = { target: reviewTarget, commentId: null, body: "" };
+    const thread = (rangeStart: { side: "old" | "new"; lineNumber: number } | null) => (
+      <InlineReviewThread
+        reviewTarget={reviewTarget}
+        reviewActions={buildReviewActions({
+          canCommentOnRange: true,
+          editor: { ...editor, rangeStart },
+        })}
+        height={160}
+      />
+    );
+
+    const { getByTestId, queryByTestId, rerender } = render(thread({ side: "new", lineNumber: 1 }));
+    expect(getByTestId("inline-review-editor-range").textContent).toBe("+1–+2");
+    rerender(thread(null));
+    expect(queryByTestId("inline-review-editor-range")).toBeNull();
+  });
+
+  it("labels only the comments that cover several lines", () => {
+    const reviewTarget = target();
+    const single = comment();
+    const ranged = comment({ id: "comment-2", startSide: "old", startLineNumber: 1 });
+    const thread = (canCommentOnRange: boolean) => (
+      <InlineReviewThread
+        reviewTarget={reviewTarget}
+        reviewActions={buildReviewActions({
+          canCommentOnRange,
+          commentsByTarget: groupInlineReviewCommentsByTarget([single, ranged]),
+        })}
+        height={160}
+      />
+    );
+    const { getByTestId, queryByTestId, rerender } = render(thread(true));
+
+    expect(queryByTestId("review-comment-range-comment-1")).toBeNull();
+    expect(getByTestId("review-comment-range-comment-2").textContent).toBe("−1–+2");
+
+    // A host without ranges gets the comment on its last line, so it reads as one line.
+    rerender(thread(false));
+    expect(queryByTestId("review-comment-range-comment-2")).toBeNull();
   });
 });
 

@@ -23,6 +23,7 @@ import { useToast } from "@/contexts/toast-context";
 import { openUrlInWorkspaceBrowser } from "@/desktop/browser/open-url-in-workspace";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 import { openExternalUrl } from "@/utils/open-external-url";
+import { ReferenceActionMenuContent } from "@/reference-chip";
 import { useWorkspaceFileActions, WorkspaceFileActionItems } from "@/workspace/file-actions";
 import type { OpenedLink } from "./types";
 
@@ -36,7 +37,13 @@ const ThemedExternalLink = withUnistyles(ExternalLink);
 const ThemedCopy = withUnistyles(Copy);
 
 export function LinkMenuSurface({ link }: { link: OpenedLink }): ReactElement {
-  return link.kind === "link" ? <UrlLinkMenu link={link} /> : <PathLinkMenu link={link} />;
+  if (link.kind === "link") return <UrlLinkMenu link={link} />;
+  if (link.kind === "chip") {
+    return (
+      <ReferenceActionMenuContent target={link.target} serverId={link.serverId} testID={TEST_ID} />
+    );
+  }
+  return <PathLinkMenu link={link} />;
 }
 
 function UrlLinkMenu({ link }: { link: Extract<OpenedLink, { kind: "link" }> }): ReactElement {
@@ -104,7 +111,10 @@ function PathLinkMenu({ link }: { link: Extract<OpenedLink, { kind: "path" }> })
     // Chosen before the host has answered, an action waits for the real path.
     run: () =>
       void lookup.then((found) => {
-        if (!found) return inspection.reportNotFound();
+        if (!found) {
+          if (id === "copy-path") return fileActions.copyPath(shown.path);
+          return inspection.reportNotFound();
+        }
         return fileActions
           .actionsFor(found.path, found.kind)
           .find((action) => action.id === id)

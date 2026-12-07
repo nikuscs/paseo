@@ -385,9 +385,12 @@ describe("diff document model", () => {
               lineType: "remove",
               content: "const oldValue = '👨‍👩‍👧‍👦';",
             },
+            rangeStart: null,
             body: "",
             commentId: null,
           },
+          openEditor: null,
+          canCommentOnRange: false,
           onStartComment() {},
           onChangeEditorBody() {},
           onCancelEditor() {},
@@ -891,7 +894,9 @@ function reviewActionsWithEditor(
 ): NonNullable<BuildDiffDocumentModelInput["reviewActions"]> {
   return {
     commentsByTarget: new Map(),
-    editor: target ? { target, body: "", commentId: null } : null,
+    editor: target ? { target, rangeStart: null, body: "", commentId: null } : null,
+    openEditor: null,
+    canCommentOnRange: false,
     onStartComment() {},
     onChangeEditorBody() {},
     onCancelEditor() {},

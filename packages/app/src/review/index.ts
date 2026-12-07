@@ -11,6 +11,7 @@ export {
   type ReviewDraftComment,
   type ReviewDraftMode,
   type ReviewDraftSide,
+  type ReviewLineAnchor,
 } from "./store";
 
 export {
@@ -33,6 +34,8 @@ export {
 } from "./surface";
 
 export { ReviewCommentSheet } from "./comment-sheet";
+export { ReviewRangeSelectionBar } from "./range-selection-bar";
+export { formatReviewLineReference } from "./state";
 
 export { useReviewFeedback } from "./feedback/use-feedback";
 export { ReviewFeedbackAction } from "./feedback/surface";

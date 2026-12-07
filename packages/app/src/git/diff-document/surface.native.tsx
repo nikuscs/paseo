@@ -19,7 +19,11 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { InlineReviewThread } from "@/review";
+import * as Haptics from "expo-haptics";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { supportsTouchHaptics } from "@/constants/touch-timing";
+import { formatReviewLineReference, InlineReviewThread, ReviewRangeSelectionBar } from "@/review";
+import { SPACING } from "@/styles/theme";
 import { useKeyboardShift } from "@/keyboard/shift";
 import { inlineUnistylesStyle } from "@/styles/unistyles-inline-style";
 import { DocumentFileHeader } from "./document-file-header";
@@ -29,6 +33,15 @@ import {
   resolveVisibleFileSections,
 } from "./header-layout";
 import { hitTestDiffBodyPoint } from "./native-hit-testing";
+import {
+  reviewRangeForDrag,
+  reviewRangeRectangles,
+  reviewRangeSpanForEditor,
+  reviewRangeStartAnchor,
+  reviewSelectionSpan,
+  type ReviewRange,
+  type ReviewRangeSpan,
+} from "./review-range";
 import { retainDiffViewport } from "./viewport";
 import { HorizontalScroll } from "./horizontal-scroll.native";
 import {
@@ -76,6 +89,20 @@ import type {
 const AnimatedScrollView = createAnimatedComponent(ScrollView);
 const SYSTEM_MONO = "monospace";
 const CODE_LEFT_PADDING = 8;
+const TAP_MOVE_TOLERANCE = 10;
+const TAP_MAX_DURATION_MS = 500;
+const RANGE_LONG_PRESS_MS = 400;
+const REVIEW_RANGE_TINT_OPACITY = 0.16;
+const REVIEW_RANGE_EDGE_WIDTH = 2;
+
+/**
+ * Lines being picked for one comment. A vertical drag already scrolls on touch, so a
+ * long press picks the first line and later taps move the other end.
+ */
+interface ReviewRangeSelection {
+  anchor: { rowIndex: number; cellIndex: number };
+  range: ReviewRange;
+}
 
 export function DiffSurface(props: DiffSurfaceProps) {
   const { t } = useTranslation();
@@ -109,6 +136,12 @@ export function DiffSurface(props: DiffSurfaceProps) {
     [family, typography.size],
   );
   const reviewActions = props.mode.kind === "working" ? props.mode.reviewActions : undefined;
+  const [rangeSelection, setRangeSelection] = useState<ReviewRangeSelection | null>(null);
+  const { bottom: safeAreaBottom } = useSafeAreaInsets();
+  // Row indexes belong to one layout of one set of files.
+  useEffect(() => {
+    setRangeSelection(null);
+  }, [props.collapsedFilePaths, props.displayPreferences.layout, props.files]);
   const model = useMemo(() => {
     const dependencies = [
       props.displayPreferences.layout,
@@ -269,6 +302,28 @@ export function DiffSurface(props: DiffSurfaceProps) {
     }),
     [contentInsetBottom, model.height, viewport.height],
   );
+  const openReviewEditor = reviewActions?.openEditor ?? null;
+  const canCommentOnRange = reviewActions?.canCommentOnRange === true;
+  // An editor opened another way (editing a saved comment) takes over from a selection in
+  // progress, and a host without ranges has none to finish.
+  useEffect(() => {
+    if (openReviewEditor || !canCommentOnRange) setRangeSelection(null);
+  }, [canCommentOnRange, openReviewEditor]);
+  const reviewRange = useMemo(() => {
+    if (!canCommentOnRange) return null;
+    return rangeSelection
+      ? reviewSelectionSpan(rangeSelection.range)
+      : reviewRangeSpanForEditor(model, openReviewEditor);
+  }, [canCommentOnRange, model, openReviewEditor, rangeSelection]);
+  const cancelRangeSelection = useCallback(() => setRangeSelection(null), []);
+  const commentOnRangeSelection = useCallback(() => {
+    if (!rangeSelection || !reviewActions) return;
+    setRangeSelection(null);
+    reviewActions.onStartComment(
+      rangeSelection.range.end,
+      reviewRangeStartAnchor(rangeSelection.range),
+    );
+  }, [rangeSelection, reviewActions]);
   return (
     <View style={[styles.root, { backgroundColor: props.palette.surface }]} onLayout={layout}>
       <AnimatedScrollView
@@ -304,6 +359,13 @@ export function DiffSurface(props: DiffSurfaceProps) {
             onSelectPath={props.onSelectPath}
           />
         ))}
+        {reviewRange ? (
+          <NativeReviewRangeHighlight
+            model={model}
+            span={reviewRange}
+            color={props.palette.selection}
+          />
+        ) : null}
         {interactionFiles.map((file) => (
           <NativeFileBody
             key={`${file.path}:body`}
@@ -311,13 +373,63 @@ export function DiffSurface(props: DiffSurfaceProps) {
             model={model}
             mode={props.mode}
             horizontalOffsets={horizontalOffsets}
+            rangeSelection={rangeSelection}
+            onRangeSelectionChange={setRangeSelection}
           />
         ))}
         <NativeReviewOverlays model={model} mode={props.mode} />
         <Animated.View pointerEvents="none" style={keyboardSpacerStyle} />
       </AnimatedScrollView>
+      {rangeSelection ? (
+        <ReviewRangeSelectionBar
+          label={formatReviewLineReference({
+            side: rangeSelection.range.end.side,
+            lineNumber: rangeSelection.range.end.lineNumber,
+            startSide: reviewRangeStartAnchor(rangeSelection.range)?.side,
+            startLineNumber: reviewRangeStartAnchor(rangeSelection.range)?.lineNumber,
+          })}
+          bottom={(contentInsetBottom || safeAreaBottom) + SPACING[4]}
+          onCancel={cancelRangeSelection}
+          onComment={commentOnRangeSelection}
+        />
+      ) : null}
     </View>
   );
+}
+
+function NativeReviewRangeHighlight({
+  model,
+  span,
+  color,
+}: {
+  model: DiffDocumentModel;
+  span: ReviewRangeSpan;
+  color: string;
+}) {
+  const rectangles = useMemo(() => reviewRangeRectangles(model, span), [model, span]);
+  return rectangles.map((rectangle) => (
+    <View
+      key={`${rectangle.x}:${rectangle.y}`}
+      pointerEvents="none"
+      testID="git-diff-review-range"
+      style={inlineUnistylesStyle<ViewStyle>({
+        position: "absolute",
+        top: rectangle.y,
+        left: rectangle.x,
+        width: rectangle.width,
+        height: rectangle.height,
+        zIndex: 4,
+      })}
+    >
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: color, opacity: REVIEW_RANGE_TINT_OPACITY },
+        ]}
+      />
+      <View style={[styles.reviewRangeEdge, { backgroundColor: color }]} />
+    </View>
+  ));
 }
 
 function NativeCanvasSlabLayer({
@@ -441,47 +553,120 @@ function NativeFileBody({
   model,
   mode,
   horizontalOffsets,
+  rangeSelection,
+  onRangeSelectionChange,
 }: {
   file: DiffFileSection;
   model: DiffDocumentModel;
   mode: DiffSurfaceProps["mode"];
   horizontalOffsets: SharedValue<DiffHorizontalOffsets>;
+  rangeSelection: ReviewRangeSelection | null;
+  onRangeSelectionChange: (selection: ReviewRangeSelection | null) => void;
 }) {
-  const touchRef = useRef<{ x: number; y: number; startedAt: number; moved: boolean } | null>(null);
+  const touchRef = useRef<{
+    x: number;
+    y: number;
+    startedAt: number;
+    moved: boolean;
+    longPressed: boolean;
+  } | null>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reviewActions = mode.kind === "working" ? mode.reviewActions : undefined;
-  const touchStart = useCallback((event: GestureResponderEvent) => {
-    touchRef.current = {
-      x: event.nativeEvent.pageX,
-      y: event.nativeEvent.pageY,
-      startedAt: Date.now(),
-      moved: false,
-    };
+  const canCommentOnRange = reviewActions?.canCommentOnRange === true;
+  const hitAt = useCallback(
+    (locationX: number, locationY: number) =>
+      hitTestDiffBodyPoint({
+        model,
+        file,
+        locationX,
+        locationY,
+        horizontalOffset: horizontalOffsetForPath(horizontalOffsets.value, file.path),
+      }),
+    [file, horizontalOffsets, model],
+  );
+  // The long press resolves after a delay, against the diff as it is then.
+  const hitAtRef = useRef(hitAt);
+  hitAtRef.current = hitAt;
+  const clearLongPress = useCallback(() => {
+    if (longPressTimerRef.current === null) return;
+    clearTimeout(longPressTimerRef.current);
+    longPressTimerRef.current = null;
   }, []);
-  const touchMove = useCallback((event: GestureResponderEvent) => {
-    const touch = touchRef.current;
-    if (
-      touch &&
-      Math.hypot(event.nativeEvent.pageX - touch.x, event.nativeEvent.pageY - touch.y) > 10
-    ) {
-      touch.moved = true;
-    }
-  }, []);
+  useEffect(() => clearLongPress, [clearLongPress]);
+  const touchStart = useCallback(
+    (event: GestureResponderEvent) => {
+      // A second finger is a scroll or a pinch, never a tap or a long press on a line.
+      if (event.nativeEvent.touches.length > 1) {
+        touchRef.current = null;
+        clearLongPress();
+        return;
+      }
+      const touch = {
+        x: event.nativeEvent.pageX,
+        y: event.nativeEvent.pageY,
+        startedAt: Date.now(),
+        moved: false,
+        longPressed: false,
+      };
+      touchRef.current = touch;
+      clearLongPress();
+      if (!canCommentOnRange) return;
+      const { locationX, locationY } = event.nativeEvent;
+      longPressTimerRef.current = setTimeout(() => {
+        longPressTimerRef.current = null;
+        if (touchRef.current !== touch || touch.moved) return;
+        const hit = hitAtRef.current(locationX, locationY);
+        if (hit?.kind !== "cell" || !hit.target) return;
+        touch.longPressed = true;
+        if (supportsTouchHaptics) void Haptics.selectionAsync().catch(() => {});
+        onRangeSelectionChange({
+          anchor: { rowIndex: hit.position.rowIndex, cellIndex: hit.position.cellIndex },
+          range: { start: hit.target, end: hit.target },
+        });
+      }, RANGE_LONG_PRESS_MS);
+    },
+    [canCommentOnRange, clearLongPress, onRangeSelectionChange],
+  );
+  const touchMove = useCallback(
+    (event: GestureResponderEvent) => {
+      const touch = touchRef.current;
+      if (
+        touch &&
+        Math.hypot(event.nativeEvent.pageX - touch.x, event.nativeEvent.pageY - touch.y) >
+          TAP_MOVE_TOLERANCE
+      ) {
+        touch.moved = true;
+        clearLongPress();
+      }
+    },
+    [clearLongPress],
+  );
   const touchEnd = useCallback(
     (event: GestureResponderEvent) => {
       const touch = touchRef.current;
       touchRef.current = null;
-      if (!touch || touch.moved || Date.now() - touch.startedAt > 500 || !reviewActions) return;
-      const hit = hitTestDiffBodyPoint({
-        model,
-        file,
-        locationX: event.nativeEvent.locationX,
-        locationY: event.nativeEvent.locationY,
-        horizontalOffset: horizontalOffsetForPath(horizontalOffsets.value, file.path),
-      });
-      if (hit?.kind === "cell" && hit.target) reviewActions.onStartComment(hit.target);
+      clearLongPress();
+      if (!touch || touch.moved || touch.longPressed || !reviewActions) return;
+      if (Date.now() - touch.startedAt > TAP_MAX_DURATION_MS) return;
+      const hit = hitAt(event.nativeEvent.locationX, event.nativeEvent.locationY);
+      if (hit?.kind !== "cell") return;
+      if (rangeSelection) {
+        const range = reviewRangeForDrag({
+          model,
+          anchor: rangeSelection.anchor,
+          focusRowIndex: hit.position.rowIndex,
+        });
+        if (range) onRangeSelectionChange({ anchor: rangeSelection.anchor, range });
+        return;
+      }
+      if (hit.target) reviewActions.onStartComment(hit.target);
     },
-    [file, horizontalOffsets, model, reviewActions],
+    [clearLongPress, hitAt, model, onRangeSelectionChange, rangeSelection, reviewActions],
   );
+  const touchCancel = useCallback(() => {
+    touchRef.current = null;
+    clearLongPress();
+  }, [clearLongPress]);
   return (
     <View
       testID={`diff-file-${file.fileIndex}-body`}
@@ -496,6 +681,7 @@ function NativeFileBody({
       onTouchStart={touchStart}
       onTouchMove={touchMove}
       onTouchEnd={touchEnd}
+      onTouchCancel={touchCancel}
     >
       {!file.isCollapsed && !model.wrapLines ? (
         <HorizontalScroll file={file} offsets={horizontalOffsets} />
@@ -685,5 +871,12 @@ function NativeSlabCode({
 
 const styles = StyleSheet.create({
   root: { flex: 1, minHeight: 0, position: "relative", overflow: "hidden" },
+  reviewRangeEdge: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: REVIEW_RANGE_EDGE_WIDTH,
+  },
   scroll: { backgroundColor: "transparent" },
 });

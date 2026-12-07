@@ -3,25 +3,34 @@ import { File, Paths } from "expo-file-system";
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import { View, type LayoutChangeEvent } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
-import { ComposerBadgePill } from "@/composer/badge-pill";
 import type { ComposerBadgeSpec } from "@/composer/mentions";
-import type { NativeBadgeImage } from "./native-document";
+import type { NativeBadgeImage } from "@/composer/input/native-document";
+import { ReferenceChip } from "./chip";
+import { ReferenceChipIcon } from "./icon";
 
 /**
- * Snapshots of composer badges for the native rich input, which lays images out inline but
- * cannot host views. Each badge renders offscreen as the same `ComposerBadgePill` web shows,
- * and Skia captures it into a PNG in the cache folder. Snapshots are keyed by the badge and by
- * everything that changes how a pill looks (theme, font size and family), and the image URI
- * identifies the badge when the editor's HTML is parsed back.
+ * Snapshots of reference chips for native text, which lays images out inline but cannot host
+ * views. The iOS composer captures whole chips (the same `ReferenceChip` web shows); native
+ * markdown captures only the icon, since its link pill draws the label itself. Each one renders
+ * offscreen and Skia captures it into a PNG in the cache folder. Snapshots are keyed by the
+ * badge, the part and everything that changes how it looks (theme, font size and family), and
+ * the image URI identifies the badge when the editor's HTML is parsed back.
  */
+
+/** What a snapshot shows: the whole chip, or only its icon at `ICON_SNAPSHOT_SIZE`. */
+export type SnapshotPart = "chip" | "icon";
+
+/** Icons are captured large and scaled down by the text that shows them, so they stay sharp. */
+const ICON_SNAPSHOT_SIZE = 32;
 
 const imagesByKey = new Map<string, NativeBadgeImage>();
 const badgesByUri = new Map<string, ComposerBadgeSpec>();
 const pendingByKey = new Map<string, Promise<NativeBadgeImage>>();
 
-function snapshotKey(look: string, badge: ComposerBadgeSpec): string {
+function snapshotKey(look: string, part: SnapshotPart, badge: ComposerBadgeSpec): string {
   return JSON.stringify([
     look,
+    part,
     badge.kind,
     badge.label,
     badge.text,
@@ -49,12 +58,13 @@ function nextFrame(): Promise<void> {
 
 interface SnapshotRequest {
   key: string;
+  part: SnapshotPart;
   badge: ComposerBadgeSpec;
   resolve: (image: NativeBadgeImage) => void;
   reject: (error: unknown) => void;
 }
 
-function SnapshotPill({
+function SnapshotView({
   request,
   onDone,
 }: {
@@ -75,8 +85,8 @@ function SnapshotPill({
           await nextFrame();
           await nextFrame();
           const image = await makeImageFromView(ref);
-          if (!image) throw new Error("Composer badge snapshot returned no image");
-          const file = new File(Paths.cache, `composer-badge-${hashKey(request.key)}.png`);
+          if (!image) throw new Error("Reference chip snapshot returned no image");
+          const file = new File(Paths.cache, `reference-chip-${hashKey(request.key)}.png`);
           file.write(image.encodeToBytes());
           // The native input sizes images in whole points.
           request.resolve({ uri: file.uri, width: Math.ceil(width), height: Math.round(height) });
@@ -91,7 +101,13 @@ function SnapshotPill({
   );
   return (
     <View onLayout={handleLayout} collapsable={false}>
-      <ComposerBadgePill ref={ref} badge={request.badge} />
+      <View ref={ref} collapsable={false} style={styles.capture}>
+        {request.part === "icon" ? (
+          <ReferenceChipIcon badge={request.badge} size={ICON_SNAPSHOT_SIZE} />
+        ) : (
+          <ReferenceChip badge={request.badge} />
+        )}
+      </View>
     </View>
   );
 }
@@ -112,8 +128,8 @@ export function badgeForSnapshot(uri: string): ComposerBadgeSpec | undefined {
   return badgesByUri.get(uri);
 }
 
-/** `look` names everything that changes how a pill renders; a new look takes new snapshots. */
-export function useBadgeSnapshots(look: string): BadgeSnapshots {
+/** `look` names everything that changes how a chip renders; a new look takes new snapshots. */
+export function useBadgeSnapshots(look: string, part: SnapshotPart = "chip"): BadgeSnapshots {
   const [requests, setRequests] = useState<readonly SnapshotRequest[]>([]);
   // Captures this editor hosts. They can't finish once it unmounts, so they fail then instead of
   // leaving a pending snapshot that every later editor would wait on.
@@ -128,21 +144,21 @@ export function useBadgeSnapshots(look: string): BadgeSnapshots {
 
   const missing = useCallback(
     (badges: readonly ComposerBadgeSpec[]) =>
-      badges.filter((badge) => !imagesByKey.has(snapshotKey(look, badge))),
-    [look],
+      badges.filter((badge) => !imagesByKey.has(snapshotKey(look, part, badge))),
+    [look, part],
   );
 
   const ensure = useCallback(
     async (badges: readonly ComposerBadgeSpec[]) => {
       await Promise.all(
         badges.map((badge) => {
-          const key = snapshotKey(look, badge);
+          const key = snapshotKey(look, part, badge);
           const cached = imagesByKey.get(key);
           if (cached) return cached;
           let pending = pendingByKey.get(key);
           if (!pending) {
             pending = new Promise<NativeBadgeImage>((resolve, reject) => {
-              const request: SnapshotRequest = { key, badge, resolve, reject };
+              const request: SnapshotRequest = { key, part, badge, resolve, reject };
               ownRequestsRef.current.add(request);
               setRequests((current) => [...current, request]);
             }).then(
@@ -163,16 +179,16 @@ export function useBadgeSnapshots(look: string): BadgeSnapshots {
         }),
       );
     },
-    [look],
+    [look, part],
   );
 
   const image = useCallback(
     (badge: ComposerBadgeSpec) => {
-      const cached = imagesByKey.get(snapshotKey(look, badge));
-      if (!cached) throw new Error(`No snapshot for composer badge ${badge.text}`);
+      const cached = imagesByKey.get(snapshotKey(look, part, badge));
+      if (!cached) throw new Error(`No snapshot for reference chip ${badge.text}`);
       return cached;
     },
-    [look],
+    [look, part],
   );
 
   const removeRequest = useCallback((key: string) => {
@@ -185,7 +201,7 @@ export function useBadgeSnapshots(look: string): BadgeSnapshots {
   const renderer = (
     <View pointerEvents="none" style={styles.offscreen} accessibilityElementsHidden>
       {requests.map((request) => (
-        <SnapshotPill key={request.key} request={request} onDone={removeRequest} />
+        <SnapshotView key={request.key} request={request} onDone={removeRequest} />
       ))}
     </View>
   );
@@ -200,5 +216,8 @@ const styles = StyleSheet.create({
     top: 0,
     left: -10000,
     alignItems: "flex-start",
+  },
+  capture: {
+    alignSelf: "flex-start",
   },
 });

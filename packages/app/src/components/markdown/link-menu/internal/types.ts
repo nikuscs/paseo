@@ -3,6 +3,7 @@ import type {
   AssistantFileLinkPath,
   AssistantFileLinkSource,
 } from "@/assistant-file-links";
+import type { ChipActionTarget } from "@/reference-chip";
 
 export interface Point {
   x: number;
@@ -27,6 +28,7 @@ export type LinkMenuLinkKind = "web" | "external-protocol" | "internal";
 /** What a link in Markdown leads to. */
 export type LinkMenuSubject =
   | { kind: "link"; linkKind: LinkMenuLinkKind; url: string; workspace: LinkMenuWorkspace | null }
+  | { kind: "chip"; target: ChipActionTarget; serverId: string | null }
   | {
       kind: "path";
       source: AssistantFileLinkSource;
@@ -36,6 +38,7 @@ export type LinkMenuSubject =
 
 export type OpenedLink =
   | Extract<LinkMenuSubject, { kind: "link" }>
+  | Extract<LinkMenuSubject, { kind: "chip" }>
   | (Extract<LinkMenuSubject, { kind: "path" }> & {
       lookup: Promise<AssistantFileLinkPath | null>;
       /** Null while the host is being asked, and when nothing matches. */

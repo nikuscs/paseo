@@ -1402,6 +1402,9 @@ export const ReviewAttachmentCommentSchema = z.object({
   filePath: z.string(),
   side: z.enum(["old", "new"]),
   lineNumber: z.number().int().positive(),
+  // A comment on several lines ends at `side`/`lineNumber` and starts here.
+  startSide: z.enum(["old", "new"]).optional(),
+  startLineNumber: z.number().int().positive().optional(),
   body: z.string(),
   context: z.object({
     hunkHeader: z.string(),
@@ -4523,6 +4526,8 @@ export const ServerInfoStatusPayloadSchema = z
         providerOptionControls: z.boolean().optional(),
         entityMetadata: z.boolean().optional(),
         diffSubscription: z.boolean().optional(),
+        // COMPAT(reviewCommentRanges): added after v0.20.0, remove gate after 2027-06-07.
+        reviewCommentRanges: z.boolean().optional(),
         binaryChunkingV1: z.boolean().optional(),
         // COMPAT(frameCodecs): added in v0.20.0, keep optional while older daemons omit frame codecs.
         frameCodecs: z.array(z.string().min(1)).optional(),

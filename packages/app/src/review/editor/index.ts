@@ -1,12 +1,15 @@
 import type { ReviewableDiffTarget } from "@/utils/diff-layout";
 import type { InlineReviewEditorState } from "../geometry";
-import type { ReviewDraftComment } from "../state";
+import { reviewCommentRangeStart, type ReviewDraftComment, type ReviewLineAnchor } from "../state";
 
 export interface ReviewCommentWriter {
   saveComment: (input: {
     key: string;
     id: string | null;
-    comment: Pick<ReviewDraftComment, "filePath" | "side" | "lineNumber" | "body">;
+    comment: Pick<
+      ReviewDraftComment,
+      "filePath" | "side" | "lineNumber" | "startSide" | "startLineNumber" | "body"
+    >;
   }) => void;
   deleteComment: (input: { key: string; id: string }) => void;
 }
@@ -35,9 +38,15 @@ function buildReviewEditor(key: string, writer: ReviewCommentWriter, onUnused: (
         });
       };
     },
-    start: (target: ReviewableDiffTarget) => publish({ target, commentId: null, body: "" }),
+    start: (target: ReviewableDiffTarget, rangeStart: ReviewLineAnchor | null = null) =>
+      publish({ target, rangeStart, commentId: null, body: "" }),
     edit: (target: ReviewableDiffTarget, comment: ReviewDraftComment) =>
-      publish({ target, commentId: comment.id, body: comment.body }),
+      publish({
+        target,
+        rangeStart: reviewCommentRangeStart(comment),
+        commentId: comment.id,
+        body: comment.body,
+      }),
     setBody: (body: string) => {
       if (editor) publish({ ...editor, body });
     },
@@ -52,6 +61,8 @@ function buildReviewEditor(key: string, writer: ReviewCommentWriter, onUnused: (
           filePath: editor.target.filePath,
           side: editor.target.side,
           lineNumber: editor.target.lineNumber,
+          startSide: editor.rangeStart?.side,
+          startLineNumber: editor.rangeStart?.lineNumber,
           body: trimmedBody,
         },
       });

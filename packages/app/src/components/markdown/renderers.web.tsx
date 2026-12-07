@@ -19,13 +19,20 @@ import { buildInternalLinkRoute } from "@getpaseo/protocol/internal-link";
 import { classifyLink } from "@getpaseo/protocol/link-classification";
 import { parseFileProtocolUrl } from "@/assistant-file-links/parse";
 import { useFileLink } from "@/assistant-file-links";
-import { MARKDOWN_COPY_RECOGNIZED_LINK_ATTRIBUTE } from "@/assistant-selection-copy/markup";
+import {
+  MARKDOWN_COPY_RECOGNIZED_LINK_ATTRIBUTE,
+  MARKDOWN_COPY_SOURCE_CODE_ATTRIBUTE,
+  MARKDOWN_COPY_SOURCE_TEXT_ATTRIBUTE,
+} from "@/assistant-selection-copy/markup";
 import { getIsElectron } from "@/constants/platform";
 import { useForgeShorthand } from "@/git/forge-shorthand";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { HighlightedCodeBlock } from "@/components/highlighted-code-block";
 import type { Theme } from "@/styles/theme";
 import { useStableEvent } from "@/hooks/use-stable-event";
+import { describeLinkReference } from "@/reference-chip";
+import { InlineReferenceChip } from "@/reference-chip/inline-chip.web";
+import { useMarkdownReferences } from "@/reference-chip/markdown-context";
 import { useOpenLinkMenu } from "./link-menu";
 import { MermaidFence } from "./fence/mermaid";
 import { isRecognizedLink, markdownLinkSource } from "./source";
@@ -90,7 +97,7 @@ function resolveWebAnchorHref(rawHref: string | undefined): string | undefined {
   return rawHref;
 }
 
-function InteractiveWebLink({ link, anchorProps, children }: LinkRendererProps) {
+function InteractiveWebLink({ link, anchorProps, text, children }: LinkRendererProps) {
   const forgeShorthand = useForgeShorthand();
   // A forge reference like `#12` carries its web URL so hover, copy and new-tab opens work.
   const forgeUrl = link.sourceType === "text" ? forgeShorthand?.resolve(link.url) : null;
@@ -99,6 +106,20 @@ function InteractiveWebLink({ link, anchorProps, children }: LinkRendererProps) 
   );
   const tooltip = forgeUrl ?? tooltipPath;
   const resolvedHref = resolveWebAnchorHref(forgeUrl ?? anchorProps.href);
+  const references = useMarkdownReferences();
+  const linkText = text ?? link.url;
+  const reference = useMemo(
+    () =>
+      references && !forgeUrl
+        ? describeLinkReference({
+            url: link.url,
+            sourceType: link.sourceType,
+            text: linkText,
+            ...references,
+          })
+        : null,
+    [references, forgeUrl, link.url, link.sourceType, linkText],
+  );
   const [hovered, setHovered] = useState(false);
   const handleMouseEnter = useCallback(() => setHovered(true), []);
   const handleMouseLeave = useCallback(() => setHovered(false), []);
@@ -112,13 +133,17 @@ function InteractiveWebLink({ link, anchorProps, children }: LinkRendererProps) 
   );
   // Selection copy pastes a link Paseo recognized as the text the reply showed.
   const recognized = isRecognizedLink(link);
-  const copyAnchorProps = useMemo(
-    () =>
-      recognized
-        ? { ...anchorProps, [MARKDOWN_COPY_RECOGNIZED_LINK_ATTRIBUTE]: "true" }
-        : anchorProps,
-    [anchorProps, recognized],
-  );
+  const copyAnchorProps = useMemo(() => {
+    if (!recognized) return anchorProps;
+    const marked = { ...anchorProps, [MARKDOWN_COPY_RECOGNIZED_LINK_ATTRIBUTE]: "true" };
+    // A chip may show the words shorter; a selection still copies them as the reply wrote them.
+    if (!reference) return marked;
+    return {
+      ...marked,
+      [MARKDOWN_COPY_SOURCE_TEXT_ATTRIBUTE]: linkText,
+      ...(link.sourceType === "inline-code" ? { [MARKDOWN_COPY_SOURCE_CODE_ATTRIBUTE]: "" } : {}),
+    };
+  }, [anchorProps, recognized, reference, linkText, link.sourceType]);
   const openLinkMenu = useOpenLinkMenu();
   const handleContextMenu = useStableEvent((event: MouseEvent) => {
     const point = { x: event.pageX, y: event.pageY };
@@ -126,8 +151,9 @@ function InteractiveWebLink({ link, anchorProps, children }: LinkRendererProps) 
     event.preventDefault();
     event.stopPropagation();
   });
+  const content = reference ? <InlineReferenceChip badge={reference} /> : children;
   if (resolvedHref === undefined) {
-    return <span style={anchorStyle}>{children}</span>;
+    return <span style={anchorStyle}>{content}</span>;
   }
   const anchor = (
     <a
@@ -138,7 +164,7 @@ function InteractiveWebLink({ link, anchorProps, children }: LinkRendererProps) 
       onMouseLeave={handleMouseLeave}
       onContextMenu={handleContextMenu}
     >
-      {children}
+      {content}
     </a>
   );
   return (

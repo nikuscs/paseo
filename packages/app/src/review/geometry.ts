@@ -1,6 +1,6 @@
 import type { ReviewableDiffTarget } from "@/utils/diff-layout";
 import { buildReviewableDiffTargetKey } from "@/utils/diff-layout";
-import type { ReviewDraftComment } from "./store";
+import type { ReviewDraftComment, ReviewLineAnchor } from "./store";
 
 export const INLINE_REVIEW_COMMENT_HEIGHT = 72;
 export const INLINE_REVIEW_EDITOR_HEIGHT = 132;
@@ -8,7 +8,10 @@ export const INLINE_REVIEW_GAP = 6;
 export const INLINE_REVIEW_VERTICAL_PADDING = 8;
 
 export interface InlineReviewEditorState {
+  /** The line the thread sits under: the last line of a multi-line comment. */
   target: ReviewableDiffTarget;
+  /** First line of a multi-line comment. */
+  rangeStart: ReviewLineAnchor | null;
   commentId: string | null;
   body: string;
 }
@@ -16,7 +19,11 @@ export interface InlineReviewEditorState {
 export interface InlineReviewActions {
   commentsByTarget: ReadonlyMap<string, ReviewDraftComment[]>;
   editor: InlineReviewEditorState | null;
-  onStartComment: (target: ReviewableDiffTarget) => void;
+  /** The editor being written in, wherever it is presented. Diff surfaces highlight its lines. */
+  openEditor: InlineReviewEditorState | null;
+  /** The host renders multi-line comments, so a surface may offer a way to select them. */
+  canCommentOnRange: boolean;
+  onStartComment: (target: ReviewableDiffTarget, rangeStart?: ReviewLineAnchor | null) => void;
   onEditComment: (target: ReviewableDiffTarget, comment: ReviewDraftComment) => void;
   onCancelEditor: () => void;
   onChangeEditorBody: (body: string) => void;

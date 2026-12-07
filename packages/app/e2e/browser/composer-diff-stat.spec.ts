@@ -477,7 +477,9 @@ test.describe("send review feedback", () => {
     }
   });
 
-  test("zero open agent tabs retain feedback with a disabled reason", async ({ page }) => {
+  test("zero open agent tabs retain feedback and explain the missing send action", async ({
+    page,
+  }) => {
     const workspace = await seedChangedAgent("review-feedback-zero-");
     try {
       await test.step("Close the agent tab while keeping the review", async () => {
@@ -485,7 +487,7 @@ test.describe("send review feedback", () => {
         await addSavedReview(page, "Keep until an agent is opened");
         await closeAgentTab(page, workspace.agentId);
       });
-      await test.step("The disabled action explains why in wide and compact layouts", async () => {
+      await test.step("The notice replaces the action in wide and compact layouts", async () => {
         await expectFeedbackUnavailable(page);
         await captureFeedback(page, "zero-wide");
         await showCompactLayout(page);
@@ -707,7 +709,7 @@ async function closeAgentTab(page: Page, agentId: string) {
   await expect(page.getByTestId(`workspace-tab-agent_${agentId}`)).toHaveCount(0);
 }
 async function expectFeedbackUnavailable(page: Page) {
-  await expect(page.getByRole("button", { name: "Send feedback (1)", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Send feedback (1)", exact: true })).toHaveCount(0);
   await expect(
     page.getByText("Open an agent tab in this workspace to send feedback.", { exact: true }),
   ).toBeVisible();
