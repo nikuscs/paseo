@@ -3242,6 +3242,9 @@ export const ja: TranslationResources = {
         contentWidthWide: "ワイド",
         contentWidthFull: "全幅",
         contentWidthCustom: "カスタム幅 · {{width}} px",
+        separatorLines: "区切り線",
+        separatorLinesHint:
+          "ヘッダーとタブの下、ペインの間、サイドバーのセクション間、エクスプローラーのバー間の線",
       },
       syntax: {
         title: "構文ハイライト",

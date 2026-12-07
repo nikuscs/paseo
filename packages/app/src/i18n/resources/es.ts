@@ -3285,6 +3285,9 @@ export const es: TranslationResources = {
         contentWidthWide: "Ancho",
         contentWidthFull: "Completo",
         contentWidthCustom: "Ancho personalizado · {{width}} px",
+        separatorLines: "Líneas separadoras",
+        separatorLinesHint:
+          "Líneas bajo el encabezado y las pestañas, entre paneles, entre las secciones de la barra lateral y entre las barras del explorador",
       },
       syntax: {
         title: "Sintaxis",

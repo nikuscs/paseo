@@ -26,6 +26,7 @@ import {
 } from "react-native";
 import { EditingTextInput as TextInput } from "@/components/ui/text-input";
 import { StyleSheet, useUnistyles, withUnistyles } from "react-native-unistyles";
+import { hiddenSeparatorStyles, useSeparatorLines } from "@/components/separator-lines";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { isWeb } from "@/constants/platform";
@@ -1447,6 +1448,7 @@ interface FileExplorerPaneContentProps {
 function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
   const { theme } = useUnistyles();
   const { t } = useTranslation();
+  const separatorLines = useSeparatorLines();
   const {
     error,
     isCompact,
@@ -1665,7 +1667,7 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
             ) : (
               <FlatList
                 ref={treeListRef}
-                style={styles.treeList}
+                style={[styles.treeList, !separatorLines && hiddenSeparatorStyles.fadeTop]}
                 data={listRows}
                 renderItem={renderTreeRow}
                 keyExtractor={listRowKeyExtractor}

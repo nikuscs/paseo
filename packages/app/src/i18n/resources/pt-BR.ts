@@ -3264,6 +3264,9 @@ export const ptBR: TranslationResources = {
         contentWidthWide: "Largo",
         contentWidthFull: "Total",
         contentWidthCustom: "Largura personalizada · {{width}} px",
+        separatorLines: "Linhas separadoras",
+        separatorLinesHint:
+          "Linhas abaixo do cabeçalho e das abas, entre painéis, entre as seções da barra lateral e entre as barras do explorador",
       },
       syntax: {
         title: "Sintaxe",

@@ -36,6 +36,7 @@ import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from "react-nativ
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
+import { hiddenSeparatorStyles, useSeparatorLines } from "@/components/separator-lines";
 import { TitlebarDragSurface } from "@/components/desktop/titlebar-drag-surface";
 import { SidebarCloseButton } from "@/components/headers/sidebar-close-button";
 import {
@@ -459,6 +460,7 @@ function SidebarFooter({
   handleOpenHostSettings: (serverId: string) => void;
   onBeforeNavigate?: () => void;
 }) {
+  const separatorLines = useSeparatorLines();
   const newAgentKeys = useShortcutKeys("paseo/project.open");
   const settingsKeys = useShortcutKeys("paseo/settings.toggle");
   const isCompactLayout = useIsCompactFormFactor();
@@ -526,7 +528,10 @@ function SidebarFooter({
   // Actions that don't fit move behind a caret before Settings.
   return (
     <UsageSidebarRoot>
-      <View style={styles.footerContainer} testID="sidebar-footer">
+      <View
+        style={[styles.footerContainer, !separatorLines && hiddenSeparatorStyles.top]}
+        testID="sidebar-footer"
+      >
         <SidebarFooterRows onBeforeNavigate={onBeforeNavigate} />
         <View
           style={styles.sidebarFooter}
@@ -884,9 +889,11 @@ function DesktopSidebar({
     () => [staticStyles.desktopSidebar, resizeAnimatedStyle],
     [resizeAnimatedStyle],
   );
+  const separatorLines = useSeparatorLines();
   const desktopSidebarBorderStyle = useMemo(
     () => [
       styles.desktopSidebarBorder(divisionLayout !== null),
+      !separatorLines && hiddenSeparatorStyles.right,
       {
         flex: 1,
         paddingTop: insetsTop,
@@ -894,7 +901,7 @@ function DesktopSidebar({
         paddingLeft: resolveDesktopSidebarInsetLeft({ overlay, safeAreaLeft: insets.left }),
       },
     ],
-    [insetsTop, insets.bottom, insets.left, overlay, divisionLayout],
+    [insetsTop, insets.bottom, insets.left, overlay, divisionLayout, separatorLines],
   );
   const inTopBand = useTopBand() !== null;
   // Windows and Linux draw their window controls top-right, so the sidebar has no chrome

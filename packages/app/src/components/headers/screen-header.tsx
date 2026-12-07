@@ -12,6 +12,7 @@ import {
 } from "@/constants/layout";
 import { WindowChromeSafeArea } from "@/utils/desktop-window";
 import { TitlebarDragSurface } from "@/components/desktop/titlebar-drag-surface";
+import { hiddenSeparatorStyles, useSeparatorLines } from "@/components/separator-lines";
 
 interface ScreenHeaderProps {
   left?: ReactNode;
@@ -45,7 +46,15 @@ export function ScreenHeader({
     () => [styles.inner, { paddingTop: insets.top + topPadding }],
     [insets.top, topPadding],
   );
-  const rowStyle = useMemo(() => [styles.row, borderless && styles.borderless], [borderless]);
+  const separatorLines = useSeparatorLines();
+  const rowStyle = useMemo(
+    () => [
+      styles.row,
+      borderless && styles.borderless,
+      !separatorLines && hiddenSeparatorStyles.bottom,
+    ],
+    [borderless, separatorLines],
+  );
   const leftCombinedStyle = useMemo(() => [styles.left, leftStyle], [leftStyle]);
   const rightCombinedStyle = useMemo(() => [styles.right, rightStyle], [rightStyle]);
 

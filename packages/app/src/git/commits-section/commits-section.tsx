@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { Pressable, Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
+import { hiddenSeparatorStyles, useSeparatorLines } from "@/components/separator-lines";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import { useCheckoutCommitsQuery, type CheckoutCommitsQueryResult } from "@/git/use-commits-query";
@@ -90,6 +91,7 @@ export function CommitsSection({
 }: CommitsSectionProps) {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
+  const separatorLines = useSeparatorLines();
   const query = useCheckoutCommitsQuery({
     serverId,
     cwd,
@@ -105,8 +107,12 @@ export function CommitsSection({
     [collapsed],
   );
   const containerStyle = useMemo(
-    () => [styles.container, { paddingBottom: insets.bottom }],
-    [insets.bottom],
+    () => [
+      styles.container,
+      !separatorLines && hiddenSeparatorStyles.top,
+      { paddingBottom: insets.bottom },
+    ],
+    [insets.bottom, separatorLines],
   );
 
   if (query.status === "unsupported") {

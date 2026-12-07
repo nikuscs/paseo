@@ -3286,6 +3286,9 @@ export const fr: TranslationResources = {
         contentWidthWide: "Large",
         contentWidthFull: "Pleine largeur",
         contentWidthCustom: "Largeur personnalisée · {{width}} px",
+        separatorLines: "Lignes de séparation",
+        separatorLinesHint:
+          "Lignes sous l'en-tête et les onglets, entre les volets, entre les sections de la barre latérale et entre les barres de l'explorateur",
       },
       syntax: {
         title: "Syntaxe",

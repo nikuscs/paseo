@@ -16,6 +16,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import { hiddenSeparatorStyles } from "@/components/separator-lines";
 import type { Theme } from "@/styles/theme";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import AlignJustify from "lucide-react-native/icons/text-align-justify";
@@ -2091,6 +2092,14 @@ export function ChangesSurface({
     ],
   );
 
+  // Without separator lines the list fades under the bars above it and above Commits below it.
+  const diffContainerStyle = useMemo(() => {
+    if (appSettings.separatorLines) return styles.diffContainer;
+    const fade =
+      presentation === "diff" ? hiddenSeparatorStyles.fadeTop : hiddenSeparatorStyles.fadeBoth;
+    return [styles.diffContainer, fade];
+  }, [appSettings.separatorLines, presentation]);
+
   return (
     <View
       {...{
@@ -2121,7 +2130,7 @@ export function ChangesSurface({
         onShow={handleToggleHideTestFiles}
       />
 
-      <View style={styles.diffContainer}>
+      <View style={diffContainerStyle}>
         {bodyContent}
         {showJumpToFile ? (
           <JumpToFile files={files} mode={workingMode} onSelectFile={handleSelectTreeFile} />

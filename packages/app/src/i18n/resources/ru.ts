@@ -3272,6 +3272,9 @@ export const ru: TranslationResources = {
         contentWidthWide: "Широкий",
         contentWidthFull: "На всю ширину",
         contentWidthCustom: "Своя ширина · {{width}} пкс",
+        separatorLines: "Разделительные линии",
+        separatorLinesHint:
+          "Линии под заголовком и вкладками, между панелями, между разделами боковой панели и между панелями проводника",
       },
       syntax: {
         title: "Синтаксис",

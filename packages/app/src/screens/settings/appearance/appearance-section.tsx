@@ -15,6 +15,7 @@ import { SettingsSection } from "@/components/settings/headings/settings-section
 import { ThemePicker } from "@/appearance/theme-picker";
 import { FormTextInput } from "@/components/ui/form-field";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Switch } from "@/components/ui/switch";
 import type { EditingTextInputHandle } from "@/components/ui/text-input";
 import {
   MAX_CODE_FONT_SIZE,
@@ -302,6 +303,13 @@ export function AppearanceSection() {
     [updateSettings],
   );
 
+  const handleSeparatorLinesChange = useCallback(
+    (separatorLines: boolean) => {
+      void updateSettings({ separatorLines });
+    },
+    [updateSettings],
+  );
+
   const handleSyntaxThemeChange = useCallback(
     (syntaxTheme: SyntaxThemeId) => {
       void updateSettings({ syntaxTheme });
@@ -467,6 +475,22 @@ export function AppearanceSection() {
       <SettingsSection title={t("settings.appearance.layout.title")}>
         <View style={settingsStyles.card}>
           <ContentWidthRow value={settings.contentWidth} onChange={handleContentWidthChange} />
+          <View style={[settingsStyles.row, settingsStyles.rowBorder]}>
+            <View style={settingsStyles.rowContent}>
+              <Text style={settingsStyles.rowTitle}>
+                {t("settings.appearance.layout.separatorLines")}
+              </Text>
+              <Text style={settingsStyles.rowHint}>
+                {t("settings.appearance.layout.separatorLinesHint")}
+              </Text>
+            </View>
+            <Switch
+              value={settings.separatorLines}
+              onValueChange={handleSeparatorLinesChange}
+              accessibilityLabel={t("settings.appearance.layout.separatorLines")}
+              testID="separator-lines-toggle"
+            />
+          </View>
         </View>
       </SettingsSection>
       <SettingsSection title={t("settings.appearance.syntax.title")}>

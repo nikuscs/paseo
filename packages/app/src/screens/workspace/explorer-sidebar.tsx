@@ -2,6 +2,7 @@ import { useCallback, useMemo, type ReactNode } from "react";
 import { View } from "react-native";
 import { useWorkspaceTabDrag } from "@/components/workspace-tab-drag-context";
 import { StyleSheet } from "react-native-unistyles";
+import { useSeparatorLines } from "@/components/separator-lines";
 import { RetainedPanel } from "@/components/retained-panel";
 import { TitlebarDragSurface } from "@/components/desktop/titlebar-drag-surface";
 import { WorkspacePanelHost } from "@/screens/workspace/workspace-panel-host";
@@ -81,6 +82,7 @@ export function ExplorerSidebarDock({
   headerAction,
 }: ExplorerSidebarDockProps) {
   const { activeDragTabId, tabDropPreview, externalDndContext } = useWorkspaceTabDrag();
+  const separatorLines = useSeparatorLines();
   const paneState = useMemo(() => deriveWorkspacePaneState({ pane, tabs: uiTabs }), [pane, uiTabs]);
   const tabs = useMemo(() => paneState.tabs.map((tab) => tab.descriptor), [paneState.tabs]);
   const activeTabId = paneState.activeTabId;
@@ -162,7 +164,7 @@ export function ExplorerSidebarDock({
                 />
               </View>
               {headerAction ? <View style={styles.headerAction}>{headerAction}</View> : null}
-              <View pointerEvents="none" style={styles.tabRailDivider} />
+              {separatorLines ? <View pointerEvents="none" style={styles.tabRailDivider} /> : null}
             </WindowChromeSafeArea>
           </TitlebarDragSurface>
           <View style={styles.content}>

@@ -3372,6 +3372,9 @@ export const en = {
         contentWidthWide: "Wide",
         contentWidthFull: "Full",
         contentWidthCustom: "Custom width · {{width}} px",
+        separatorLines: "Separator lines",
+        separatorLinesHint:
+          "Lines under the header and tabs, between panes, between sidebar sections, and between the Explorer sidebar's bars",
       },
       syntax: {
         title: "Syntax",

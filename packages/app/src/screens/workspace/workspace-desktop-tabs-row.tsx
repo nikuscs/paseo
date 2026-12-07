@@ -34,6 +34,7 @@ import Pin from "lucide-react-native/icons/pin";
 import PinOff from "lucide-react-native/icons/pin-off";
 import PanelTopClose from "lucide-react-native/icons/panel-top-close";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import { hiddenSeparatorStyles, useSeparatorLines } from "@/components/separator-lines";
 import Animated from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 import { SortableInlineList } from "@/components/sortable-inline-list";
@@ -414,12 +415,16 @@ function WorkspaceExitFocusModeButton({
 }) {
   const { t } = useTranslation();
   const focusModeKeys = useShortcutKeys("paseo/workspace.focus.toggle");
+  const separatorLines = useSeparatorLines();
   if (!visible) {
     return null;
   }
 
   return (
-    <View style={styles.exitFocusModeSlot} onLayout={onLayout}>
+    <View
+      style={[styles.exitFocusModeSlot, !separatorLines && hiddenSeparatorStyles.right]}
+      onLayout={onLayout}
+    >
       <ToolbarButton
         label={t("workspace.tabs.actions.exitFocusMode")}
         shortcut={focusModeKeys}
@@ -1373,6 +1378,15 @@ function ResolvedWorkspaceDesktopTabsRow({
 
   const rail: WorkspaceTabRailSurface = host === "explorer" ? "sidebar" : "surface";
   const onSidebar = rail === "sidebar";
+  const separatorLines = useSeparatorLines();
+  const tabsContainerStyle = useMemo(
+    () => [
+      styles.tabsContainer,
+      onSidebar && styles.tabsContainerSidebar,
+      !separatorLines && hiddenSeparatorStyles.bottom,
+    ],
+    [onSidebar, separatorLines],
+  );
 
   const renderTab = useCallback(
     ({
@@ -1465,7 +1479,7 @@ function ResolvedWorkspaceDesktopTabsRow({
 
   const row = (
     <View
-      style={[styles.tabsContainer, onSidebar && styles.tabsContainerSidebar]}
+      style={tabsContainerStyle}
       testID="workspace-tabs-row"
       onLayout={handleTabsContainerLayout}
     >

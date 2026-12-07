@@ -3176,6 +3176,9 @@ export const zhCN: TranslationResources = {
         contentWidthWide: "宽版",
         contentWidthFull: "全宽",
         contentWidthCustom: "自定义宽度 · {{width}} px",
+        separatorLines: "分隔线",
+        separatorLinesHint:
+          "标题栏和标签页下方、窗格之间、侧边栏各分区之间以及资源管理器各栏之间的线条",
       },
       syntax: {
         title: "语法",

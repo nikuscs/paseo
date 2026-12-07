@@ -3232,6 +3232,8 @@ export const ko: TranslationResources = {
         contentWidthWide: "넓게",
         contentWidthFull: "전체",
         contentWidthCustom: "사용자 지정 너비 · {{width}} px",
+        separatorLines: "구분선",
+        separatorLinesHint: "헤더와 탭 아래, 창 사이, 사이드바 섹션 사이, 탐색기 막대 사이의 선",
       },
       syntax: {
         title: "구문",
