@@ -29,7 +29,9 @@ export function WorkspaceArchivedToast({
 
   return (
     <View style={styles.row}>
-      <Text style={styles.message}>{message}</Text>
+      <Text style={styles.message} numberOfLines={1}>
+        {message}
+      </Text>
       <Button
         size="sm"
         onPress={onUndo}
@@ -44,15 +46,14 @@ export function WorkspaceArchivedToast({
 }
 
 const styles = StyleSheet.create((theme) => ({
+  // One line at every width: in a narrow sidebar the message gives way, never Undo.
   row: {
     flexDirection: "row",
-    flexWrap: "wrap",
     alignItems: "center",
-    columnGap: theme.spacing[3],
+    gap: theme.spacing[3],
   },
-  // In a narrow sidebar Undo wraps under the message; it keeps the toast's trailing edge there.
   undo: {
-    marginLeft: "auto",
+    flexShrink: 0,
   },
   // Cancels the badge's own inset, which would otherwise add to the button's gap.
   shortcut: {
@@ -60,8 +61,7 @@ const styles = StyleSheet.create((theme) => ({
   },
   message: {
     flexShrink: 1,
-    // As tall as Undo, so a message on a line of its own sits as far from the edge as Undo does.
-    paddingVertical: theme.spacing[1],
+    minWidth: 0,
     color: theme.colors.foreground,
     fontSize: theme.fontSize.base,
     fontWeight: theme.fontWeight.normal,
