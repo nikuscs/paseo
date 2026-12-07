@@ -90,21 +90,40 @@ function useTurnsFreshness(input: {
     enabled ? agentTurnsSignature(state.sessions[serverId], cwd) : null,
   );
   const queryClient = useQueryClient();
-  // The first signature is only recorded: the query has just fetched for it.
-  const seenSignature = useRef<string | null>(null);
+  const scope = `${serverId}\0${cwd}`;
+  const seen = useRef<SeenTurnSignature | null>(null);
   useEffect(() => {
-    if (signature === null) return;
-    const previous = seenSignature.current;
-    seenSignature.current = signature;
-    if (previous === null || previous === signature) return;
+    const { next, changed } = observeTurnSignature(seen.current, { scope, signature });
+    seen.current = next;
+    if (!changed) return;
     void queryClient.invalidateQueries({ queryKey });
     const settle = setTimeout(
       () => void queryClient.invalidateQueries({ queryKey }),
       TURN_CAPTURE_SETTLE_MS,
     );
     return () => clearTimeout(settle);
-  }, [queryClient, queryKey, signature]);
+  }, [queryClient, queryKey, scope, signature]);
   return signature?.includes("=open:") ? TURN_CAPTURE_SETTLE_MS : false;
+}
+
+export interface SeenTurnSignature {
+  scope: string;
+  signature: string;
+}
+
+/**
+ * Whether the turn signature changed since it was last seen for the same server and checkout.
+ * The first signature after enabling or switching checkouts is only recorded: the query has just
+ * fetched for it. Disabling forgets it.
+ */
+export function observeTurnSignature(
+  seen: SeenTurnSignature | null,
+  current: { scope: string; signature: string | null },
+): { next: SeenTurnSignature | null; changed: boolean } {
+  if (current.signature === null) return { next: null, changed: false };
+  const next = { scope: current.scope, signature: current.signature };
+  const changed = seen?.scope === current.scope && seen.signature !== current.signature;
+  return { next, changed };
 }
 
 /** Changes whenever an agent in this checkout starts or ends a turn. */
