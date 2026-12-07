@@ -1993,6 +1993,7 @@ colors, and the terminal without listing them.
 | `surface4`             | Optional stronger neutral fill for tracks and other states.                    |
 | `foregroundExtraMuted` | Optional tertiary text, including sidebar timestamps.                          |
 | `content`              | Optional chat and Markdown body text. Defaults to `foreground` at 90%.         |
+| `message`              | Optional background of the messages the user sends. Defaults to `surface3`.    |
 
 Each optional override is used exactly as given. Omitted state, fill, and tertiary colors are derived
 independently from the palette. When you override a color, choose it for readable contrast with the
@@ -2001,8 +2002,9 @@ surfaces or text it accompanies.
 `sidebar` and the five overrides require Paseo 0.16.0 or later. Older apps reject a theme with an unknown color, and the
 plugin's other contributions fail to load with it, so raise `requirements.paseo` when you use any of them.
 
-`content` requires a Paseo version newer than 0.20.0. To keep supporting older apps, register the theme with
-`content` and register it again without it if `addTheme` throws. Older apps then draw chat text in `foreground`:
+`content` and `message` require a Paseo version newer than 0.20.0. To keep supporting older apps, register the theme
+with them and register it again without them if `addTheme` throws. Older apps then draw chat text in `foreground`
+and sent messages on `surface3`:
 
 ```ts
 const colors = { background: "#222222", foreground: "#dbd7ca" /* ... */ };

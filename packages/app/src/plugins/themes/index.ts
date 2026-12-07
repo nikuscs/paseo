@@ -47,6 +47,7 @@ export const pluginThemeContributionSchema: z.ZodType<PluginThemeContribution> =
     surface4: HexColorSchema.optional(),
     foregroundExtraMuted: HexColorSchema.optional(),
     content: HexColorSchema.optional(),
+    message: HexColorSchema.optional(),
   }),
 });
 
@@ -96,6 +97,7 @@ function buildDarkPluginTheme(contribution: PluginThemeContribution): Theme {
         deriveSidebarStateText(tertiary, selected, colors.foreground),
       foreground: colors.foreground,
       foregroundContent: colors.content,
+      surfaceMessage: colors.message,
       foregroundMuted: colors.mutedForeground,
       foregroundExtraMuted: tertiary,
       border: colors.border,
@@ -138,6 +140,7 @@ function buildLightPluginTheme(contribution: PluginThemeContribution): Theme {
         deriveSidebarStateText(tertiary, selected, colors.foreground),
       foreground: colors.foreground,
       foregroundContent: colors.content,
+      surfaceMessage: colors.message,
       foregroundMuted: colors.mutedForeground,
       foregroundExtraMuted: tertiary,
       border: colors.border,

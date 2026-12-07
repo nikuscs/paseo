@@ -109,6 +109,11 @@ export interface PluginThemeColors {
    * `addTheme` throws; those apps draw chat text in `foreground`.
    */
   content?: string;
+  /**
+   * Background of the messages the user sends. Defaults to `surface3`. Apps before this key
+   * reject themes that set it; see `content` for the fallback.
+   */
+  message?: string;
 }
 
 export interface PluginThemeContribution<Text extends PluginText = string> {

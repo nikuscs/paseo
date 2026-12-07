@@ -324,6 +324,15 @@ describe("plugin theme roles", () => {
     );
   });
 
+  it("fills sent messages with `message` when the theme gives one, else `surface3`", () => {
+    expect(buildPluginTheme(withColors(MOCHA, { message: "#313244" })).colors.surfaceMessage).toBe(
+      "#313244",
+    );
+    const derived = buildPluginTheme(MOCHA).colors;
+    expect(derived.surfaceMessage).toBe(derived.surface3);
+    expect(() => parsePluginThemeContribution(withColors(MOCHA, { message: "dark" }))).toThrow();
+  });
+
   it("accepts an optional hex `sidebar` and rejects unknown colors", () => {
     expect(parsePluginThemeContribution(withColors(MOCHA, { sidebar: "#11111b" }))).toMatchObject({
       colors: { sidebar: "#11111b" },
