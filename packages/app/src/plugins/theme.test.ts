@@ -333,6 +333,51 @@ describe("plugin theme roles", () => {
     expect(() => parsePluginThemeContribution(withColors(MOCHA, { message: "dark" }))).toThrow();
   });
 
+  it("uses the optional surface, code, link and status colors when the theme gives them", () => {
+    const colors = buildPluginTheme(
+      withColors(MOCHA, {
+        workspace: "#181825",
+        input: "#11111b",
+        popover: "#1e1e2e",
+        code: "#313244",
+        codeForeground: "#f5e0dc",
+        link: "#89b4fa",
+        success: "#a6e3a1",
+        danger: "#f38ba8ff",
+        warning: "#f9e2af",
+      }),
+    ).colors;
+
+    expect(colors).toMatchObject({
+      surfaceWorkspace: "#181825",
+      surfaceInput: "#11111b",
+      surfaceOverlay: "#1e1e2e",
+      surfaceCode: "#313244",
+      foregroundCode: "#f5e0dc",
+      link: "#89b4fa",
+      statusSuccess: "#a6e3a1",
+      statusDanger: "#f38ba8",
+      statusWarning: "#f9e2af",
+      statusDangerTint: "#f38ba829",
+    });
+    expect(colors.foregroundContent).toBe(mixHexColors(MOCHA.colors.foreground, "#181825", 0.1));
+  });
+
+  it("keeps today's surfaces, code, link and status colors when the theme gives none", () => {
+    const dark = buildPluginTheme(MOCHA).colors;
+    expect(dark).toMatchObject({
+      surfaceWorkspace: MOCHA.colors.raised,
+      surfaceInput: MOCHA.colors.raised,
+      surfaceOverlay: MOCHA.colors.raised,
+      surfaceCode: MOCHA.colors.control,
+      foregroundCode: MOCHA.colors.foreground,
+      link: MOCHA.colors.accent,
+      statusDanger: darkTheme.colors.statusDanger,
+      statusDangerTint: darkTheme.colors.statusDangerTint,
+    });
+    expect(buildPluginTheme(LATTE).colors.surfaceWorkspace).toBe(LATTE.colors.background);
+  });
+
   it("accepts an optional hex `sidebar` and rejects unknown colors", () => {
     expect(parsePluginThemeContribution(withColors(MOCHA, { sidebar: "#11111b" }))).toMatchObject({
       colors: { sidebar: "#11111b" },

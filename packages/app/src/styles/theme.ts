@@ -179,8 +179,27 @@ function statusTints(colors: typeof lightStatusColors, alphaHex: string) {
   };
 }
 
-const lightStatusTints = statusTints(lightStatusColors, "1f"); // 12%
-const darkStatusTints = statusTints(darkStatusColors, "29"); // 16%
+const LIGHT_STATUS_TINT_ALPHA = "1f"; // 12%
+const DARK_STATUS_TINT_ALPHA = "29"; // 16%
+
+// A theme may replace the success, danger and warning hues; the badge tints follow them.
+function statusColorsFor(
+  base: typeof lightStatusColors,
+  alphaHex: string,
+  overrides: Pick<LightThemeConfig, "statusSuccess" | "statusDanger" | "statusWarning">,
+) {
+  // Overrides drop any alpha (`mixHexColors(x, x, 0)` returns `#rrggbb`) so the tint's alpha
+  // suffix appends cleanly.
+  const opaque = (hex: string | undefined, fallback: string) =>
+    hex ? mixHexColors(hex, hex, 0) : fallback;
+  const colors = {
+    ...base,
+    statusSuccess: opaque(overrides.statusSuccess, base.statusSuccess),
+    statusDanger: opaque(overrides.statusDanger, base.statusDanger),
+    statusWarning: opaque(overrides.statusWarning, base.statusWarning),
+  };
+  return { ...colors, ...statusTints(colors, alphaHex) };
+}
 
 // Status *dot* colors — the small filled discs on a sidebar row, and the glyphs that stand in
 // for them. Same four hues and the same generation rule as the status colors above, but its
@@ -242,6 +261,15 @@ export interface LightThemeConfig {
   foreground: string;
   foregroundContent?: string;
   surfaceMessage?: string;
+  surfaceWorkspace?: string;
+  surfaceInput?: string;
+  surfaceOverlay?: string;
+  surfaceCode?: string;
+  foregroundCode?: string;
+  link?: string;
+  statusSuccess?: string;
+  statusDanger?: string;
+  statusWarning?: string;
   foregroundMuted: string;
   foregroundExtraMuted: string;
   border: string;
@@ -288,6 +316,7 @@ export function buildLightSemanticColors(tint: LightThemeConfig) {
     scheme: "light",
   });
   const sidebarStates = deriveSurfaceStates(tint.surfaceSidebar, tint.foreground, "light");
+  const lightWorkspace = tint.surfaceWorkspace ?? tint.surface0;
   return {
     surface0: tint.surface0,
     surface1: tint.surface1,
@@ -302,14 +331,19 @@ export function buildLightSemanticColors(tint: LightThemeConfig) {
     foregroundSidebarHover: tint.foregroundSidebarHover ?? tint.foregroundExtraMuted,
     foregroundSidebarSelected: tint.foregroundSidebarSelected ?? tint.foregroundExtraMuted,
     treeGuide: deriveTreeGuide(tint.surfaceSidebar, tint.foreground, "light"),
-    surfaceWorkspace: tint.surface0,
+    surfaceWorkspace: lightWorkspace,
     surfaceMessage: tint.surfaceMessage ?? tint.surface3,
+    surfaceInput: tint.surfaceInput ?? tint.surface1,
+    surfaceOverlay: tint.surfaceOverlay ?? tint.surface1,
+    surfaceCode: tint.surfaceCode ?? tint.surface2,
+    foregroundCode: tint.foregroundCode ?? tint.foreground,
+    link: tint.link ?? tint.accentBright,
     surfaceSegmentThumb: tint.surface0,
     borderSegmentThumb: "transparent",
     interactionHighlight: "rgba(0, 0, 0, 0.06)",
 
     foreground: tint.foreground,
-    foregroundContent: tint.foregroundContent ?? deriveContentText(tint.foreground, tint.surface0),
+    foregroundContent: tint.foregroundContent ?? deriveContentText(tint.foreground, lightWorkspace),
     foregroundMuted: tint.foregroundMuted,
     foregroundExtraMuted: tint.foregroundExtraMuted,
 
@@ -344,8 +378,7 @@ export function buildLightSemanticColors(tint: LightThemeConfig) {
     ring: tint.ring ?? tint.accent,
 
     ...lightDiffColors,
-    ...lightStatusColors,
-    ...lightStatusTints,
+    ...statusColorsFor(lightStatusColors, LIGHT_STATUS_TINT_ALPHA, tint),
     ...lightStatusDotColors,
 
     terminal: {
@@ -414,6 +447,15 @@ export interface DarkThemeConfig {
   foreground?: string;
   foregroundContent?: string;
   surfaceMessage?: string;
+  surfaceWorkspace?: string;
+  surfaceInput?: string;
+  surfaceOverlay?: string;
+  surfaceCode?: string;
+  foregroundCode?: string;
+  link?: string;
+  statusSuccess?: string;
+  statusDanger?: string;
+  statusWarning?: string;
   ring?: string;
 }
 
@@ -443,6 +485,7 @@ export function buildDarkSemanticColors(tint: DarkThemeConfig) {
     scheme: "dark",
   });
   const sidebarStates = deriveSurfaceStates(tint.surfaceSidebar, foreground, "dark");
+  const darkWorkspace = tint.surfaceWorkspace ?? tint.surface1;
   return {
     surface0: tint.surface0,
     surface1: tint.surface1,
@@ -457,14 +500,19 @@ export function buildDarkSemanticColors(tint: DarkThemeConfig) {
     foregroundSidebarHover: tint.foregroundSidebarHover ?? tint.foregroundExtraMuted,
     foregroundSidebarSelected: tint.foregroundSidebarSelected ?? tint.foregroundExtraMuted,
     treeGuide: deriveTreeGuide(tint.surfaceSidebar, foreground, "dark"),
-    surfaceWorkspace: tint.surface1,
+    surfaceWorkspace: darkWorkspace,
     surfaceMessage: tint.surfaceMessage ?? tint.surface3,
+    surfaceInput: tint.surfaceInput ?? tint.surface1,
+    surfaceOverlay: tint.surfaceOverlay ?? tint.surface1,
+    surfaceCode: tint.surfaceCode ?? tint.surface2,
+    foregroundCode: tint.foregroundCode ?? foreground,
+    link: tint.link ?? tint.accentBright,
     surfaceSegmentThumb: tint.surface3,
     borderSegmentThumb: "rgba(255, 255, 255, 0.08)",
     interactionHighlight: "rgba(255, 255, 255, 0.08)",
 
     foreground,
-    foregroundContent: tint.foregroundContent ?? deriveContentText(foreground, tint.surface1),
+    foregroundContent: tint.foregroundContent ?? deriveContentText(foreground, darkWorkspace),
     foregroundMuted: tint.foregroundMuted,
     foregroundExtraMuted: tint.foregroundExtraMuted,
 
@@ -500,8 +548,7 @@ export function buildDarkSemanticColors(tint: DarkThemeConfig) {
     ring,
 
     ...darkDiffColors,
-    ...darkStatusColors,
-    ...darkStatusTints,
+    ...statusColorsFor(darkStatusColors, DARK_STATUS_TINT_ALPHA, tint),
     ...darkStatusDotColors,
 
     terminal: {

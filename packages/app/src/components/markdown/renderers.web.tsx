@@ -44,11 +44,11 @@ import { WebTable } from "./table-block.web";
 const ThemedCodeBlock = withUnistyles(HighlightedCodeBlock);
 const codeStyle = (theme: Theme) => ({
   inheritedStyles: {
-    color: theme.colors.foreground,
+    color: theme.colors.foregroundCode,
     fontFamily: theme.fontFamily.mono,
     fontSize: theme.fontSize.code,
   },
-  textStyle: { backgroundColor: theme.colors.surface2, padding: 12, borderRadius: 8 },
+  textStyle: { backgroundColor: theme.colors.surfaceCode, padding: 12, borderRadius: 8 },
 });
 function WebCodeBlock({ code, language }: CodeBlockRendererProps) {
   if (language?.toLowerCase() === "mermaid") return <MermaidFence code={code} />;

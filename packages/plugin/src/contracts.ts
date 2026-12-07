@@ -111,9 +111,26 @@ export interface PluginThemeColors {
   content?: string;
   /**
    * Background of the messages the user sends. Defaults to `surface3`. Apps before this key
-   * reject themes that set it; see `content` for the fallback.
+   * reject themes that set it; see `content` for the fallback. The same holds for every key
+   * below.
    */
   message?: string;
+  /** Chat area background. Defaults to `raised` on dark themes and `background` on light. */
+  workspace?: string;
+  /** Composer (message input) background. Defaults to `raised`. */
+  input?: string;
+  /** Menu, dropdown and popover background. Defaults to `raised`. */
+  popover?: string;
+  /** Code block and inline code background in chat. Defaults to `control`. */
+  code?: string;
+  /** Code block and inline code text in chat. Defaults to `foreground`. */
+  codeForeground?: string;
+  /** Links in chat. Defaults to `accent`. */
+  link?: string;
+  /** Success, danger and warning text and badge hues. Default to Paseo's status colors. */
+  success?: string;
+  danger?: string;
+  warning?: string;
 }
 
 export interface PluginThemeContribution<Text extends PluginText = string> {

@@ -72,10 +72,10 @@ export function createMarkdownStyles(
           caution: { color: theme.colors.statusDanger, backgroundColor: theme.colors.surface2 },
         },
       },
-      link: { color: theme.colors.accentBright, underline: false },
+      link: { color: theme.colors.link, underline: false },
       linkVariants: {
         "^(?!https?://).+": {
-          color: theme.colors.accentBright,
+          color: theme.colors.link,
         },
         // Reference chips on native: the library draws these as pills, and
         // `reference-chip/reference-pills.native.tsx` gives each its label and icon. Web
@@ -131,15 +131,16 @@ export function createMarkdownStyles(
       code: {
         fontFamily: theme.fontFamily.mono === "ui-monospace" && !isWeb ? "" : theme.fontFamily.mono,
         fontScale: theme.fontSize.code / fontSize,
-        color: theme.colors.foreground,
-        backgroundColor: theme.colors.surface2,
+        color: theme.colors.foregroundCode,
+        backgroundColor: theme.colors.surfaceCode,
         borderColor: "transparent",
       },
       codeBlock: {
         ...paragraph,
         fontFamily: theme.fontFamily.mono === "ui-monospace" && !isWeb ? "" : theme.fontFamily.mono,
         fontSize: theme.fontSize.code,
-        backgroundColor: theme.colors.surface2,
+        color: theme.colors.foregroundCode,
+        backgroundColor: theme.colors.surfaceCode,
         borderColor: theme.colors.border,
         borderRadius: 8,
         padding: 12,
