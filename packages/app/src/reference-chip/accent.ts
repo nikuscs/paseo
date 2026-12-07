@@ -5,6 +5,7 @@ import type { Theme } from "@/styles/theme";
 const ACCENT_KIND: Readonly<Record<ComposerBadgeKind, ChipAccentKind>> = {
   file: "file",
   directory: "file",
+  image: "file",
   skill: "skill",
   command: "command",
   model: "model",

@@ -15,6 +15,12 @@ import {
 import { MarkdownRenderer } from "@/components/markdown/renderer";
 import { MentionText } from "@/composer/mention-text";
 import {
+  buildImageReferenceMap,
+  ImageReferenceProvider,
+  toUserMessageImageReferenceSource,
+  type ResolveImageReference,
+} from "@/reference-chip";
+import {
   isRewindableMessage,
   RewindMenu,
   useRewindAgentMutation,
@@ -486,6 +492,15 @@ export const UserMessage = memo(function UserMessage({
   const handlePointerEnter = useCallback(() => setIsHovered(true), []);
   const handlePointerLeave = useCallback(() => setIsHovered(false), []);
   const getMessageContent = useCallback(() => message, [message]);
+  const imageReferenceMap = useMemo(
+    () => buildImageReferenceMap(message, images),
+    [images, message],
+  );
+  const resolveMessageImageReference = useCallback<ResolveImageReference>(
+    ({ ref }) =>
+      toUserMessageImageReferenceSource({ image: imageReferenceMap.get(ref), client, serverId }),
+    [client, imageReferenceMap, serverId],
+  );
   const handleRewind = useCallback(
     (input: { mode: RewindMode; rewoundText: string }) => {
       return rewindMutation.rewindAgent(input);
@@ -571,12 +586,14 @@ export const UserMessage = memo(function UserMessage({
               </View>
             ) : null}
             {hasText ? (
-              <MentionText
-                text={message}
-                serverId={serverId}
-                style={userMessageStylesheet.text}
-                dataSet={MESSAGE_TEXT_DATASET}
-              />
+              <ImageReferenceProvider resolve={resolveMessageImageReference}>
+                <MentionText
+                  text={message}
+                  serverId={serverId}
+                  style={userMessageStylesheet.text}
+                  dataSet={MESSAGE_TEXT_DATASET}
+                />
+              </ImageReferenceProvider>
             ) : null}
           </MessagePreview>
         </View>

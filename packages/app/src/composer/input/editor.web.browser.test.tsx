@@ -1,6 +1,10 @@
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
+import { persistAttachmentFromBlob } from "@/attachments/service";
+import type { AttachmentMetadata } from "@/attachments/types";
+import { imageAttachmentBadge } from "@/composer/mentions";
+import { ImageReferenceProvider } from "@/reference-chip";
 import {
   ComposerEditor,
   type ComposerEditorHandle,
@@ -230,6 +234,11 @@ function mountAtEnd(initialValue: string): MountedEditor {
   return mounted;
 }
 
+function createImageResolver(metadata: AttachmentMetadata) {
+  return ({ ref }: { ref: string }) =>
+    ref === metadata.id ? ({ kind: "local", metadata } as const) : null;
+}
+
 describe("ComposerEditor web paste", () => {
   it("keeps blank lines in pasted plain text", () => {
     const mounted = mountAtEnd("Notes: ");
@@ -273,5 +282,94 @@ describe("ComposerEditor web paste", () => {
       "text/html": '<p data-pm-slice="1 1 []">one</p><p>two</p>',
     });
     expect(mounted.editorRef.current!.getText()).toBe("one\ntwo");
+  });
+
+  it("inserts an inline image reference chip with a preview thumbnail at the cursor", async () => {
+    const pngBytes = Uint8Array.from(
+      atob(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      ),
+      (char) => char.charCodeAt(0),
+    );
+    const metadata: AttachmentMetadata = await persistAttachmentFromBlob({
+      blob: new Blob([pngBytes], { type: "image/png" }),
+      mimeType: "image/png",
+      fileName: "cleanshot2025-xx.png",
+    });
+
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    const editorRef = React.createRef<ComposerEditorHandle | null>();
+    mountedEditors.push({ root, container, editorRef });
+
+    const resolveImage = createImageResolver(metadata);
+
+    act(() => {
+      root.render(
+        <ImageReferenceProvider resolve={resolveImage}>
+          <ComposerEditor
+            ref={editorRef}
+            initialValue="check here this image"
+            placeholder="Ask anything"
+            minHeight={46}
+            maxHeight={160}
+            testID="composer-tiptap"
+          />
+        </ImageReferenceProvider>,
+      );
+    });
+
+    const handle = editorRef.current!;
+    const badge = imageAttachmentBadge(metadata);
+    await act(async () => {
+      handle.insertBadges?.({ start: 21, end: 21 }, [badge], {
+        prependSpace: true,
+        appendSpace: true,
+      });
+    });
+
+    expect(handle.getText()).toBe(`check here this image ${badge.text} `);
+    await expect
+      .poll(() => container.querySelector('[data-testid="composer-badge-image"]')?.textContent)
+      .toBe("cleanshot2025-xx.png");
+    await expect
+      .poll(() => container.querySelector('[data-testid="composer-badge-image-preview"] img'))
+      .not.toBeNull();
+  });
+
+  it("ignores defaultPrevented paste events so image clipboard filenames are not double-pasted", () => {
+    const mounted = mountAtEnd("check here ");
+    const dom = mounted.editorRef.current!.getNativeRef() as HTMLElement;
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text/plain", "CleanShot 2025-12-07.png");
+    const event = new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true });
+    event.preventDefault();
+
+    act(() => {
+      mounted.editorRef.current!.focus();
+      dom.dispatchEvent(event);
+    });
+
+    expect(mounted.editorRef.current!.getText()).toBe("check here ");
+  });
+
+  it("handles inverted selection ranges in insertBadges", () => {
+    const mounted = mountEditor({ initialValue: "check that image" });
+    const handle = mounted.editorRef.current!;
+    const badge = imageAttachmentBadge({
+      id: "att-inv",
+      fileName: "shot.png",
+      mimeType: "image/png",
+    });
+
+    act(() => {
+      handle.insertBadges?.({ start: 10, end: 6 }, [badge], {
+        prependSpace: true,
+        appendSpace: true,
+      });
+    });
+
+    expect(handle.getText()).toBe(`check ${badge.text} image`);
   });
 });

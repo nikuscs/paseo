@@ -57,9 +57,19 @@ export function keyDownEventFromKeyPress(event: EditorKeyPressEvent): ComposerEd
   };
 }
 
+export interface InsertBadgesOptions {
+  prependSpace?: boolean;
+  appendSpace?: boolean;
+}
+
 export interface ComposerEditorHandle extends EditingTextInputHandle {
   getSelection(): ComposerEditorSelection;
   insertBadge?(range: ComposerTextRange, badge: ComposerBadgeSpec, appendSpace?: boolean): void;
+  insertBadges?(
+    range: ComposerTextRange,
+    badges: readonly ComposerBadgeSpec[],
+    options?: InsertBadgesOptions,
+  ): void;
   getBadgeRanges?(): readonly ComposerTextRange[];
 }
 
@@ -401,6 +411,7 @@ const StoredBadgesSchema: z.ZodType<ComposerBadgeSpec[]> = z.array(
       "project",
       "file",
       "directory",
+      "image",
     ]),
     label: z.string(),
     text: z.string(),

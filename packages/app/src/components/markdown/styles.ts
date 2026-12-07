@@ -116,6 +116,11 @@ export function createMarkdownStyles(
           fontFamily: theme.fontFamily.ui,
           pill: CHIP_PILL,
         },
+        "^paseo-tag:image/.*": {
+          color: theme.colors.chip.file,
+          fontFamily: theme.fontFamily.ui,
+          pill: CHIP_PILL,
+        },
         ...Object.fromEntries(
           Object.entries(theme.colors.chipBrand).map(([provider, color]) => [
             `^paseo-tag:model/${provider}(?:%2F.*)?$`,

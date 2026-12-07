@@ -1,13 +1,14 @@
 # Reference chips
 
-A reference chip is how Paseo shows a thing a message points at: a file, folder, skill, command, model, agent, profile, project or workspace. It reads as the words around it: an icon, then the name in the colour of its kind, with no box. The same chip appears in the composer, in sent messages and in replies, on every platform. Web links (`https://…`) stay plain links.
+A reference chip is how Paseo shows a thing a message points at: a file, folder, pasted image, skill, command, model, agent, profile, project or workspace. It reads as the words around it: an icon (or a tiny thumbnail preview for a pasted image), then the name in the colour of its kind, with no box. The same chip appears in the composer, in sent messages and in replies, on every platform. Web links (`https://…`) stay plain links.
 
 Everything lives in `packages/app/src/reference-chip/`. Add a kind or change a chip there, never in the surface that shows it.
 
 | Piece                        | Owns                                                                                                                                                           |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `describe.ts`                | Which reply links are references and the chip each shows. A recognized path shows its file name and line (`chip.tsx:21`); a Markdown link keeps its own words. |
-| `icon.tsx`                   | The icon per kind. Files use the [material file icons](file-icons.md); models and agents use their provider's mark.                                            |
+| `icon.tsx`                   | The icon per kind. Files use the [material file icons](file-icons.md); models and agents use their provider's mark; images use `image-preview.tsx`.            |
+| `image-preview.tsx`          | Inline thumbnail preview and attachment lookup for pasted image chips in the composer and sent messages.                                                       |
 | `chip.tsx`                   | The chip as a view, for the composer and sent messages. The iOS composer draws a snapshot of it.                                                               |
 | `actions.ts`                 | Which chips have right-click / long-press actions (copy path, copy agent ID, copy workspace path).                                                             |
 | `chip-menu.tsx`              | Shared context menu for actionable chips in replies, sent messages and the web composer.                                                                       |

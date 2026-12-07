@@ -1,5 +1,6 @@
 import Bot from "lucide-react-native/icons/bot";
 import Folder from "lucide-react-native/icons/folder";
+import ImageIcon from "lucide-react-native/icons/image";
 import Sparkles from "lucide-react-native/icons/sparkles";
 import SquareSlash from "lucide-react-native/icons/square-slash";
 import { withUnistyles } from "react-native-unistyles";
@@ -10,6 +11,7 @@ import { MentionProjectIcon } from "@/composer/mention-ui";
 import { formatBadgeTooltip, splitMentionTags, type ComposerBadgeSpec } from "@/composer/mentions";
 import { useSessionStore } from "@/stores/session-store";
 import { baseName } from "./describe";
+import { ImageChipThumbnail } from "./image-preview";
 import type { Theme } from "@/styles/theme";
 
 /*
@@ -125,6 +127,7 @@ function TintedChipIcon({
   if (kind === "directory" || kind === "project" || kind === "workspace") {
     return <Folder size={size} color={color} />;
   }
+  if (kind === "image") return <ImageIcon size={size} color={color} />;
   return <MaterialFileIcon fileName={fileNameOf(badge)} size={size} />;
 }
 
@@ -172,5 +175,6 @@ export function ReferenceChipIcon({
   if (kind === "skill") return <SkillIcon size={size} />;
   if (kind === "command") return <CommandIcon size={size} />;
   if (kind === "directory") return <FolderIcon size={size} />;
+  if (kind === "image") return <ImageChipThumbnail badge={badge} size={size} />;
   return <MaterialFileIcon fileName={fileNameOf(badge)} size={size} />;
 }

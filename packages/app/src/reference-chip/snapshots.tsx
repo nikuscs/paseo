@@ -1,12 +1,13 @@
 import { makeImageFromView } from "@shopify/react-native-skia";
 import { File, Paths } from "expo-file-system";
-import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { View, type LayoutChangeEvent } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import type { ComposerBadgeSpec } from "@/composer/mentions";
 import type { NativeBadgeImage } from "@/composer/input/native-document";
 import { ReferenceChip } from "./chip";
 import { ReferenceChipIcon } from "./icon";
+import { SnapshotReadyContext } from "./image-preview";
 
 /**
  * Snapshots of reference chips for native text, which lays images out inline but cannot host
@@ -64,6 +65,8 @@ interface SnapshotRequest {
   reject: (error: unknown) => void;
 }
 
+const SNAPSHOT_IMAGE_WAIT_TIMEOUT_MS = 500;
+
 function SnapshotView({
   request,
   onDone,
@@ -73,6 +76,41 @@ function SnapshotView({
 }) {
   const ref = useRef<View>(null);
   const startedRef = useRef(false);
+  const pendingCountRef = useRef(0);
+  const readyResolversRef = useRef<Array<() => void>>([]);
+  const snapshotChannel = useMemo(
+    () => ({
+      register() {
+        pendingCountRef.current += 1;
+        let released = false;
+        return () => {
+          if (released) return;
+          released = true;
+          pendingCountRef.current = Math.max(0, pendingCountRef.current - 1);
+          if (pendingCountRef.current === 0) {
+            const resolvers = readyResolversRef.current.splice(0);
+            for (const resolve of resolvers) resolve();
+          }
+        };
+      },
+    }),
+    [],
+  );
+
+  const waitForReady = useCallback(async () => {
+    if (pendingCountRef.current === 0) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await new Promise<void>((resolve) => {
+        const done = () => resolve();
+        timer = setTimeout(done, SNAPSHOT_IMAGE_WAIT_TIMEOUT_MS);
+        readyResolversRef.current.push(done);
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  }, []);
+
   const handleLayout = useCallback(
     (event: LayoutChangeEvent) => {
       const { width, height } = event.nativeEvent.layout;
@@ -83,6 +121,8 @@ function SnapshotView({
         try {
           // Two frames let icons that resolve after mount (provider marks, project icons) paint.
           await nextFrame();
+          await nextFrame();
+          await waitForReady();
           await nextFrame();
           const image = await makeImageFromView(ref);
           if (!image) throw new Error("Reference chip snapshot returned no image");
@@ -97,18 +137,20 @@ function SnapshotView({
         }
       })();
     },
-    [onDone, request],
+    [onDone, request, waitForReady],
   );
   return (
-    <View onLayout={handleLayout} collapsable={false}>
-      <View ref={ref} collapsable={false} style={styles.capture}>
-        {request.part === "icon" ? (
-          <ReferenceChipIcon badge={request.badge} size={ICON_SNAPSHOT_SIZE} />
-        ) : (
-          <ReferenceChip badge={request.badge} />
-        )}
+    <SnapshotReadyContext.Provider value={snapshotChannel}>
+      <View onLayout={handleLayout} collapsable={false}>
+        <View ref={ref} collapsable={false} style={styles.capture}>
+          {request.part === "icon" ? (
+            <ReferenceChipIcon badge={request.badge} size={ICON_SNAPSHOT_SIZE} />
+          ) : (
+            <ReferenceChip badge={request.badge} />
+          )}
+        </View>
       </View>
-    </View>
+    </SnapshotReadyContext.Provider>
   );
 }
 

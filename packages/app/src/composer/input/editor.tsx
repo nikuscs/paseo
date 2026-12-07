@@ -112,4 +112,5 @@ export type {
   ComposerEditorKeyDownEvent,
   ComposerEditorProps,
   ComposerEditorSelection,
+  InsertBadgesOptions,
 } from "./editor-model";

@@ -200,38 +200,68 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
       writeDocument(segmentsRef.current, lookChanged ? textSelection() : undefined);
     }, [badgeLook, initial, textSelection, writeDocument]);
 
-    const insertBadge = useCallback(
-      (range: ComposerTextRange, badge: ComposerBadgeSpec, appendSpace = true) => {
-        badgeMemory.remember(badge);
+    const insertBadges = useCallback(
+      (
+        range: ComposerTextRange,
+        badges: readonly ComposerBadgeSpec[],
+        options?: { prependSpace?: boolean; appendSpace?: boolean },
+      ) => {
+        if (badges.length === 0) return;
+        const normalizedRange = {
+          start: Math.min(range.start, range.end),
+          end: Math.max(range.start, range.end),
+        };
+        const appendSpace = options?.appendSpace ?? true;
+        const prependSpace = options?.prependSpace ?? false;
+        for (const badge of badges) badgeMemory.remember(badge);
         const requestedText = serializeSegments(segmentsRef.current);
-        const trigger = requestedText.slice(range.start, range.end);
+        const trigger = requestedText.slice(normalizedRange.start, normalizedRange.end);
         const run = () => {
           const current = segmentsRef.current;
           const text = serializeSegments(current);
           // The trigger the badge replaces must still be there.
-          if (text.slice(range.start, range.end) !== trigger) return;
-          const insert: NativeComposerSegment[] = [{ type: "badge", spec: badge }];
-          if (appendSpace && !/^\s/.test(text.slice(range.end))) {
+          if (text.slice(normalizedRange.start, normalizedRange.end) !== trigger) return;
+          const insert: NativeComposerSegment[] = [];
+          if (
+            prependSpace &&
+            normalizedRange.start > 0 &&
+            !/[\s([{"']$/.test(text.slice(0, normalizedRange.start))
+          ) {
             insert.push({ type: "text", text: " " });
           }
-          const result = replaceTextRange(current, range, insert);
+          badges.forEach((badge, index) => {
+            if (index > 0) insert.push({ type: "text", text: " " });
+            insert.push({ type: "badge", spec: badge });
+          });
+          if (appendSpace && !/^\s/.test(text.slice(normalizedRange.end))) {
+            insert.push({ type: "text", text: " " });
+          }
+          const result = replaceTextRange(current, normalizedRange, insert);
           let caret = result.caret;
           if (text !== requestedText) {
             // Typing went on while the snapshot rendered: keep the user's caret where it was.
             const { start } = textSelection();
             const shift = serializeSegments(result.segments).length - text.length;
-            caret = start >= range.end ? start + shift : start;
+            caret = start >= normalizedRange.end ? start + shift : start;
           }
           apply(result.segments, { start: caret, end: caret }, true);
         };
-        if (missing([badge]).length === 0) {
+        const absent = missing(badges);
+        if (absent.length === 0) {
           run();
           return;
         }
         // A failed capture leaves the typed trigger in place.
-        void ensure([badge]).then(run, () => {});
+        void ensure(absent).then(run, () => {});
       },
       [apply, ensure, missing, textSelection],
+    );
+
+    const insertBadge = useCallback(
+      (range: ComposerTextRange, badge: ComposerBadgeSpec, appendSpace = true) => {
+        insertBadges(range, [badge], { appendSpace });
+      },
+      [insertBadges],
     );
 
     useImperativeHandle(
@@ -257,9 +287,10 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
         reset: () => writeDocument([], { start: 0, end: 0 }),
         getNativeRef: () => inputRef.current,
         insertBadge,
+        insertBadges,
         getBadgeRanges: () => badgeTextRanges(segmentsRef.current),
       }),
-      [editable, insertBadge, textSelection, writeDocument],
+      [editable, insertBadge, insertBadges, textSelection, writeDocument],
     );
 
     const handleChangeHtml = useCallback(
@@ -399,4 +430,5 @@ export type {
   ComposerEditorKeyDownEvent,
   ComposerEditorProps,
   ComposerEditorSelection,
+  InsertBadgesOptions,
 } from "./editor-model";

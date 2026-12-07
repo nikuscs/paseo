@@ -16,7 +16,10 @@ import {
   type MentionableProject,
   type MentionableWorkspace,
   agentMentionBadge,
+  imageAttachmentBadge,
   projectMentionBadge,
+  removeImageAttachmentMentions,
+  resolveImageBadgeLabel,
   workspaceMentionBadge,
 } from "./mentions";
 
@@ -24,6 +27,10 @@ describe("formatBadgeTooltip", () => {
   it("shows what a tag points at", () => {
     expect(formatBadgeTooltip("[[model:claude/opus|Opus]]")).toBe("claude/opus");
     expect(formatBadgeTooltip("[[agent:abc-123|Fix login]]")).toBe("abc-123");
+  });
+
+  it("shows the filename as tooltip for image tags", () => {
+    expect(formatBadgeTooltip("[[image:att-1|cleanshot2025-xx.jpg]]")).toBe("cleanshot2025-xx.jpg");
   });
 
   it("unquotes file paths and keeps commands as sent", () => {
@@ -1048,5 +1055,61 @@ describe("formatMentionTag", () => {
     expect(formatMentionTag("project", "/x/app[2]", "app[2]")).toBe(
       "[[project:/x/app[2%5D|app(2)]]",
     );
+  });
+});
+
+describe("imageAttachmentBadge", () => {
+  it("builds an inline image tag from the attachment filename or MIME type", () => {
+    expect(
+      imageAttachmentBadge({
+        id: "att-1",
+        fileName: "cleanshot2025-xx.jpg",
+        mimeType: "image/jpeg",
+      }),
+    ).toEqual({
+      kind: "image",
+      label: "cleanshot2025-xx.jpg",
+      text: "[[image:att-1|cleanshot2025-xx.jpg]]",
+    });
+
+    expect(resolveImageBadgeLabel({ fileName: null, mimeType: "image/png" })).toBe("image.png");
+    expect(
+      resolveImageBadgeLabel({ fileName: "/tmp/nested/shot.webp", mimeType: "image/webp" }),
+    ).toBe("shot.webp");
+    expect(
+      imageAttachmentBadge({
+        id: "att-2",
+        fileName: "CleanShot [final] | 2.png",
+        mimeType: "image/png",
+      }),
+    ).toEqual({
+      kind: "image",
+      label: "CleanShot (final) / 2.png",
+      text: "[[image:att-2|CleanShot (final) / 2.png]]",
+    });
+  });
+
+  it("parses image tags in sent messages and removes them cleanly when unattached", () => {
+    const text = "check here this image [[image:att-1|cleanshot2025-xx.jpg]] please";
+    expect(parseMentionSegments(text)).toEqual([
+      { type: "text", text: "check here this image " },
+      {
+        type: "tag",
+        kind: "image",
+        ref: "att-1",
+        name: "cleanshot2025-xx.jpg",
+        raw: "[[image:att-1|cleanshot2025-xx.jpg]]",
+      },
+      { type: "text", text: " please" },
+    ]);
+
+    expect(removeImageAttachmentMentions(text, "att-1")).toBe("check here this image please");
+    expect(
+      removeImageAttachmentMentions("check here [[image:att-1|cleanshot2025-xx.jpg]] ", "att-1"),
+    ).toBe("check here ");
+    expect(removeImageAttachmentMentions("[[image:att-1|cleanshot2025-xx.jpg]] ", "att-1")).toBe(
+      "",
+    );
+    expect(removeImageAttachmentMentions(text, "other-id")).toBe(text);
   });
 });

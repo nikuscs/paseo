@@ -98,6 +98,7 @@ import {
   type ComposerEditorKeyDownEvent,
   type ComposerEditorProps,
   type ComposerEditorSelection,
+  type InsertBadgesOptions,
 } from "./editor";
 import type { ComposerBadgeSpec, ComposerTextRange } from "@/composer/mentions";
 import {
@@ -240,6 +241,12 @@ export interface MessageInputRef {
     range: ComposerTextRange,
     badge: ComposerBadgeSpec,
     appendSpace?: boolean,
+  ) => boolean;
+  /** Replaces a plain-text range with one or more inline badges when supported; returns false otherwise. */
+  insertBadges: (
+    range: ComposerTextRange,
+    badges: readonly ComposerBadgeSpec[],
+    options?: InsertBadgesOptions,
   ) => boolean;
   /** Plain-text character ranges currently occupied by inline badges. */
   getBadgeRanges: () => readonly ComposerTextRange[];
@@ -560,7 +567,10 @@ function usePasteEffect(args: PasteEffectArgs): void {
 
       const imageFiles = collectImageFilesFromClipboardData(event.clipboardData);
       const didPasteFiles = pasteFiles(event.clipboardData);
-      if (didPasteFiles) event.preventDefault();
+      if (didPasteFiles) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
 
       if (imageFiles.length === 0) {
         if (
@@ -575,6 +585,7 @@ function usePasteEffect(args: PasteEffectArgs): void {
       if (!isConnected || !onAddImages) return;
 
       event.preventDefault();
+      event.stopImmediatePropagation();
 
       void filesToImageAttachments(imageFiles)
         .then((pastedAttachments) => {
@@ -1574,6 +1585,12 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         const insert = textInputRef.current?.insertBadge;
         if (!insert) return false;
         insert(range, badge, appendSpace);
+        return true;
+      },
+      insertBadges: (range, badges, options) => {
+        const insert = textInputRef.current?.insertBadges;
+        if (!insert) return false;
+        insert(range, badges, options);
         return true;
       },
       getBadgeRanges: () => textInputRef.current?.getBadgeRanges?.() ?? [],

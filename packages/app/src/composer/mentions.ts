@@ -25,7 +25,8 @@ export type ComposerBadgeKind =
   | "workspace"
   | "project"
   | "file"
-  | "directory";
+  | "directory"
+  | "image";
 
 export interface ComposerBadgeSpec {
   kind: ComposerBadgeKind;
@@ -52,8 +53,8 @@ export interface ComposerTextRange {
 
 /** Hover text for a badge: what it points at (id, folder, model or path), without the wrapper. */
 export function formatBadgeTooltip(text: string): string {
-  const tag = /^\[\[[a-z]+:([^|\]]+)\|[^\]]*\]\]$/.exec(text);
-  if (tag) return tag[1];
+  const tag = /^\[\[([a-z]+):([^|\]]+)\|([^\]]*)\]\]$/.exec(text);
+  if (tag) return tag[1] === "image" ? tag[3] || tag[2] : tag[2];
   const quoted = text.length >= 2 && text.startsWith('"') && text.endsWith('"');
   return quoted ? text.slice(1, -1) : text;
 }
@@ -92,7 +93,7 @@ function scoreFields(query: string, fields: string[]): MatchScore | null {
 // The `[[kind:ref|name]]` tag
 
 /** Kinds sent as `[[kind:ref|name]]`. Skills stay `/name` and files stay quoted paths. */
-export type MentionTagKind = "agent" | "workspace" | "project" | "model" | "profile";
+export type MentionTagKind = "agent" | "workspace" | "project" | "model" | "profile" | "image";
 
 const MENTION_TAG_KINDS: readonly MentionTagKind[] = [
   "agent",
@@ -100,6 +101,7 @@ const MENTION_TAG_KINDS: readonly MentionTagKind[] = [
   "project",
   "model",
   "profile",
+  "image",
 ];
 
 /** Percent escapes for the ref characters that would end a tag early, and `%` itself. */
@@ -130,18 +132,22 @@ function decodeMentionRef(ref: string): string {
  * its brackets and bars become plain characters. Either way the tag closes where the pattern
  * expects.
  */
-export function formatMentionTag(kind: MentionTagKind, ref: string, name: string): string {
-  const safeName = name
+/** Normalizes a tag's display name so it never contains syntax characters or line breaks. */
+export function sanitizeMentionTagName(name: string): string {
+  return name
     .replace(/\s+/g, " ")
     .trim()
     .replace(/\|/g, "/")
     .replace(/\[/g, "(")
     .replace(/\]/g, ")");
-  return `[[${kind}:${encodeMentionRef(ref)}|${safeName}]]`;
+}
+
+export function formatMentionTag(kind: MentionTagKind, ref: string, name: string): string {
+  return `[[${kind}:${encodeMentionRef(ref)}|${sanitizeMentionTagName(name)}]]`;
 }
 
 const MENTION_TAG_PATTERN =
-  /\[\[(agent|workspace|project|model|profile):([^|\]\n]+)\|([^\]\n]*)\]\]/g;
+  /\[\[(agent|workspace|project|model|profile|image):([^|\]\n]+)\|([^\]\n]*)\]\]/g;
 const LEADING_SKILL_PATTERN = /^\/([A-Za-z][\w:.-]*)(?=\s|$)/;
 
 export interface MentionTagSegment {
@@ -503,6 +509,79 @@ export function agentMentionBadge(
     text: formatMentionTag("agent", agent.id, label),
     provider: agent.provider,
   };
+}
+
+const IMAGE_BADGE_EXTENSION_BY_MIME: Readonly<Record<string, string>> = {
+  "image/jpeg": ".jpg",
+  "image/jpg": ".jpg",
+  "image/png": ".png",
+  "image/gif": ".gif",
+  "image/webp": ".webp",
+  "image/heic": ".heic",
+  "image/heif": ".heif",
+};
+
+/** Readable filename shown on an inline pasted-image badge. */
+export function resolveImageBadgeLabel(image: {
+  fileName?: string | null;
+  mimeType?: string | null;
+}): string {
+  const existing = image.fileName?.trim();
+  if (existing) {
+    const base = existing.split(/[\\/]/).pop()?.trim();
+    if (base) return sanitizeMentionTagName(base);
+  }
+  const ext = image.mimeType
+    ? (IMAGE_BADGE_EXTENSION_BY_MIME[image.mimeType.toLowerCase()] ?? "")
+    : "";
+  return `image${ext}`;
+}
+
+/** `[[image:<attachmentId>|cleanshot2025-xx.jpg]]`: inline reference to an attached image. */
+export function imageAttachmentBadge(image: {
+  id: string;
+  fileName?: string | null;
+  mimeType?: string | null;
+}): ComposerBadgeSpec {
+  const label = resolveImageBadgeLabel(image);
+  return {
+    kind: "image",
+    label,
+    text: formatMentionTag("image", image.id, label),
+  };
+}
+
+/** Removes inline `[[image:<id>|...]]` tags pointing at a removed attachment. */
+export function removeImageAttachmentMentions(text: string, attachmentId: string): string {
+  const segments = splitMentionTags(text);
+  let changed = false;
+  let result = "";
+  let skipLeadingSpace = false;
+
+  for (const segment of segments) {
+    if (segment.type === "tag" && segment.kind === "image" && segment.ref === attachmentId) {
+      changed = true;
+      // Collapse one surrounding space so removing a middle badge does not leave a double space.
+      skipLeadingSpace = true;
+      continue;
+    }
+    let chunk = segment.type === "text" ? segment.text : segment.raw;
+    if (skipLeadingSpace) {
+      skipLeadingSpace = false;
+      if (chunk.startsWith(" ")) {
+        chunk = chunk.slice(1);
+      } else if (result.endsWith(" ") && (chunk.length === 0 || /^[\n.,;:!?)]/.test(chunk))) {
+        result = result.slice(0, -1);
+      }
+    }
+    result += chunk;
+  }
+
+  if (skipLeadingSpace && result.endsWith(" ")) {
+    result = result.slice(0, -1);
+  }
+
+  return changed ? result : text;
 }
 
 function agentLabel(agent: Pick<MentionableAgent, "title">, untitledAgentLabel: string): string {

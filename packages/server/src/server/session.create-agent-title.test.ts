@@ -26,10 +26,12 @@ describe("resolveCreateAgentTitles", () => {
   test("reads composer tags by their names", () => {
     const resolved = resolveCreateAgentTitles({
       initialPrompt:
-        "ask [[agent:b4b039d2|Ally]] to check [[workspace:/w/visual-polish|feat/visual-polish]]",
+        "ask [[agent:b4b039d2|Ally]] to check [[workspace:/w/visual-polish|feat/visual-polish]] and [[image:att-1|cleanshot.jpg]]",
     });
 
-    expect(resolved.provisionalTitle).toBe("ask Ally to check feat/visual-polish");
+    expect(resolved.provisionalTitle).toBe(
+      "ask Ally to check feat/visual-polish and cleanshot.jpg",
+    );
   });
 
   test("reads a tag whose ref escapes brackets, bars and line breaks", () => {

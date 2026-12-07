@@ -357,6 +357,7 @@ const TiptapEditorInner = forwardRef<ComposerEditorHandle, TiptapEditorInnerProp
           return defaultPrevented;
         },
         handlePaste: (view, event) => {
+          if (event.defaultPrevented) return false;
           const clipboard = event.clipboardData;
           // A slice copied inside a ProseMirror editor keeps its badges through the default paste.
           if (!clipboard || clipboard.getData("text/html").includes("data-pm-slice")) return false;
@@ -567,6 +568,38 @@ const TiptapEditorInner = forwardRef<ComposerEditorHandle, TiptapEditorInnerProp
             .insertContentAt({ from: pmFrom, to: pmTo }, content, { updateSelection: true })
             .run();
         },
+        insertBadges: (
+          range: ComposerTextRange,
+          badges: readonly ComposerBadgeSpec[],
+          options?: { prependSpace?: boolean; appendSpace?: boolean },
+        ) => {
+          const current = editorRef.current;
+          if (!current || current.isDestroyed || badges.length === 0) return;
+          const start = Math.min(range.start, range.end);
+          const end = Math.max(range.start, range.end);
+          const appendSpace = options?.appendSpace ?? true;
+          const prependSpace = options?.prependSpace ?? false;
+          const currentText = serializeDocText(current.state.doc);
+          const pmFrom = textOffsetToPmPos(current.state.doc, start, "start");
+          const pmTo = textOffsetToPmPos(current.state.doc, end, "end");
+          const content = [];
+          if (prependSpace && start > 0 && !/[\s([{"']$/.test(currentText.slice(0, start))) {
+            content.push({ type: "text", text: " " });
+          }
+          badges.forEach((badge, index) => {
+            badgeMemory.remember(badge);
+            if (index > 0) content.push({ type: "text", text: " " });
+            content.push(buildBadgeNodeJson(badge));
+          });
+          if (appendSpace && !/^\s/.test(currentText.slice(end))) {
+            content.push({ type: "text", text: " " });
+          }
+          current
+            .chain()
+            .focus()
+            .insertContentAt({ from: pmFrom, to: pmTo }, content, { updateSelection: true })
+            .run();
+        },
         getBadgeRanges: () => {
           const current = editorRef.current;
           if (!current || current.isDestroyed) return [];
@@ -680,4 +713,5 @@ export type {
   ComposerEditorKeyDownEvent,
   ComposerEditorProps,
   ComposerEditorSelection,
+  InsertBadgesOptions,
 } from "./editor-model";

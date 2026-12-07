@@ -176,6 +176,16 @@ import { ComposerInputProvider, type ComposerInput } from "@/composer/session";
 import type { ComposerFocusOptions } from "@/composer/model";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { insertAtSelection } from "@/composer/insert-text";
+import { imageAttachmentBadge, removeImageAttachmentMentions } from "@/composer/mentions";
+import {
+  buildImageReferenceMap,
+  forgetImageAttachmentMetadata,
+  ImageReferenceProvider,
+  rememberImageAttachmentMetadata,
+  toUserMessageImageReferenceSource,
+  type ResolveImageReference,
+} from "@/reference-chip";
+import type { UserMessageImageAttachment } from "@/types/stream";
 import { composerWorkspaceAttachment } from "@/composer/attachments/workspace";
 import { forgeItemKey } from "@/composer/attachments/forge-item-key";
 import { RestoredAttachmentPill } from "@/composer/attachments/restored-pill";
@@ -1587,12 +1597,47 @@ function ComposerContentImpl({
 
   const addImages = useCallback(
     (images: ImageAttachment[]) => {
+      for (const image of images) {
+        rememberImageAttachmentMetadata(image);
+      }
       setSelectedAttachments((prev) => [
         ...prev,
         ...images.map((metadata) => ({ kind: "image" as const, metadata })),
       ]);
     },
     [setSelectedAttachments],
+  );
+
+  const handlePastedImages = useCallback(
+    (images: ImageAttachment[]) => {
+      if (images.length === 0) return;
+      addImages(images);
+      const badges = images.map(imageAttachmentBadge);
+      const input = messageInputRef.current;
+      if (input) {
+        const snapshot = input.getInputSnapshot();
+        const range = {
+          start: Math.min(snapshot.selection.start, snapshot.selection.end),
+          end: Math.max(snapshot.selection.start, snapshot.selection.end),
+        };
+        if (input.insertBadges(range, badges, { prependSpace: true, appendSpace: true })) {
+          return;
+        }
+        const prefix =
+          range.start > 0 && !/[\s([{"']$/.test(snapshot.text.slice(0, range.start)) ? " " : "";
+        const suffix = /^\s/.test(snapshot.text.slice(range.end)) ? "" : " ";
+        const inserted = insertAtSelection(
+          snapshot,
+          `${prefix}${badges.map((badge) => badge.text).join(" ")}${suffix}`,
+        );
+        input.replaceText(inserted.text, inserted.selection);
+        return;
+      }
+      const existing = textSource.getSnapshot();
+      const prefix = existing && !/[\s([{"']$/.test(existing) ? " " : "";
+      onChangeText(`${existing}${prefix}${badges.map((badge) => badge.text).join(" ")} `);
+    },
+    [addImages, onChangeText, textSource],
   );
 
   const addFiles = useCallback(
@@ -1901,12 +1946,12 @@ function ComposerContentImpl({
         toastErrorRef.current(t("composer.errors.noClipboardImage"));
         return;
       }
-      addImages(newImages);
+      handlePastedImages(newImages);
     } catch (error) {
       console.error("[Composer] Failed to paste clipboard image:", error);
       toastErrorRef.current(t("composer.errors.pasteImageFailed"));
     }
-  }, [addImages, t]);
+  }, [handlePastedImages, t]);
 
   const handleNativePasteImages = useCallback(
     (files: readonly NativePastedFile[]) => {
@@ -1934,7 +1979,7 @@ function ComposerContentImpl({
       })
         .then((newImages) => {
           if (newImages.length > 0) {
-            addImages(newImages);
+            handlePastedImages(newImages);
           }
           return undefined;
         })
@@ -1946,7 +1991,7 @@ function ComposerContentImpl({
           setPendingNativeImagePastes((pending) => Math.max(0, pending - 1));
         });
     },
-    [addImages, t],
+    [handlePastedImages, t],
   );
 
   const uploadSelectedFiles = useCallback(
@@ -2019,9 +2064,34 @@ function ComposerContentImpl({
     [client, focusInput, isConnected, t, uploadSelectedFiles],
   );
 
+  const composerImageAttachments = useMemo<UserMessageImageAttachment[]>(() => {
+    const result: UserMessageImageAttachment[] = [];
+    for (const attachment of selectedAttachments) {
+      if (attachment.kind === "image") {
+        result.push(attachment.metadata);
+      } else if (
+        attachment.kind === "agent_attachment" &&
+        attachment.attachment.type === "uploaded_file" &&
+        attachment.attachment.role === "image"
+      ) {
+        const uploaded = attachment.attachment;
+        result.push({
+          id: uploaded.id,
+          fileName: uploaded.fileName,
+          mimeType: uploaded.mimeType,
+          size: uploaded.size,
+          path: uploaded.path,
+          storageType: "daemon-upload",
+        });
+      }
+    }
+    return result;
+  }, [selectedAttachments]);
+
   const handleRemoveAttachment = useCallback(
     (index: number) => {
-      forgeAutoAttachRef.current?.markForgeAttachmentRemoved(selectedAttachments[index]);
+      const removed = selectedAttachments[index];
+      forgeAutoAttachRef.current?.markForgeAttachmentRemoved(removed);
       const didRemoveWorkspaceAttachment = removeAttachment({
         selectedAttachments,
         index,
@@ -2032,8 +2102,43 @@ function ComposerContentImpl({
       setSelectedAttachments((prev) =>
         removeComposerAttachmentAtIndex({ attachments: prev, index, deleteAttachments }),
       );
+      let removedImageId: string | null = null;
+      if (removed?.kind === "image") {
+        removedImageId = removed.metadata.id;
+        forgetImageAttachmentMetadata(removed.metadata.id);
+      } else if (
+        removed?.kind === "agent_attachment" &&
+        removed.attachment.type === "uploaded_file" &&
+        removed.attachment.role === "image"
+      ) {
+        removedImageId = removed.attachment.id;
+      }
+      if (removedImageId) {
+        const currentText = messageInputRef.current?.getText() ?? textSource.getSnapshot();
+        let tagRefToRemove = removedImageId;
+        if (removed?.kind === "agent_attachment") {
+          const refMap = buildImageReferenceMap(currentText, composerImageAttachments);
+          for (const [tagRef, candidate] of refMap) {
+            if (candidate.id === removedImageId) {
+              tagRefToRemove = tagRef;
+              break;
+            }
+          }
+        }
+        const nextText = removeImageAttachmentMentions(currentText, tagRefToRemove);
+        if (nextText !== currentText) {
+          replaceUserInput(nextText);
+        }
+      }
     },
-    [removeAttachment, selectedAttachments, setSelectedAttachments],
+    [
+      composerImageAttachments,
+      removeAttachment,
+      replaceUserInput,
+      selectedAttachments,
+      setSelectedAttachments,
+      textSource,
+    ],
   );
 
   const handleOpenAttachment = useCallback(
@@ -2562,58 +2667,77 @@ function ComposerContentImpl({
     t,
   ]);
 
+  const resolveComposerImageReference = useCallback<ResolveImageReference>(
+    ({ ref }) => {
+      const exact = composerImageAttachments.find((candidate) => candidate.id === ref);
+      if (exact) {
+        return toUserMessageImageReferenceSource({ image: exact, client, serverId });
+      }
+      const restoredDaemonImages = composerImageAttachments.filter(
+        (candidate) => candidate.storageType === "daemon-upload",
+      );
+      if (restoredDaemonImages.length === 0) return null;
+      const currentText = messageInputRef.current?.getText() ?? textSource.getSnapshot();
+      const matched = buildImageReferenceMap(currentText, restoredDaemonImages).get(ref);
+      return toUserMessageImageReferenceSource({ image: matched, client, serverId });
+    },
+    [client, composerImageAttachments, serverId, textSource],
+  );
+
   const messageInputNode = (
     <RenderProfile id="MessageInput">
-      <StableMessageInput
-        ref={messageInputRef}
-        editingSession={editingSession}
-        submissionError={sendErrorNode}
-        value={textSource.getSnapshot()}
-        onChangeText={setUserInput}
-        onSubmit={handleSubmit}
-        hasExternalContent={hasExternalContent}
-        allowEmptySubmit={allowEmptySubmit}
-        submitButtonAccessibilityLabel={submitButtonAccessibilityLabel}
-        submitButtonTestID={submitButtonTestID}
-        submitIcon={submitIcon}
-        isSubmitDisabled={isSubmitDisabled}
-        isSubmitLoading={isSubmitLoadingVisible}
-        preserveHeightOnSubmit={submitBehavior === "preserve-and-lock"}
-        attachments={selectedAttachments}
-        cwd={cwd}
-        attachmentMenuItems={attachmentMenuItems}
-        onAttachButtonRef={handleAttachButtonRef}
-        onAddImages={mode.showAttachments ? addImages : undefined}
-        onPasteFiles={mode.showAttachments ? handlePasteFiles : undefined}
-        onPasteImages={mode.showAttachments ? handleNativePasteImages : undefined}
-        client={client}
-        isReadyForDictation={isDictationReady}
-        placeholder={messagePlaceholder}
-        autoFocus={messageInputAutoFocus}
-        autoFocusKey={`${serverId}:${agentId}:${autoFocusKey ?? ""}`}
-        disabled={isSubmitLoading}
-        leftContent={leftContent}
-        beforeVoiceContent={beforeVoiceContent}
-        voiceModeContent={voiceModeContent}
-        activeActionContent={activeActionContent}
-        voiceServerId={serverId}
-        voiceAgentId={agentId}
-        isAgentRunning={isAgentRunning}
-        defaultSendBehavior={activeSendBehavior}
-        sendShortcut={appSettings.sendShortcut}
-        onQueue={supportsQueue ? handleQueue : undefined}
-        onSubmitLoadingPress={submitLoadingPressHandler}
-        onKeyPress={handleCommandKeyPress}
-        onSelectionChange={handleSelectionChange}
-        onFocusChange={handleFocusChange}
-        onHeightChange={onComposerHeightChange}
-        inputWrapperStyle={inputWrapperStyle}
-        attachmentSlot={attachmentTray}
-        inputMode={inputMode}
-        readOnly={readOnly}
-        textReplacement={textReplacement}
-        submitLabel={submitLabel}
-      />
+      <ImageReferenceProvider resolve={resolveComposerImageReference}>
+        <StableMessageInput
+          ref={messageInputRef}
+          editingSession={editingSession}
+          submissionError={sendErrorNode}
+          value={textSource.getSnapshot()}
+          onChangeText={setUserInput}
+          onSubmit={handleSubmit}
+          hasExternalContent={hasExternalContent}
+          allowEmptySubmit={allowEmptySubmit}
+          submitButtonAccessibilityLabel={submitButtonAccessibilityLabel}
+          submitButtonTestID={submitButtonTestID}
+          submitIcon={submitIcon}
+          isSubmitDisabled={isSubmitDisabled}
+          isSubmitLoading={isSubmitLoadingVisible}
+          preserveHeightOnSubmit={submitBehavior === "preserve-and-lock"}
+          attachments={selectedAttachments}
+          cwd={cwd}
+          attachmentMenuItems={attachmentMenuItems}
+          onAttachButtonRef={handleAttachButtonRef}
+          onAddImages={mode.showAttachments ? handlePastedImages : undefined}
+          onPasteFiles={mode.showAttachments ? handlePasteFiles : undefined}
+          onPasteImages={mode.showAttachments ? handleNativePasteImages : undefined}
+          client={client}
+          isReadyForDictation={isDictationReady}
+          placeholder={messagePlaceholder}
+          autoFocus={messageInputAutoFocus}
+          autoFocusKey={`${serverId}:${agentId}:${autoFocusKey ?? ""}`}
+          disabled={isSubmitLoading}
+          leftContent={leftContent}
+          beforeVoiceContent={beforeVoiceContent}
+          voiceModeContent={voiceModeContent}
+          activeActionContent={activeActionContent}
+          voiceServerId={serverId}
+          voiceAgentId={agentId}
+          isAgentRunning={isAgentRunning}
+          defaultSendBehavior={activeSendBehavior}
+          sendShortcut={appSettings.sendShortcut}
+          onQueue={supportsQueue ? handleQueue : undefined}
+          onSubmitLoadingPress={submitLoadingPressHandler}
+          onKeyPress={handleCommandKeyPress}
+          onSelectionChange={handleSelectionChange}
+          onFocusChange={handleFocusChange}
+          onHeightChange={onComposerHeightChange}
+          inputWrapperStyle={inputWrapperStyle}
+          attachmentSlot={attachmentTray}
+          inputMode={inputMode}
+          readOnly={readOnly}
+          textReplacement={textReplacement}
+          submitLabel={submitLabel}
+        />
+      </ImageReferenceProvider>
     </RenderProfile>
   );
 

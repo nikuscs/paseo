@@ -334,3 +334,30 @@ describe("keyDownEventFromKeyPress", () => {
     expect(calls.preventDefault).toBe(1);
   });
 });
+
+describe("image reference badges in composer doc", () => {
+  it("hydrates and serializes [[image:id|name]] tags and persists them in badge memory", () => {
+    const text = "check here this image [[image:att-42|cleanshot2025-xx.jpg]] ";
+    const doc = makeDoc(buildDocJsonFromPlainText(text));
+    expect(serializeDocText(doc)).toBe(text);
+    expect(getDocBadgeRanges(doc)).toEqual([{ start: 22, end: text.length - 1 }]);
+
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, value);
+      },
+    };
+    const memory = createBadgeMemory(storage);
+    const badge: ComposerBadgeSpec = {
+      kind: "image",
+      label: "cleanshot2025-xx.jpg",
+      text: "[[image:att-42|cleanshot2025-xx.jpg]]",
+    };
+    memory.remember(badge);
+
+    const reloaded = createBadgeMemory(storage);
+    expect(reloaded.badges.get(badge.text)).toEqual(badge);
+  });
+});
