@@ -826,6 +826,8 @@ function resolveFileQueryEnabled(input: {
   );
 }
 
+const NO_COMMAND_PICKS: Readonly<Record<string, never>> = {};
+
 const EMPTY_AGENT_MENTION_ENTRIES: AgentMentionEntry[] = [];
 
 /**
@@ -1050,7 +1052,10 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
     // Pressing Retry takes focus on web; hand it back so the user keeps typing the command.
     onAutocompleteApplied?.();
   }, [onAutocompleteApplied, retryCommandsQuery]);
-  const commandPicks = useCommandPickCountStore((state) => state.picks);
+  // Only the open `/` menu reads the picks: a pick elsewhere re-renders no other composer.
+  const commandPicks = useCommandPickCountStore((state) =>
+    mode === "command" ? state.picks : NO_COMMAND_PICKS,
+  );
   // Scored once as the `/` menu opens, so rows hold still while the user types.
   const commandPickScores = useMemo(
     () => (mode === "command" ? decayedPickScores(commandPicks, Date.now()) : {}),
