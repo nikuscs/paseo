@@ -757,6 +757,78 @@ test.describe("Composer autocomplete", () => {
     }
   });
 
+  test("draws profile, model and agent picked from the $ menu as pills in the sent message", async ({
+    page,
+  }) => {
+    const profiles = await seedAgentProfiles([
+      {
+        id: "agent_profile_e2e_sent_pills",
+        name: "Reviewer profile",
+        provider: "mock",
+        model: "one-minute-stream",
+        icon: "rocket",
+        color: "violet",
+      },
+    ]);
+    const session = await seedMockAgentWorkspace({
+      repoPrefix: "dollar-sent-",
+      title: "Current agent",
+    });
+    try {
+      await session.client.createAgent({
+        provider: "mock",
+        cwd: session.cwd,
+        workspaceId: session.workspaceId,
+        title: "Stream helper",
+        modeId: "load-test",
+        model: "e2e-fast-stream",
+      });
+      await openAgentRoute(page, session);
+      await expectComposerVisible(page);
+      const input = composerLocator(page);
+      const popover = page.getByTestId("composer-autocomplete-popover");
+
+      await input.pressSequentially("ask $reviewer");
+      await expect(popover.getByText("Reviewer profile", { exact: true })).toBeVisible({
+        timeout: 30_000,
+      });
+      await input.press("Enter");
+      await input.pressSequentially("then $ten second");
+      await expect(popover.getByText("Ten second stream", { exact: true })).toBeVisible();
+      await input.press("Enter");
+      await input.pressSequentially("and $stream help");
+      await expect(popover.getByText("Stream helper", { exact: true })).toBeVisible();
+      await input.press("Enter");
+      await expect(page.getByTestId("composer-badge-profile").first()).toBeVisible();
+      await expect(page.getByTestId("composer-badge-model").first()).toBeVisible();
+      await expect(page.getByTestId("composer-badge-agent").first()).toBeVisible();
+      const composerProfileIcon = await page
+        .getByTestId("composer-badge-profile")
+        .first()
+        .locator("svg")
+        .first()
+        .evaluate((svg) => svg.outerHTML);
+      await input.press("Enter");
+      await expectComposerDraft(page, "");
+
+      const message = page.getByTestId("user-message").last();
+      await expect(message.getByTestId("composer-badge-profile")).toContainText("Reviewer profile");
+      await expect(message.getByTestId("composer-badge-model")).toContainText("Ten second stream");
+      await expect(message.getByTestId("composer-badge-agent")).toContainText("Stream helper");
+      await expect(message).not.toContainText("[[");
+      // The sent profile pill draws the icon the composer's pill drew.
+      const sentProfileIcon = await message
+        .getByTestId("composer-badge-profile")
+        .locator("svg")
+        .first()
+        .evaluate((svg) => svg.outerHTML);
+      expect(sentProfileIcon).toBe(composerProfileIcon);
+    } finally {
+      await session.cleanup();
+      await profiles.restore();
+    }
+  });
+
   test("lists profiles and models in the $ menu, and # opens nothing", async ({ page }) => {
     const profiles = await seedAgentProfiles([
       {

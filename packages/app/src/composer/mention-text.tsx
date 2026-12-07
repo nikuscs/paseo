@@ -16,11 +16,13 @@ import {
 function sentBadge(
   segment: Exclude<MentionSegment, { type: "text" }>,
   serverId: string | undefined,
+  knownBadges: ReadonlyMap<string, ComposerBadgeSpec>,
 ): ComposerBadgeSpec {
   let spec: ComposerBadgeSpec;
   if (segment.type === "skill") spec = { kind: "skill", label: segment.name, text: segment.raw };
   else if (segment.type === "badge") spec = { ...segment.badge };
-  else spec = badgeSpecFromTag(segment);
+  // A tag says only its kind, ref and name: the composer remembers a profile's icon and colour.
+  else spec = { ...(knownBadges.get(segment.raw) ?? badgeSpecFromTag(segment)) };
   if (serverId) spec.serverId = serverId;
   return spec;
 }
@@ -90,7 +92,7 @@ export const MentionText = memo(function MentionText({
     return (
       <ComposerBadgePill
         key={key}
-        badge={sentBadge(segment, serverId)}
+        badge={sentBadge(segment, serverId, knownBadges)}
         style={inlineBadgeStyle()}
       />
     );
