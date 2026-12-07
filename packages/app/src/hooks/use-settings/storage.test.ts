@@ -47,9 +47,9 @@ function makeDeps(
 }
 
 describe("wrap lines settings", () => {
-  it("defaults to keeping code lines, with no file viewer choice", async () => {
+  it("defaults to wrapping lines, with no file viewer choice", async () => {
     const settings = await loadAppSettingsFromStorage(makeDeps());
-    expect(settings.wrapLines).toBe(false);
+    expect(settings.wrapLines).toBe(true);
     expect(settings.fileWrapLinesOverride).toBeNull();
   });
 
@@ -76,7 +76,7 @@ describe("wrap lines settings", () => {
       }),
     });
     const settings = await loadAppSettingsFromStorage(deps);
-    expect(settings.wrapLines).toBe(false);
+    expect(settings.wrapLines).toBe(true);
     expect(settings.fileWrapLinesOverride).toBeNull();
     expect(settings.vimKeybindings).toBe(true);
   });

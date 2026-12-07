@@ -58,8 +58,9 @@ async function loadLegacyWrapLinesPreference(storage: KeyValueStorage): Promise<
 }
 
 /**
- * Wrapping was off by default before the global setting, so only an enabled tab was a choice the
- * user made. Off follows the global setting, which is also off by default.
+ * Wrapping was off by default before the global setting, so a stored off can't be told apart from
+ * never choosing. Legacy values follow the global setting, which wraps by default; an enabled tab
+ * stays enabled.
  */
 function legacyWrapLinesOverride(wrapLines: boolean | null): boolean | null {
   return wrapLines === true ? true : null;

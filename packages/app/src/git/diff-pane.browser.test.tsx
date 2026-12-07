@@ -388,6 +388,11 @@ describe("inactive DiffDocument unmounting", () => {
 
   it("preserves vertical (including bottom inset), horizontal, and consumed focusPath across unmount/remount", async () => {
     const queryClient = seedWorkingDiffQueryClient([TALL_SAMPLE_FILE, SECOND_FILE]);
+    // Horizontal scroll only exists with unwrapped lines; wrapping is the default.
+    queryClient.setQueryData<AppSettings>(APP_SETTINGS_QUERY_KEY, {
+      ...DEFAULT_CLIENT_SETTINGS,
+      wrapLines: false,
+    });
     let latestState: ChangesState = {
       ...defaultChangesState,
       collapsedFilePaths: ["src/second.ts"],
