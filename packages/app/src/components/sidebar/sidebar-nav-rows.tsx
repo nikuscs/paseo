@@ -14,9 +14,16 @@ import {
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
+import {
+  View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { density } from "@/styles/density";
+import { useIsCompactFormFactor, WORKSPACE_SECONDARY_HEADER_HEIGHT } from "@/constants/layout";
 import { SidebarHeaderRow } from "@/components/sidebar/sidebar-header-row";
 import { useAppSettings } from "@/hooks/use-settings";
 import { useShortcutKeys } from "@/keyboard";
@@ -70,6 +77,11 @@ export function SidebarNavRows({ style, onBeforeNavigate, firstRowTrailing }: Si
   const {
     settings: { sidebarNavCompact },
   } = useAppSettings();
+  const isCompactFormFactor = useIsCompactFormFactor();
+  // A 1px line renders as whole device pixels (Chromium floors border widths), so at a zoomed
+  // scale such as 1.83 it is one device pixel thick. The window's scale includes the zoom level.
+  const { scale } = useWindowDimensions();
+  const hairline = Math.max(1, Math.floor(scale)) / scale;
   const groupRef = useRef<View | null>(null);
 
   if (visibleItems.length === 0 && !firstRowTrailing) return null;
@@ -95,7 +107,9 @@ export function SidebarNavRows({ style, onBeforeNavigate, firstRowTrailing }: Si
     const nav = splitCompactSidebarNav(visibleItems);
     return (
       <View ref={groupRef} collapsable={false} style={style}>
-        <View style={styles.firstRow}>
+        <View
+          style={[styles.firstRow, !isCompactFormFactor && styles.compactFirstRowOnRail(hairline)]}
+        >
           <View style={styles.compactRow}>
             {nav.search ? <CompactSearchSlot /> : <View style={styles.compactSpacer} />}
             {nav.icons.map((item) => renderItem(item, "icon"))}
@@ -285,6 +299,13 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "row",
     alignItems: "center",
   },
+  // On desktop the compact row lines up with the workspace tab rail beside it. Whatever follows
+  // the row starts 6px below it: the nav block's bottom padding when it is the only row, or the
+  // 2px row gap plus a plugin SidebarSeparator's 4px margin. The rail draws its line inside its
+  // own height, so the row stops one line short of it, and the next line lands on the rail's.
+  compactFirstRowOnRail: (hairline: number) => ({
+    height: WORKSPACE_SECONDARY_HEADER_HEIGHT.md - theme.spacing[1.5] - hairline,
+  }),
   firstRowItem: {
     flex: 1,
     minWidth: 0,
