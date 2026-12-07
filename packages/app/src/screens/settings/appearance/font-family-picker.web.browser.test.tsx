@@ -66,9 +66,12 @@ describe("FontFamilyPicker (web)", () => {
     const listbox = document.querySelector<HTMLElement>('[role="listbox"]');
     expect(listbox).toBeTruthy();
 
-    // Every font option carries data-pfont-preview so the global UI font never clobbers it.
-    const previewNodes = listbox!.querySelectorAll("[data-pfont-preview]");
+    // Every font option carries data-pfont-preview and renders in its own fontFamily.
+    const previewNodes = Array.from(listbox!.querySelectorAll<HTMLElement>("[data-pfont-preview]"));
     expect(previewNodes.length).toBeGreaterThan(0);
+    const georgiaPreview = previewNodes.find((node) => node.textContent === "Georgia");
+    expect(georgiaPreview).toBeTruthy();
+    expect(getComputedStyle(georgiaPreview!).fontFamily).toContain("Georgia");
 
     const searchInput = document.querySelector<HTMLInputElement>(
       '[data-testid="combobox-desktop-container"] input',

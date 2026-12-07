@@ -18,15 +18,17 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import Check from "lucide-react-native/icons/check";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
 import type { SheetHeader, SheetKeyboard } from "@/components/adaptive-modal-sheet";
-import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
+import {
+  Combobox,
+  type ComboboxDesktopPlacement,
+  type ComboboxOption,
+} from "@/components/ui/combobox";
 import { controlIconSize, createControlGeometry } from "@/components/ui/control-geometry";
 import { useContainedControlSize } from "@/components/ui/control-size";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { useToast } from "@/contexts/toast-context";
 import type { KeyboardInputEvent } from "@/keyboard";
-import { FONT_PREVIEW_DATASET } from "@/styles/code-surface";
 import type { Theme } from "@/styles/theme";
-import { inlineUnistylesStyle } from "@/styles/unistyles-inline-style";
 import { displayFontFamily, isMonospaceFamily } from "@/appearance/fonts";
 import type { FontFamilyPickerProps } from "./font-family-picker";
 
@@ -65,6 +67,26 @@ const VIRTUAL_ROW_BASE_STYLE: CSSProperties = {
 
 const EXPANDED_STATE = { expanded: true } as const;
 const COLLAPSED_STATE = { expanded: false } as const;
+const PREVIEW_SPAN_BASE_STYLE: CSSProperties = {
+  display: "block",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+};
+
+function resolvePopoverPlacement(
+  anchor: View | null,
+  desiredHeight: number,
+): ComboboxDesktopPlacement {
+  if (typeof window === "undefined" || !(anchor instanceof HTMLElement)) {
+    return "bottom-end";
+  }
+  const rect = anchor.getBoundingClientRect();
+  const margin = 16;
+  const spaceBelow = window.innerHeight - rect.bottom - margin;
+  const spaceAbove = rect.top - margin;
+  return spaceBelow < desiredHeight && spaceAbove > spaceBelow ? "top-end" : "bottom-end";
+}
 
 const ThemedChevronDown = withUnistyles(ChevronDown);
 const ThemedCheck = withUnistyles(Check);
@@ -102,8 +124,11 @@ const FontOptionRow = memo(function FontOptionRow({
 
   const rowStyle = useMemo(() => [styles.optionRow, active ? styles.optionActive : null], [active]);
 
-  const previewStyle = useMemo(
-    () => inlineUnistylesStyle({ fontFamily: displayFontFamily(family) }),
+  const previewSpanStyle = useMemo<CSSProperties>(
+    () => ({
+      ...PREVIEW_SPAN_BASE_STYLE,
+      fontFamily: displayFontFamily(family),
+    }),
     [family],
   );
 
@@ -117,12 +142,10 @@ const FontOptionRow = memo(function FontOptionRow({
       style={rowStyle}
       highlightStyle={styles.optionHighlight}
     >
-      <Text
-        numberOfLines={1}
-        dataSet={FONT_PREVIEW_DATASET}
-        style={[styles.optionLabel, previewStyle]}
-      >
-        {family}
+      <Text numberOfLines={1} style={styles.optionLabel}>
+        <span data-pfont-preview="" style={previewSpanStyle}>
+          {family}
+        </span>
       </Text>
       <View style={styles.optionTrailing}>
         {isDefault ? <Text style={styles.defaultBadge}>{defaultBadgeLabel}</Text> : null}
@@ -199,6 +222,7 @@ export function FontFamilyPicker({
   const optionIdPrefix = useId();
 
   const [open, setOpen] = useState(initialOpen);
+  const [desktopPlacement, setDesktopPlacement] = useState<ComboboxDesktopPlacement>("bottom-end");
   const [query, setQuery] = useState("");
   const [searchResetKey, bumpSearchResetKey] = useReducer((key: number) => key + 1, 0);
 
@@ -261,13 +285,23 @@ export function FontFamilyPicker({
     }
   }, [items, open, selectedValue, virtualizer]);
 
-  const handleOpenChange = useCallback((nextOpen: boolean) => {
-    setOpen(nextOpen);
-    if (nextOpen) {
-      setQuery("");
-      bumpSearchResetKey();
-    }
-  }, []);
+  const listHeight =
+    items.length === 0
+      ? EMPTY_LIST_HEIGHT
+      : Math.min(items.length * ROW_HEIGHT + LIST_VERTICAL_PADDING * 2, MAX_LIST_HEIGHT);
+  const popoverHeight = HEADER_ESTIMATED_HEIGHT + listHeight;
+
+  const handleOpenChange = useCallback(
+    (nextOpen: boolean) => {
+      if (nextOpen) {
+        setDesktopPlacement(resolvePopoverPlacement(anchorRef.current, popoverHeight));
+        setQuery("");
+        bumpSearchResetKey();
+      }
+      setOpen(nextOpen);
+    },
+    [popoverHeight],
+  );
 
   const handleToggle = useCallback(() => {
     handleOpenChange(!open);
@@ -365,20 +399,17 @@ export function FontFamilyPicker({
   const sizeStyle = size === "sm" ? styles.triggerSm : styles.triggerMd;
   const triggerStyle = useMemo(() => [styles.triggerBase, sizeStyle], [sizeStyle]);
 
-  const triggerFontStyle = useMemo(
-    () => inlineUnistylesStyle({ fontFamily: displayFontFamily(displayLabel) }),
+  const triggerPreviewSpanStyle = useMemo<CSSProperties>(
+    () => ({
+      ...PREVIEW_SPAN_BASE_STYLE,
+      fontFamily: displayFontFamily(displayLabel),
+    }),
     [displayLabel],
   );
   const triggerLabelStyle = useMemo(
-    () => [styles.triggerLabel, size === "sm" ? styles.triggerLabelSm : null, triggerFontStyle],
-    [size, triggerFontStyle],
+    () => [styles.triggerLabel, size === "sm" ? styles.triggerLabelSm : null],
+    [size],
   );
-
-  const listHeight =
-    items.length === 0
-      ? EMPTY_LIST_HEIGHT
-      : Math.min(items.length * ROW_HEIGHT + LIST_VERTICAL_PADDING * 2, MAX_LIST_HEIGHT);
-  const popoverHeight = HEADER_ESTIMATED_HEIGHT + listHeight;
 
   const virtualItems = virtualizer.getVirtualItems();
   const totalSize = virtualizer.getTotalSize();
@@ -405,8 +436,10 @@ export function FontFamilyPicker({
         style={triggerStyle}
         highlightStyle={styles.triggerHighlight}
       >
-        <Text numberOfLines={1} dataSet={FONT_PREVIEW_DATASET} style={triggerLabelStyle}>
-          {displayLabel}
+        <Text numberOfLines={1} style={triggerLabelStyle}>
+          <span data-pfont-preview="" style={triggerPreviewSpanStyle}>
+            {displayLabel}
+          </span>
         </Text>
         <View style={styles.chevron}>
           <ThemedChevronDown size={controlIconSize[size]} uniProps={mutedIconColorMapping} />
@@ -421,7 +454,7 @@ export function FontFamilyPicker({
         anchorRef={anchorRef}
         header={header}
         keyboard={keyboard}
-        desktopPlacement="bottom-end"
+        desktopPlacement={desktopPlacement}
         desktopMinWidth={POPOVER_MIN_WIDTH}
         desktopLockWidth
         desktopFixedHeight={popoverHeight}
