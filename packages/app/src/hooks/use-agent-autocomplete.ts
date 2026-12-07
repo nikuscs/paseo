@@ -829,23 +829,32 @@ function resolveFileQueryEnabled(input: {
 const EMPTY_AGENT_MENTION_ENTRIES: AgentMentionEntry[] = [];
 
 /**
- * Every open agent and project on this host, read from the store once when the `$` menu opens and
- * kept until it closes. Rows rank by latest activity, which running agents keep changing: a live
- * subscription would reorder the menu under the highlighted row. The only thing watched while open
- * is whether the host has anything to list, so a menu opened before the host loaded fills in.
+ * Every open agent, workspace and project on this host, read from the store when the `$` menu
+ * opens and kept until it closes. Rows rank by latest activity, which running agents keep
+ * changing: a live subscription would reorder the menu under the highlighted row. What is
+ * watched while open is whether each collection has anything yet. Agents and workspaces arrive in
+ * separate store commits, so a menu opened between them fills in as each lands.
  */
-function useAgentMentionEntries(input: {
+export function useAgentMentionEntries(input: {
   enabled: boolean;
   serverId: string;
   agentId: string;
   untitledAgentLabel: string;
 }): AgentMentionEntry[] {
-  const hasHostData = useSessionStore((state) => {
-    const session = input.enabled ? state.sessions[input.serverId] : undefined;
-    return session !== undefined && (session.agents.size > 0 || session.projects.size > 0);
-  });
+  const hasAgents = useSessionStore(
+    (state) => input.enabled && (state.sessions[input.serverId]?.agents.size ?? 0) > 0,
+  );
+  const hasWorkspaces = useSessionStore(
+    (state) => input.enabled && (state.sessions[input.serverId]?.workspaces.size ?? 0) > 0,
+  );
+  const hasProjects = useSessionStore(
+    (state) => input.enabled && (state.sessions[input.serverId]?.projects.size ?? 0) > 0,
+  );
   return useMemo(() => {
-    const session = hasHostData ? useSessionStore.getState().sessions[input.serverId] : undefined;
+    const session =
+      hasAgents || hasWorkspaces || hasProjects
+        ? useSessionStore.getState().sessions[input.serverId]
+        : undefined;
     if (!session) return EMPTY_AGENT_MENTION_ENTRIES;
     return buildAgentMentionEntries({
       agents: session.agents.values(),
@@ -854,7 +863,14 @@ function useAgentMentionEntries(input: {
       currentAgentId: input.agentId,
       untitledAgentLabel: input.untitledAgentLabel,
     });
-  }, [hasHostData, input.serverId, input.agentId, input.untitledAgentLabel]);
+  }, [
+    hasAgents,
+    hasWorkspaces,
+    hasProjects,
+    input.serverId,
+    input.agentId,
+    input.untitledAgentLabel,
+  ]);
 }
 
 export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAutocompleteResult {
