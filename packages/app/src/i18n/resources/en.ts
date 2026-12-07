@@ -3330,6 +3330,8 @@ export const en = {
         header: {
           title: "Header",
           description: "Choose which items appear at the top of the sidebar and in what order",
+          compact: "Compact row",
+          compactHint: "Search fills the row and the other items show as icons, in this order",
         },
         footer: {
           title: "Footer",
@@ -3371,6 +3373,9 @@ export const en = {
         contentWidthWide: "Wide",
         contentWidthFull: "Full",
         contentWidthCustom: "Custom width · {{width}} px",
+        separatorLines: "Separator lines",
+        separatorLinesHint:
+          "Lines under the header and tabs, between panes, between sidebar sections, and between the Explorer sidebar's bars",
       },
       syntax: {
         title: "Syntax",

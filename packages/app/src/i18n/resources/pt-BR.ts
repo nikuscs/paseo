@@ -3221,6 +3221,8 @@ export const ptBR: TranslationResources = {
         header: {
           title: "Cabeçalho",
           description: "Escolha quais itens aparecem no topo da barra lateral e em que ordem",
+          compact: "Linha compacta",
+          compactHint: "A busca ocupa a linha e os outros itens aparecem como ícones, nesta ordem",
         },
         footer: {
           title: "Rodapé",
@@ -3263,6 +3265,9 @@ export const ptBR: TranslationResources = {
         contentWidthWide: "Largo",
         contentWidthFull: "Total",
         contentWidthCustom: "Largura personalizada · {{width}} px",
+        separatorLines: "Linhas separadoras",
+        separatorLinesHint:
+          "Linhas abaixo do cabeçalho e das abas, entre painéis, entre as seções da barra lateral e entre as barras do explorador",
       },
       syntax: {
         title: "Sintaxe",

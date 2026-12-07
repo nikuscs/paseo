@@ -4,14 +4,16 @@ import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { HEADER_INNER_HEIGHT, HEADER_INNER_HEIGHT_MOBILE } from "@/constants/layout";
 import { DensityIcon } from "@/components/ui/density-icon";
+import { SidebarFooterIconHighlight } from "@/components/sidebar/sidebar-footer-icon-highlight";
 import { Shortcut } from "@/components/ui/shortcut";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSidebarRowDensity } from "@/components/sidebar/display-preferences/model";
 import type { SidebarRowDensity } from "@/components/sidebar/display-preferences/row-density";
 import { sidebarRowMetrics } from "@/components/sidebar/sidebar-row-metrics";
 import { density, densityIconBox } from "@/styles/density";
 import type { ShortcutKey } from "@/utils/format-shortcut";
 
-type SidebarHeaderRowVariant = "header" | "compact" | "inline";
+type SidebarHeaderRowVariant = "header" | "compact" | "inline" | "icon";
 
 export type SidebarRowIcon = ComponentType<{ size: number; color: string }>;
 
@@ -31,6 +33,7 @@ interface SidebarHeaderRowProps {
    * density, so the nav rows tighten with the workspace rows under them.
    * "inline": a full-width row with no inset, for a row inside a padded container such as the
    * sidebar footer.
+   * "icon": a square icon button for the compact nav row, its label and shortcut in a tooltip.
    */
   variant?: SidebarHeaderRowVariant;
   /** Shown in the right slot while the row is hovered, when `trailing` is not set. */
@@ -43,7 +46,70 @@ interface SidebarHeaderRowProps {
   rowRef?: Ref<View>;
 }
 
-export function SidebarHeaderRow({
+export function SidebarHeaderRow(props: SidebarHeaderRowProps) {
+  return props.variant === "icon" ? (
+    <SidebarHeaderIconButton {...props} />
+  ) : (
+    <SidebarHeaderLabelRow {...props} />
+  );
+}
+
+/**
+ * The "icon" variant: a square button like the footer's icons, its label and shortcut in a
+ * tooltip. The active item keeps the pressed highlight.
+ */
+function SidebarHeaderIconButton({
+  icon,
+  label,
+  onPress,
+  isActive = false,
+  testID,
+  nativeID,
+  accessibilityLabel,
+  shortcutKeys = null,
+  rowRef,
+}: SidebarHeaderRowProps) {
+  return (
+    <Tooltip delayDuration={300}>
+      <TooltipTrigger asChild>
+        <Pressable
+          ref={rowRef}
+          onPress={onPress}
+          testID={testID}
+          nativeID={nativeID}
+          collapsable={false}
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel ?? label}
+          accessibilityState={isActive ? SELECTED_STATE : undefined}
+          aria-selected={isActive}
+          style={styles.iconButton}
+        >
+          {({ hovered, pressed }) => (
+            <>
+              <SidebarFooterIconHighlight visible={pressed || isActive} />
+              {icon ? (
+                <DensityIcon
+                  icon={icon}
+                  size="md"
+                  color={hovered || isActive ? "foreground" : "foregroundMuted"}
+                />
+              ) : null}
+            </>
+          )}
+        </Pressable>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" align="center" offset={8} testID={`${testID}-tooltip`}>
+        <View style={styles.tooltipRow}>
+          <Text style={styles.tooltipText}>{label}</Text>
+          {shortcutKeys ? <Shortcut chord={shortcutKeys} /> : null}
+        </View>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function SidebarHeaderLabelRow({
   icon,
   label,
   onPress,
@@ -187,6 +253,21 @@ const styles = StyleSheet.create((theme) => ({
   labelHighlighted: {
     color: theme.colors.foreground,
   },
+  iconButton: {
+    width: density.iconButton,
+    height: density.iconButton,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tooltipRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[2],
+  },
+  tooltipText: {
+    fontSize: theme.fontSize.base,
+    color: theme.colors.popoverForeground,
+  },
   trailing: {
     flexDirection: "row",
     alignItems: "center",
@@ -202,6 +283,7 @@ function getContainerStyle(variant: SidebarHeaderRowVariant) {
     case "compact":
       return styles.containerCompact;
     case "inline":
+    case "icon":
       return styles.containerInline;
   }
 }

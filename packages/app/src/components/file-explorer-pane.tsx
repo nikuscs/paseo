@@ -26,6 +26,8 @@ import {
 } from "react-native";
 import { EditingTextInput as TextInput } from "@/components/ui/text-input";
 import { StyleSheet, useUnistyles, withUnistyles } from "react-native-unistyles";
+import { SeparatorFade } from "@/components/separator-fade";
+import { hiddenSeparatorStyles, useSeparatorLines } from "@/components/separator-lines";
 import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { isWeb } from "@/constants/platform";
@@ -1447,6 +1449,7 @@ interface FileExplorerPaneContentProps {
 function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
   const { theme } = useUnistyles();
   const { t } = useTranslation();
+  const separatorLines = useSeparatorLines();
   const {
     error,
     isCompact,
@@ -1663,24 +1666,26 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
                 <Text style={styles.emptyText}>{emptyLabel}</Text>
               </View>
             ) : (
-              <FlatList
-                ref={treeListRef}
-                style={styles.treeList}
-                data={listRows}
-                renderItem={renderTreeRow}
-                keyExtractor={listRowKeyExtractor}
-                testID="file-explorer-tree-scroll"
-                contentContainerStyle={styles.entriesContent}
-                onLayout={onListLayout}
-                onScrollToIndexFailed={onScrollToIndexFailed}
-                onScroll={scrollbar.onScroll}
-                onContentSizeChange={scrollbar.onContentSizeChange}
-                scrollEventThrottle={16}
-                showsVerticalScrollIndicator={!scrollbar.enabled}
-                initialNumToRender={24}
-                maxToRenderPerBatch={40}
-                windowSize={12}
-              />
+              <SeparatorFade edges="top">
+                <FlatList
+                  ref={treeListRef}
+                  style={[styles.treeList, !separatorLines && hiddenSeparatorStyles.fadeTop]}
+                  data={listRows}
+                  renderItem={renderTreeRow}
+                  keyExtractor={listRowKeyExtractor}
+                  testID="file-explorer-tree-scroll"
+                  contentContainerStyle={styles.entriesContent}
+                  onLayout={onListLayout}
+                  onScrollToIndexFailed={onScrollToIndexFailed}
+                  onScroll={scrollbar.onScroll}
+                  onContentSizeChange={scrollbar.onContentSizeChange}
+                  scrollEventThrottle={16}
+                  showsVerticalScrollIndicator={!scrollbar.enabled}
+                  initialNumToRender={24}
+                  maxToRenderPerBatch={40}
+                  windowSize={12}
+                />
+              </SeparatorFade>
             )}
             {listRows.length > 0 ? scrollbar.overlay : null}
           </RootCreationContextTarget>

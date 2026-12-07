@@ -3228,6 +3228,9 @@ export const ru: TranslationResources = {
           title: "Верх",
           description:
             "Выберите, какие элементы отображаются вверху боковой панели и в каком порядке",
+          compact: "Компактная строка",
+          compactHint:
+            "Поиск занимает строку, а остальные элементы показаны значками в этом порядке",
         },
         footer: {
           title: "Низ",
@@ -3270,6 +3273,9 @@ export const ru: TranslationResources = {
         contentWidthWide: "Широкий",
         contentWidthFull: "На всю ширину",
         contentWidthCustom: "Своя ширина · {{width}} пкс",
+        separatorLines: "Разделительные линии",
+        separatorLinesHint:
+          "Линии под заголовком и вкладками, между панелями, между разделами боковой панели и между панелями проводника",
       },
       syntax: {
         title: "Синтаксис",

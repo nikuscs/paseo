@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { View, type PointerEvent as RNPointerEvent } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
+import { useSeparatorLines } from "@/components/separator-lines";
 import {
   resolveResizeHandleInteraction,
   startResizeHandleDrag,
@@ -52,6 +53,7 @@ export function ResizeHandle({
   onResizeSplit,
 }: ResizeHandleProps) {
   const { theme } = useUnistyles();
+  const separatorLines = useSeparatorLines();
   const { finePointer } = usePointerCapabilities();
   const interaction = resolveResizeHandleInteraction({ finePointer, isWeb });
   const pointerStatesRef = useRef(new Map<number, PointerState>());
@@ -211,9 +213,9 @@ export function ResizeHandle({
     () => [
       styles.handle,
       direction === "horizontal" ? styles.handleHorizontal : styles.handleVertical,
-      { backgroundColor: theme.colors.border },
+      { backgroundColor: separatorLines ? theme.colors.border : "transparent" },
     ],
-    [direction, theme.colors.border],
+    [direction, theme.colors.border, separatorLines],
   );
   const highlightStyle = useMemo(
     () => [

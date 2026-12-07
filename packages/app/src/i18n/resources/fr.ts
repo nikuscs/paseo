@@ -3242,6 +3242,9 @@ export const fr: TranslationResources = {
           title: "En-tête",
           description:
             "Choisissez les éléments affichés en haut de la barre latérale et leur ordre",
+          compact: "Ligne compacte",
+          compactHint:
+            "La recherche occupe la ligne et les autres éléments s'affichent en icônes, dans cet ordre",
         },
         footer: {
           title: "Pied de page",
@@ -3284,6 +3287,9 @@ export const fr: TranslationResources = {
         contentWidthWide: "Large",
         contentWidthFull: "Pleine largeur",
         contentWidthCustom: "Largeur personnalisée · {{width}} px",
+        separatorLines: "Lignes de séparation",
+        separatorLinesHint:
+          "Lignes sous l'en-tête et les onglets, entre les volets, entre les sections de la barre latérale et entre les barres de l'explorateur",
       },
       syntax: {
         title: "Syntaxe",

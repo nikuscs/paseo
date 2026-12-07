@@ -4,11 +4,21 @@ import History from "lucide-react-native/icons/rotate-ccw-clock";
 import Plus from "lucide-react-native/icons/plus";
 import Search from "lucide-react-native/icons/search";
 import SquarePen from "lucide-react-native/icons/square-pen";
-import { memo, useCallback, useMemo, useRef, type ComponentType, type ReactNode } from "react";
+import {
+  memo,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
-import { View, type StyleProp, type ViewStyle } from "react-native";
+import { View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
+import { density } from "@/styles/density";
 import { SidebarHeaderRow } from "@/components/sidebar/sidebar-header-row";
+import { useAppSettings } from "@/hooks/use-settings";
 import { useShortcutKeys } from "@/keyboard";
 import { PluginSidebarItem } from "@/plugins/sidebar-items";
 import { canCreateWorktreeForProjectKind } from "@/projects/host-projects";
@@ -16,7 +26,9 @@ import { useHostFeature } from "@/runtime/host-features";
 import {
   builtinSidebarNavLabelKey,
   builtinSidebarNavShortcutAction,
+  splitCompactSidebarNav,
   type BuiltinSidebarNavId,
+  type SidebarNavItem,
 } from "@/sidebar-nav/model";
 import { useSidebarNavItems } from "@/sidebar-nav/use-sidebar-nav-items";
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
@@ -31,6 +43,8 @@ import {
 
 interface SidebarNavRowProps {
   onBeforeNavigate?: () => void;
+  /** "icon" draws the item as an icon button in the compact nav row. */
+  variant?: "compact" | "inline" | "icon";
 }
 
 interface SidebarNavRowsProps extends SidebarNavRowProps {
@@ -53,11 +67,14 @@ export function useVisibleSidebarNavItems() {
  */
 export function SidebarNavRows({ style, onBeforeNavigate, firstRowTrailing }: SidebarNavRowsProps) {
   const visibleItems = useVisibleSidebarNavItems();
+  const {
+    settings: { sidebarNavCompact },
+  } = useAppSettings();
   const groupRef = useRef<View | null>(null);
 
   if (visibleItems.length === 0 && !firstRowTrailing) return null;
 
-  const [firstRow, ...restRows] = visibleItems.map((item) => {
+  function renderItem(item: SidebarNavItem<"header">, variant: SidebarNavRowProps["variant"]) {
     if (item.kind === "plugin") {
       return (
         <PluginSidebarItem
@@ -66,12 +83,31 @@ export function SidebarNavRows({ style, onBeforeNavigate, firstRowTrailing }: Si
           section="header"
           fallbackAnchorRef={groupRef}
           onBeforeNavigate={onBeforeNavigate}
+          variant={variant === "icon" ? "icon" : "compact"}
         />
       );
     }
     const Row = BUILTIN_ROWS[item.id];
-    return <Row key={item.key} onBeforeNavigate={onBeforeNavigate} />;
-  });
+    return <Row key={item.key} onBeforeNavigate={onBeforeNavigate} variant={variant} />;
+  }
+
+  if (sidebarNavCompact) {
+    const nav = splitCompactSidebarNav(visibleItems);
+    return (
+      <View ref={groupRef} collapsable={false} style={style}>
+        <View style={styles.firstRow}>
+          <View style={styles.compactRow}>
+            {nav.search ? <CompactSearchSlot /> : <View style={styles.compactSpacer} />}
+            {nav.icons.map((item) => renderItem(item, "icon"))}
+          </View>
+          {firstRowTrailing}
+        </View>
+        {nav.rows.map((item) => renderItem(item, "compact"))}
+      </View>
+    );
+  }
+
+  const [firstRow, ...restRows] = visibleItems.map((item) => renderItem(item, "compact"));
 
   return (
     <View ref={groupRef} collapsable={false} style={style}>
@@ -88,8 +124,29 @@ export function SidebarNavRows({ style, onBeforeNavigate, firstRowTrailing }: Si
   );
 }
 
+/** Below this width the compact row's Search drops its label and shows its icon alone. */
+const SEARCH_LABEL_MIN_WIDTH = 96;
+
+/**
+ * Search in the compact nav row: it takes the row's free width, and gives up its label first when
+ * the icons leave too little of it. Icons that still don't fit wrap onto a second line.
+ */
+function CompactSearchSlot() {
+  const [width, setWidth] = useState<number | null>(null);
+  const handleLayout = useCallback((event: LayoutChangeEvent) => {
+    setWidth(event.nativeEvent.layout.width);
+  }, []);
+  const showsLabel = width === null || width >= SEARCH_LABEL_MIN_WIDTH;
+  return (
+    <View style={styles.compactSearch} onLayout={handleLayout}>
+      <SidebarSearchRow variant={showsLabel ? "inline" : "icon"} />
+    </View>
+  );
+}
+
 const SidebarNewWorkspaceRow = memo(function SidebarNewWorkspaceRow({
   onBeforeNavigate,
+  variant = "compact",
 }: SidebarNavRowProps) {
   const { t } = useTranslation();
   const shortcutKeys = useShortcutKeys(builtinSidebarNavShortcutAction("new-workspace"));
@@ -129,13 +186,13 @@ const SidebarNewWorkspaceRow = memo(function SidebarNewWorkspaceRow({
       label={t(builtinSidebarNavLabelKey("new-workspace"))}
       onPress={handlePress}
       testID="sidebar-global-new-workspace"
-      variant="compact"
+      variant={variant}
       shortcutKeys={shortcutKeys}
     />
   );
 });
 
-function SidebarNewAgentRow({ onBeforeNavigate }: SidebarNavRowProps) {
+function SidebarNewAgentRow({ onBeforeNavigate, variant = "compact" }: SidebarNavRowProps) {
   const { t } = useTranslation();
   const pathname = usePathname();
   const handlePress = useCallback(() => {
@@ -150,12 +207,12 @@ function SidebarNewAgentRow({ onBeforeNavigate }: SidebarNavRowProps) {
       onPress={handlePress}
       isActive={pathname === buildNewAgentRoute()}
       testID="sidebar-new-agent"
-      variant="compact"
+      variant={variant}
     />
   );
 }
 
-function SidebarHistoryRow({ onBeforeNavigate }: SidebarNavRowProps) {
+function SidebarHistoryRow({ onBeforeNavigate, variant = "compact" }: SidebarNavRowProps) {
   const { t } = useTranslation();
   const pathname = usePathname();
   const handlePress = useCallback(() => {
@@ -170,12 +227,12 @@ function SidebarHistoryRow({ onBeforeNavigate }: SidebarNavRowProps) {
       onPress={handlePress}
       isActive={pathname.includes("/sessions")}
       testID="sidebar-sessions"
-      variant="compact"
+      variant={variant}
     />
   );
 }
 
-function SidebarSearchRow() {
+function SidebarSearchRow({ variant = "compact" }: SidebarNavRowProps) {
   const { t } = useTranslation();
   const shortcutKeys = useShortcutKeys(builtinSidebarNavShortcutAction("search"));
   const setCommandCenterOpen = useKeyboardShortcutsStore((state) => state.setCommandCenterOpen);
@@ -189,13 +246,13 @@ function SidebarSearchRow() {
       label={t(builtinSidebarNavLabelKey("search"))}
       onPress={handlePress}
       testID="sidebar-search"
-      variant="compact"
+      variant={variant}
       shortcutKeys={shortcutKeys}
     />
   );
 }
 
-function SidebarSchedulesRow({ onBeforeNavigate }: SidebarNavRowProps) {
+function SidebarSchedulesRow({ onBeforeNavigate, variant = "compact" }: SidebarNavRowProps) {
   const { t } = useTranslation();
   const pathname = usePathname();
   const handlePress = useCallback(() => {
@@ -210,7 +267,7 @@ function SidebarSchedulesRow({ onBeforeNavigate }: SidebarNavRowProps) {
       onPress={handlePress}
       isActive={pathname.includes("/schedules")}
       testID="sidebar-schedules"
-      variant="compact"
+      variant={variant}
     />
   );
 }
@@ -223,7 +280,7 @@ const BUILTIN_ROWS: Record<BuiltinSidebarNavId, ComponentType<SidebarNavRowProps
   schedules: SidebarSchedulesRow,
 };
 
-const styles = StyleSheet.create({
+const styles = StyleSheet.create((theme) => ({
   firstRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -232,4 +289,24 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-});
+  // Inset like the labelled rows, so Search's icon stays on their rail. Icons sit edge to edge, as
+  // in the footer's icon line, and wrap to the right when the row is too narrow for them.
+  compactRow: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    paddingHorizontal: theme.spacing[2],
+  },
+  compactSearch: {
+    flexGrow: 1,
+    flexBasis: density.iconButton,
+    minWidth: density.iconButton,
+    marginRight: theme.spacing[1],
+  },
+  compactSpacer: {
+    flexGrow: 1,
+  },
+}));

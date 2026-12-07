@@ -203,6 +203,28 @@ export function resolveSidebarFooterIcons(input: {
   });
 }
 
+export interface CompactSidebarNav {
+  /** Search is visible: it takes the row's free width. */
+  search: boolean;
+  /** The items drawn as icon buttons at the row's right, in list order. */
+  icons: SidebarNavItem<"header">[];
+  /** Plugin items with no icon of their own, kept as labelled rows under the row. */
+  rows: SidebarNavItem<"header">[];
+}
+
+/** Splits the visible top-level items for the compact nav, keeping the user's order. */
+export function splitCompactSidebarNav(
+  visibleItems: readonly SidebarNavItem<"header">[],
+): CompactSidebarNav {
+  const nav: CompactSidebarNav = { search: false, icons: [], rows: [] };
+  for (const item of visibleItems) {
+    if (item.kind === "builtin" && item.id === "search") nav.search = true;
+    else if (item.kind === "plugin" && item.group.kind === "item") nav.rows.push(item);
+    else nav.icons.push(item);
+  }
+  return nav;
+}
+
 /**
  * Resolved items lead; entries for keys that are not currently available (a plugin that is
  * disconnected right now) follow so an unrelated edit does not erase them.

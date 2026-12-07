@@ -948,6 +948,48 @@ describe("appearance settings", () => {
     expect((await loadAppSettingsFromStorage(deps)).sidebarRowDividers).toBe(false);
   });
 
+  it("keeps the separator lines on until they are turned off, and round-trips them", async () => {
+    const deps = makeDeps();
+    const queryClient = new QueryClient();
+
+    expect((await loadAppSettingsFromStorage(deps)).separatorLines).toBe(true);
+
+    await saveAppSettings({ queryClient, updates: { separatorLines: false }, deps });
+
+    expect((await loadAppSettingsFromStorage(deps)).separatorLines).toBe(false);
+  });
+
+  it("shows the separator lines when the stored value is not a boolean", async () => {
+    const deps = makeDeps({
+      storage: createInMemoryKeyValueStorage({
+        [APP_SETTINGS_KEY]: JSON.stringify({ separatorLines: "no" }),
+      }),
+    });
+
+    expect((await loadAppSettingsFromStorage(deps)).separatorLines).toBe(true);
+  });
+
+  it("keeps the compact sidebar nav off until it is turned on, and round-trips it", async () => {
+    const deps = makeDeps();
+    const queryClient = new QueryClient();
+
+    expect((await loadAppSettingsFromStorage(deps)).sidebarNavCompact).toBe(false);
+
+    await saveAppSettings({ queryClient, updates: { sidebarNavCompact: true }, deps });
+
+    expect((await loadAppSettingsFromStorage(deps)).sidebarNavCompact).toBe(true);
+  });
+
+  it("turns the compact sidebar nav off when the stored value is not a boolean", async () => {
+    const deps = makeDeps({
+      storage: createInMemoryKeyValueStorage({
+        [APP_SETTINGS_KEY]: JSON.stringify({ sidebarNavCompact: "yes" }),
+      }),
+    });
+
+    expect((await loadAppSettingsFromStorage(deps)).sidebarNavCompact).toBe(false);
+  });
+
   it("clears a stored row density that is not one of the known ones", async () => {
     const deps = makeDeps({
       storage: createInMemoryKeyValueStorage({

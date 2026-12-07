@@ -3199,6 +3199,8 @@ export const ja: TranslationResources = {
         header: {
           title: "ヘッダー",
           description: "サイドバー上部に表示する項目とその順序を選択します",
+          compact: "コンパクトな行",
+          compactHint: "検索が行を占め、ほかの項目はこの順序でアイコン表示されます",
         },
         footer: {
           title: "フッター",
@@ -3241,6 +3243,9 @@ export const ja: TranslationResources = {
         contentWidthWide: "ワイド",
         contentWidthFull: "全幅",
         contentWidthCustom: "カスタム幅 · {{width}} px",
+        separatorLines: "区切り線",
+        separatorLinesHint:
+          "ヘッダーとタブの下、ペインの間、サイドバーのセクション間、エクスプローラーのバー間の線",
       },
       syntax: {
         title: "構文ハイライト",

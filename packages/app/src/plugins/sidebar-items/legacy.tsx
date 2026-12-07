@@ -14,9 +14,11 @@ import { selectPluginSidebarTarget, type PluginSidebarGroup } from "../sidebar-g
 export function LegacyPluginSidebarRow({
   group,
   onBeforeNavigate,
+  variant = "compact",
 }: {
   group: Extract<PluginSidebarGroup, { kind: "legacy" }>;
   onBeforeNavigate?: () => void;
+  variant?: "compact" | "icon";
 }) {
   const pathname = usePathname();
   const identity = { kind: "sidebar", id: group.contributionId } as const;
@@ -38,7 +40,7 @@ export function LegacyPluginSidebarRow({
       onPress={navigate}
       isActive={isActive}
       testID={`plugin-sidebar-${group.pluginId}-${group.contributionId}`}
-      variant="compact"
+      variant={variant}
     />
   );
 }

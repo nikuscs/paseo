@@ -32,6 +32,8 @@ import {
   type ActiveWorkspaceSelection,
 } from "@/stores/navigation-active-workspace-store";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import { SeparatorFade } from "@/components/separator-fade";
+import { hiddenSeparatorStyles, useSeparatorLines } from "@/components/separator-lines";
 import { density, densityIconBox, densityIconProps } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
 import type { SidebarSurfaceBackdrop } from "@/styles/surface-backdrop";
@@ -2265,6 +2267,7 @@ function ProjectModeList({
   onPinnedWorkspaceReorder: (workspaces: SidebarWorkspacePlacement[]) => void;
 }) {
   const { t } = useTranslation();
+  const separatorLines = useSeparatorLines();
   const hasActiveHostFilter = useSidebarViewStore((state) => state.hostFilters.length > 0);
   // Host structure sorts only order workspaces, so projects keep their drag order under them.
   const reorderEnabled = useSidebarViewStore((state) => !isSidebarModelSort(state.workspaceSort));
@@ -2724,7 +2727,7 @@ function ProjectModeList({
   );
 
   return (
-    <View style={styles.container}>
+    <SeparatorFade edges="both" style={styles.container}>
       {platformIsNative ? (
         <NestableScrollContainer
           {...nativeScrollGestureProps}
@@ -2737,7 +2740,7 @@ function ProjectModeList({
         </NestableScrollContainer>
       ) : (
         <ScrollView
-          style={styles.list}
+          style={[styles.list, !separatorLines && hiddenSeparatorStyles.fadeBoth]}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           testID="sidebar-project-workspace-list-scroll"
@@ -2745,7 +2748,7 @@ function ProjectModeList({
           {content}
         </ScrollView>
       )}
-    </View>
+    </SeparatorFade>
   );
 }
 

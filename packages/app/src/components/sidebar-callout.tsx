@@ -2,6 +2,7 @@ import X from "lucide-react-native/icons/x";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { Pressable, Text, View, type PressableStateCallbackType } from "react-native";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
+import { hiddenSeparatorStyles, useSeparatorLines } from "@/components/separator-lines";
 import { useTranslation } from "react-i18next";
 
 export type SidebarCalloutActionVariant = "primary" | "secondary";
@@ -45,10 +46,12 @@ export function SidebarCallout({
   const hasHeader = title != null || icon != null;
   const hasDescription = description != null && description !== "";
 
-  const containerStyle = useMemo(
-    () => [styles.container, variant === "error" ? styles.containerError : null],
-    [variant],
-  );
+  const separatorLines = useSeparatorLines();
+  // An error keeps its red line: it is a signal, not a separator.
+  const containerStyle = useMemo(() => {
+    if (variant === "error") return [styles.container, styles.containerError];
+    return [styles.container, !separatorLines && hiddenSeparatorStyles.top];
+  }, [separatorLines, variant]);
 
   return (
     <View style={containerStyle} testID={testID} accessibilityRole="alert">

@@ -8,6 +8,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
+import { hiddenSeparatorStyles, useSeparatorLines } from "@/components/separator-lines";
 import { DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Shortcut } from "@/components/ui/shortcut";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -31,8 +32,12 @@ export function PaneContentToolbar({
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
+  const separatorLines = useSeparatorLines();
   return (
-    <View style={[styles.toolbar, style]} testID={testID}>
+    <View
+      style={[styles.toolbar, !separatorLines && hiddenSeparatorStyles.bottom, style]}
+      testID={testID}
+    >
       {children}
     </View>
   );

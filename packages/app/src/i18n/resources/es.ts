@@ -3240,6 +3240,9 @@ export const es: TranslationResources = {
           title: "Encabezado",
           description:
             "Elige qué elementos aparecen en la parte superior de la barra lateral y en qué orden",
+          compact: "Fila compacta",
+          compactHint:
+            "La búsqueda ocupa la fila y los demás elementos se muestran como iconos, en este orden",
         },
         footer: {
           title: "Pie",
@@ -3283,6 +3286,9 @@ export const es: TranslationResources = {
         contentWidthWide: "Ancho",
         contentWidthFull: "Completo",
         contentWidthCustom: "Ancho personalizado · {{width}} px",
+        separatorLines: "Líneas separadoras",
+        separatorLinesHint:
+          "Líneas bajo el encabezado y las pestañas, entre paneles, entre las secciones de la barra lateral y entre las barras del explorador",
       },
       syntax: {
         title: "Sintaxis",

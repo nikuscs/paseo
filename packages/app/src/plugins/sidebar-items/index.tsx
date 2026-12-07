@@ -58,9 +58,11 @@ interface PluginSidebarItemEntryProps {
   /** Anchors a popover opened by an item that renders no kit component. */
   fallbackAnchorRef: RefObject<View | null>;
   onBeforeNavigate?: () => void;
+  /** "icon" draws a legacy item, the only kind with an icon, as an icon button. */
+  variant?: "compact" | "icon";
 }
 
-type PluginSidebarItemHostProps = Omit<PluginSidebarItemEntryProps, "group"> & {
+type PluginSidebarItemHostProps = Omit<PluginSidebarItemEntryProps, "group" | "variant"> & {
   group: PluginItemGroup;
 };
 
@@ -69,9 +71,15 @@ type PluginSidebarItemHostProps = Omit<PluginSidebarItemEntryProps, "group"> & {
  * inside the plugin's runtime and its own error boundary: a throwing item renders nothing. A legacy
  * `addSidebarItem` group renders the app's own row.
  */
-export function PluginSidebarItem({ group, ...props }: PluginSidebarItemEntryProps) {
+export function PluginSidebarItem({ group, variant, ...props }: PluginSidebarItemEntryProps) {
   if (group.kind === "legacy") {
-    return <LegacyPluginSidebarRow group={group} onBeforeNavigate={props.onBeforeNavigate} />;
+    return (
+      <LegacyPluginSidebarRow
+        group={group}
+        onBeforeNavigate={props.onBeforeNavigate}
+        variant={variant}
+      />
+    );
   }
   return <ThemedPluginSidebarItem {...props} group={group} uniProps={pluginThemeMapping} />;
 }

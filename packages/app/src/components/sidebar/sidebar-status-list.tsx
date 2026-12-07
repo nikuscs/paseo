@@ -26,6 +26,8 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { showsSidebarServiceStatus } from "@/constants/presentation";
 import { useRevealsWithoutHover } from "@/hooks/hover-reveal";
 import { StyleSheet } from "react-native-unistyles";
+import { SeparatorFade } from "@/components/separator-fade";
+import { hiddenSeparatorStyles, useSeparatorLines } from "@/components/separator-lines";
 import { density, densityIconBox, densityIconProps } from "@/styles/density";
 import type { SidebarSurfaceBackdrop } from "@/styles/surface-backdrop";
 import { withUnistyles } from "react-native-unistyles";
@@ -156,6 +158,7 @@ export function SidebarStatusWorkspaceList({
   dragGestureHostActive,
 }: StatusWorkspaceListProps) {
   const { t } = useTranslation();
+  const separatorLines = useSeparatorLines();
   const activeWorkspaceSelection = useActiveWorkspaceSelection();
   const collapsedWorkspaceGroupKeys = useSidebarCollapsedSectionsStore(
     (state) => state.collapsedWorkspaceGroupKeys,
@@ -356,7 +359,7 @@ export function SidebarStatusWorkspaceList({
   );
 
   return (
-    <View style={styles.container}>
+    <SeparatorFade edges="both" style={styles.container}>
       {platformIsNative ? (
         <NestableScrollContainer
           style={styles.list}
@@ -368,7 +371,7 @@ export function SidebarStatusWorkspaceList({
         </NestableScrollContainer>
       ) : (
         <ScrollView
-          style={styles.list}
+          style={[styles.list, !separatorLines && hiddenSeparatorStyles.fadeBoth]}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           testID="sidebar-status-list-scroll"
@@ -376,7 +379,7 @@ export function SidebarStatusWorkspaceList({
           {content}
         </ScrollView>
       )}
-    </View>
+    </SeparatorFade>
   );
 }
 

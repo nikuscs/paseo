@@ -1,4 +1,8 @@
+import type { Page } from "@playwright/test";
 import { seedMockAgentWorkspace, openAgentRoute } from "../support/helpers/mock-agent";
+import { openSettings } from "../support/helpers/app";
+import { footerScreenshot } from "../support/helpers/sidebar-nav-settings";
+import { openCompactSidebar } from "../support/helpers/usage-sidebar-item";
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { installDaemonWebSocketGate } from "../support/helpers/daemon-websocket-gate";
@@ -15,6 +19,7 @@ import { seedWorkspace } from "../support/helpers/seed-client";
 import { parseWsJsonFrame } from "../support/helpers/ws-frames";
 import {
   ensureExplorerSidebar,
+  openChangesTreePanel,
   openFilesPanel,
   waitForWorkspaceTabsVisible,
   dragTabIntoExplorer,
@@ -671,4 +676,62 @@ test("loads Files and file filter automatically once the host connects after lau
     ).toBeVisible();
     await expect(explorer.getByText("Host is not connected", { exact: true })).toHaveCount(0);
   });
+});
+
+async function themedScreenshots(page: Page, name: string): Promise<void> {
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await footerScreenshot(page, `${name}-${colorScheme}`);
+  }
+}
+
+test("Separator lines can be turned off in Appearance settings", async ({ page }) => {
+  test.setTimeout(180_000);
+  const workspace = await seedMockAgentWorkspace({
+    repoPrefix: "separator-lines-",
+    title: "Separator lines",
+    initialPrompt: "emit 60 tool agent stream updates",
+  });
+  try {
+    for (let index = 0; index < 40; index += 1) {
+      await writeFile(path.join(workspace.cwd, `changed-${index}.md`), `change ${index}\n`);
+    }
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await openAgentRoute(page, workspace);
+    await expect(page.locator('[data-testid="agent-chat-scroll"]:visible')).toBeVisible({
+      timeout: 30_000,
+    });
+    await openChangesTreePanel(page);
+    await expect(page.locator('[data-testid="commits-section-header"]:visible')).toBeVisible();
+
+    const chat = page.locator('[data-testid="agent-chat-scroll"]:visible');
+    await chat.evaluate((element) => element.scrollBy(0, -240));
+    await themedScreenshots(page, "lines-before-desktop");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId("compact-shell")).toBeVisible();
+    await themedScreenshots(page, "lines-before-phone-chat");
+    await page.setViewportSize({ width: 1400, height: 900 });
+
+    await openSettings(page);
+    await openSettingsSection(page, "appearance");
+    const toggle = page.getByTestId("separator-lines-toggle");
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-checked", "false");
+    await clickSettingsBackToWorkspace(page);
+    await expect(chat).toBeVisible({ timeout: 30_000 });
+
+    await chat.evaluate((element) => element.scrollBy(0, -240));
+    await themedScreenshots(page, "lines-off-desktop");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByTestId("compact-shell")).toBeVisible();
+    await themedScreenshots(page, "lines-off-phone-chat");
+    await openCompactSidebar(page);
+    await themedScreenshots(page, "lines-off-phone-sidebar");
+    await page.locator('[data-testid="sidebar-close"]:visible').click();
+    await openChangesTreePanel(page);
+    await themedScreenshots(page, "lines-off-phone-explorer");
+  } finally {
+    await workspace.cleanup();
+  }
 });

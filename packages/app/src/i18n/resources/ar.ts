@@ -3210,6 +3210,8 @@ export const ar: TranslationResources = {
         header: {
           title: "الرأس",
           description: "اختر العناصر التي تظهر أعلى الشريط الجانبي وترتيبها",
+          compact: "صف مضغوط",
+          compactHint: "يملأ البحث الصف وتظهر العناصر الأخرى كأيقونات بهذا الترتيب",
         },
         footer: {
           title: "التذييل",
@@ -3251,6 +3253,9 @@ export const ar: TranslationResources = {
         contentWidthWide: "عريض",
         contentWidthFull: "كامل",
         contentWidthCustom: "عرض مخصص · {{width}} بكسل",
+        separatorLines: "خطوط الفصل",
+        separatorLinesHint:
+          "الخطوط أسفل الرأس وعلامات التبويب، وبين الألواح، وبين أقسام الشريط الجانبي، وبين أشرطة المستكشف",
       },
       syntax: {
         title: "بناء الجملة",

@@ -42,6 +42,7 @@ import {
 import { useChatFindSelectedMessageId } from "@/agent-stream/chat-find";
 import { CHAT_COLUMN_BASE_GUTTER, resolveChatColumnGutters } from "@/chat-rail/gutters";
 import { useScrollToMessage } from "./use-scroll-to-message.web";
+import { SEPARATOR_FADE_MASKS, useSeparatorLines } from "@/components/separator-lines";
 
 interface CreateWebStreamStrategyInput {
   isMobileBreakpoint: boolean;
@@ -50,6 +51,10 @@ interface CreateWebStreamStrategyInput {
 type ScrollBehaviorLike = "auto" | "smooth";
 
 const WEB_BOTTOM_SETTLE_TIMEOUT_MS = 200;
+const CHAT_TOP_FADE: CSSProperties = {
+  maskImage: SEPARATOR_FADE_MASKS.top,
+  WebkitMaskImage: SEPARATOR_FADE_MASKS.top,
+};
 const USER_SCROLL_DELTA_EPSILON = 1;
 const BOTTOM_OVERSCROLL_TOLERANCE_PX = 2;
 const AUTO_SCROLL_BOTTOM_THRESHOLD_PX = 64;
@@ -1604,14 +1609,17 @@ function WebStreamViewport(props: StreamRenderInput & { isMobileBreakpoint: bool
       opacity: historyStartPaginationState.visible ? 1 : 0,
     };
   }, [followOutput, historyStartPaginationState.visible, isMobileBreakpoint, scrollEnabled]);
+  const separatorLines = useSeparatorLines();
   const viewportStyle = useMemo(
     (): CSSProperties => ({
       position: "relative",
       flex: 1,
       minWidth: 0,
       minHeight: 0,
+      // Without the line under the tab row, the chat fades out as it scrolls under it.
+      ...(separatorLines ? null : CHAT_TOP_FADE),
     }),
-    [],
+    [separatorLines],
   );
   const virtualRowsContainerStyle = useMemo(
     (): CSSProperties => ({
