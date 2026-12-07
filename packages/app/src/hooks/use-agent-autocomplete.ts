@@ -222,12 +222,9 @@ function mapCommandToOption(
   const command = entry.command;
   const base = {
     id: command.name,
-    label: `/${command.name}`,
-    // The label carries a leading slash the query does not.
-    labelMatches: findHighlightRanges(context.query, command.name).map((range) => ({
-      start: range.start + 1,
-      length: range.length,
-    })),
+    label: command.name,
+    accessibilityLabel: `/${command.name}`,
+    labelMatches: findHighlightRanges(context.query, command.name),
     argumentHint: command.argumentHint || undefined,
   };
   if (entry.source === "client") {

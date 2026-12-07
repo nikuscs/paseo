@@ -724,6 +724,20 @@ it("shows trailing text muted at the right edge, and a tag in its place when bot
   expect(plainRow.textContent).toBe("/plain-1Description of plain 1");
 });
 
+it("shows a command by its name and names it with its slash to a screen reader", async () => {
+  const command: AutocompleteOption = {
+    id: "review",
+    label: "review",
+    accessibilityLabel: "/review",
+    icon: "skill",
+    description: "Review changes",
+  };
+  await openSettled({ options: [command] });
+
+  const row = document.querySelector('[aria-label="/review, Review changes"]');
+  expect(row?.textContent).toBe("reviewReview changes");
+});
+
 /** Profiles far away, then projects, then eight agents against the composer: a bare `$`. */
 function overflowingSectionedOptions(): AutocompleteOption[] {
   return [

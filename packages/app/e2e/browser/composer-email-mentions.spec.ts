@@ -96,7 +96,7 @@ test("fullscreen mention keys edit the draft while inline keys still complete fi
     await fillComposerDraft(page, commandDraft);
     await selectComposerDraftRange(page, 2, 2);
     await composerLocator(page).press("ArrowRight");
-    await expect(fileSuggestions(page).getByText("/clear", { exact: true }).first()).toBeVisible();
+    await expect(fileSuggestions(page).getByText("clear", { exact: true }).first()).toBeVisible();
     await enterComposerFullscreen(page);
     await expect(fileSuggestions(page)).not.toBeVisible();
     await composerLocator(page).press("Enter");

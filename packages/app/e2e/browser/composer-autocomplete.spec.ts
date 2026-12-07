@@ -549,7 +549,7 @@ test.describe("Composer autocomplete", () => {
       await composerLocator(page).fill("/");
       await expect(
         page.getByTestId("composer-autocomplete-popover").filter({ visible: true }),
-      ).toContainText("/mock");
+      ).toContainText("mock");
       expect(requests).toHaveLength(1);
     } finally {
       await session.cleanup();
@@ -575,7 +575,7 @@ test.describe("Composer autocomplete", () => {
       await expect(popover.getByText("README.md", { exact: true })).toBeVisible();
       await input.press("Enter");
       await input.pressSequentially("then /rev");
-      await expect(popover.getByText("/review", { exact: true }).first()).toBeVisible();
+      await expect(popover.getByText("review", { exact: true }).first()).toBeVisible();
       await input.press("Enter");
       await expectComposerDraft(page, "read README.md then review ");
       await input.press("Enter");
@@ -820,7 +820,7 @@ test.describe("Composer autocomplete", () => {
       await fillComposerDraft(page, "$alpha zzz");
       await page.waitForTimeout(500);
       await input.pressSequentially(" /");
-      await expect(popover.getByText("/review", { exact: true }).first()).toBeVisible({
+      await expect(popover.getByText("review", { exact: true }).first()).toBeVisible({
         timeout: 30_000,
       });
     } finally {

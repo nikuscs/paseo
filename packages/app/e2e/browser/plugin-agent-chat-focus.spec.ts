@@ -284,7 +284,7 @@ test("a full-composer embed applies a slash suggestion picked with the pointer",
       // The list draws in the floating-panel portal, outside the embed's own nodes.
       const suggestion = page
         .getByTestId("composer-autocomplete-popover")
-        .getByText("/stamp", { exact: true });
+        .getByText("stamp", { exact: true });
       await expect(suggestion).toBeVisible({ timeout: 30_000 });
       await suggestion.click();
       await expect(box).toHaveValue(/^\/stamp\s*$/);

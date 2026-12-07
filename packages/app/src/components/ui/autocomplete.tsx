@@ -48,6 +48,8 @@ export interface AutocompleteOption {
   icon: AutocompleteOptionIcon;
   /** Custom icon element, such as a provider brand mark or profile glyph, replacing `icon`. */
   leading?: ReactElement;
+  /** The name a screen reader reads, when it differs from `label`: a command's `/name`. */
+  accessibilityLabel?: string;
   /** Spans of `label` the query matched. */
   labelMatches?: readonly MatchRange[];
   argumentHint?: string;
@@ -119,6 +121,7 @@ const AutocompleteRow = memo(function AutocompleteRow({
   const argumentHint = showArgumentHint ? removeBoltGlyphs(option.argumentHint) : undefined;
   const Icon = ROW_ICONS[option.icon];
   const labelMatches = label === option.label ? option.labelMatches : undefined;
+  const name = removeBoltGlyphs(option.accessibilityLabel) ?? label;
 
   const handlePress = useCallback(() => onSelect(option), [onSelect, option]);
   const pressableStyle = useCallback(
@@ -134,7 +137,7 @@ const AutocompleteRow = memo(function AutocompleteRow({
       onPress={handlePress}
       style={pressableStyle}
       // Name and description only; the hint and tag repeat what the name implies.
-      accessibilityLabel={description ? `${label}, ${description}` : label}
+      accessibilityLabel={description ? `${name}, ${description}` : name}
     >
       <View style={styles.itemIcon}>{option.leading ?? <Icon size={ROW_ICON_SIZE} />}</View>
       <HighlightedText
