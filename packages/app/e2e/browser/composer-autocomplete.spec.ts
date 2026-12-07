@@ -466,6 +466,8 @@ async function seedDollarMenuWorkspaces(): Promise<{
     title: "Alpha current",
   });
   try {
+    // A custom title makes the workspace's name differ from its branch, `main`.
+    await alpha.client.setWorkspaceTitle(alpha.workspaceId, "Alpha work");
     const helper = await alpha.client.createAgent({
       provider: "mock",
       cwd: alpha.cwd,
@@ -601,6 +603,15 @@ test.describe("Composer autocomplete", () => {
       // An agent row leads with its project's initial, not the provider mark.
       await expect(popover.locator('[aria-label^="Alpha helper,"]')).toHaveText(/^AAlpha helper/);
       await expect(popover.locator('[aria-label^="Beta worker,"]')).toHaveText(/^BBeta worker/);
+      // The branch shows when the workspace's name hides it, and never twice.
+      await expect(popover.locator('[aria-label^="Alpha helper,"]')).toHaveAttribute(
+        "aria-label",
+        `Alpha helper, Alpha work · main · ${alphaName}`,
+      );
+      await expect(popover.locator('[aria-label^="Beta worker,"]')).toHaveAttribute(
+        "aria-label",
+        `Beta worker, main · ${betaName}`,
+      );
       // The section header says what a row is; each row ends in when it was last active.
       await expect(popover.getByText("Project", { exact: true })).toHaveCount(0);
       await expect(popover.getByText("Agent", { exact: true })).toHaveCount(0);
@@ -630,19 +641,26 @@ test.describe("Composer autocomplete", () => {
       expect(await dollarMenuLayout(page)).toEqual([
         "Projects",
         alphaName,
+        "Workspaces",
+        "Alpha work",
         "Agents",
         "Alpha helper",
       ]);
 
       await fillComposerDraft(page, `$${alphaName.toLowerCase()}/`);
       await expect(popover.getByText("Workspaces", { exact: true })).toBeVisible();
-      expect(await dollarMenuLayout(page)).toEqual(["Projects", alphaName, "Workspaces", "main"]);
+      expect(await dollarMenuLayout(page)).toEqual([
+        "Projects",
+        alphaName,
+        "Workspaces",
+        "Alpha work",
+      ]);
 
       await page.setViewportSize({ width: 390, height: 844 });
       await fillComposerDraft(page, "$");
       await expect(popover.getByText("Agents", { exact: true })).toBeVisible({ timeout: 30_000 });
       await fillComposerDraft(page, "$alpha");
-      await expect(popover.getByText("Alpha helper", { exact: true })).toBeVisible();
+      await expect(popover.getByText("Beta worker", { exact: true })).toHaveCount(0);
     } finally {
       await beta.cleanup();
       await alpha.cleanup();

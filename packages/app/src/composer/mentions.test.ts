@@ -421,6 +421,61 @@ describe("agent-mention-autocomplete", () => {
     expect(entries.find((entry) => entry.id === "agent:a1")?.agentProject).toBeUndefined();
   });
 
+  describe("branch", () => {
+    function build(currentBranch: string | null | undefined) {
+      return buildAgentMentionEntries({
+        agents: [agent({ id: "a1", title: "Fix", workspaceId: "w-feat" })],
+        workspaces: new Map([
+          [
+            "w-feat",
+            {
+              id: "w-feat",
+              name: "feat/composer",
+              title: "Composer work",
+              projectId: "p-paseo",
+              workspaceDirectory: "/worktrees/composer",
+              gitRuntime: currentBranch === undefined ? undefined : { currentBranch },
+            },
+          ],
+        ]),
+        projects,
+        currentAgentId: "me",
+        untitledAgentLabel: "Untitled agent",
+      });
+    }
+    const descriptionOf = (entries: AgentMentionEntry[], id: string) =>
+      entries.find((entry) => entry.id === id)?.description;
+    const detailsInProjectOf = (entries: AgentMentionEntry[], id: string) =>
+      entries.find((entry) => entry.id === id)?.detailsInProject;
+
+    it("adds the branch between the workspace and the project when it differs from the name", () => {
+      const entries = build("feat/login");
+
+      expect(descriptionOf(entries, "agent:a1")).toBe("Composer work · feat/login · Paseo");
+      expect(descriptionOf(entries, "workspace:w-feat")).toBe(
+        "Paseo · feat/login · /worktrees/composer",
+      );
+      expect(detailsInProjectOf(entries, "workspace:w-feat")).toBe(
+        "feat/login · /worktrees/composer",
+      );
+    });
+
+    it("leaves the branch out when it is the shown name, missing or detached", () => {
+      expect(descriptionOf(build("Composer work"), "agent:a1")).toBe("Composer work · Paseo");
+      expect(descriptionOf(build(null), "agent:a1")).toBe("Composer work · Paseo");
+      expect(descriptionOf(build("HEAD"), "agent:a1")).toBe("Composer work · Paseo");
+      expect(descriptionOf(build(undefined), "agent:a1")).toBe("Composer work · Paseo");
+      expect(descriptionOf(build("  "), "workspace:w-feat")).toBe("Paseo · /worktrees/composer");
+    });
+
+    it("finds an agent by its workspace's branch, but not the workspace", () => {
+      const found = filterAndRankAgentMentionEntries(build("feat/login"), "login");
+
+      expect(found).toHaveLength(1);
+      expect(found[0].id).toBe("agent:a1");
+    });
+  });
+
   it("does not match a query spread letter by letter across a long title", () => {
     const entries = buildAgentMentionEntries({
       agents: [agent({ id: "long", title: 'agent said we cant "slop" with the base line?' })],

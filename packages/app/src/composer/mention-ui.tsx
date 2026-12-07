@@ -186,7 +186,7 @@ function resolveSection(entry: AgentMentionEntry, t: TFunction): string {
  * project name they would all repeat.
  */
 function resolveDescription(entry: AgentMentionEntry, isScoped: boolean, t: TFunction): string {
-  if (entry.kind === "workspace" && isScoped) return entry.directory ?? entry.description;
+  if (entry.kind === "workspace" && isScoped) return entry.detailsInProject ?? entry.description;
   if (entry.kind !== "project") return entry.description;
   if (isScoped) return `${t("agentAutocomplete.wholeProject")} · ${entry.description}`;
   const count = entry.workspaceCount ?? 0;

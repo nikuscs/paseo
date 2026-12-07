@@ -515,8 +515,8 @@ export interface AgentMentionEntry {
   agentProject?: { name: string; rootPath: string };
   /** Project folder, for the project icon on project and workspace entries. */
   projectRootPath?: string;
-  /** Workspace folder with `~`, shown alone once the menu is inside its project. */
-  directory?: string;
+  /** A workspace's details without the project name, which every row inside a project repeats. */
+  detailsInProject?: string;
   /** Owning project of a project or workspace entry. */
   projectId?: string;
   /** `paseo` in `$paseo/`, the token that opens a project's workspaces. */
@@ -547,6 +547,7 @@ export interface MentionableWorkspace {
   workspaceDirectory: string;
   background?: boolean;
   archivingAt?: string | null;
+  gitRuntime?: { currentBranch?: string | null } | null;
   activityAt?: Date | null;
   lastUserMessageAt?: Date | null;
 }
@@ -585,6 +586,13 @@ export function projectMentionSlug(rootPath: string): string {
   return base.trim().toLowerCase().replace(/\s+/g, "-");
 }
 
+/** The checked-out branch, unless the row already shows it as the workspace's name. */
+function distinctBranch(workspace: MentionableWorkspace): string | null {
+  const branch = workspace.gitRuntime?.currentBranch?.trim();
+  if (!branch || branch === "HEAD" || branch === workspaceName(workspace)) return null;
+  return branch;
+}
+
 function isListedWorkspace(workspace: MentionableWorkspace): boolean {
   return !workspace.background && !workspace.archivingAt;
 }
@@ -617,6 +625,7 @@ function buildAgentEntries(
       label,
       description: joinParts([
         workspace ? workspaceName(workspace) : null,
+        workspace ? distinctBranch(workspace) : null,
         project ? projectName(project) : null,
       ]),
       // `[[agent:3c0d8390-…|Fix login]]`: the id lets the receiving agent message it through Paseo.
@@ -647,17 +656,16 @@ function buildWorkspaceEntries(
     if (!isListedWorkspace(workspace)) continue;
     const project = input.projects.get(workspace.projectId);
     const name = workspaceName(workspace);
+    const branch = distinctBranch(workspace);
+    const directory = shortenPath(workspace.workspaceDirectory);
     entries.push({
       kind: "workspace",
       id: `workspace:${workspace.id}`,
       label: name,
-      description: joinParts([
-        project ? projectName(project) : null,
-        shortenPath(workspace.workspaceDirectory),
-      ]),
+      description: joinParts([project ? projectName(project) : null, branch, directory]),
       // `[[workspace:/Users/me/.paseo/worktrees/…|feat/login]]`: the checkout to work in.
       emitText: formatMentionTag("workspace", workspace.workspaceDirectory, name),
-      directory: shortenPath(workspace.workspaceDirectory),
+      detailsInProject: joinParts([branch, directory]),
       projectRootPath: project?.projectRootPath ?? workspace.workspaceDirectory,
       projectId: workspace.projectId,
       lastActivityAt: Math.max(
