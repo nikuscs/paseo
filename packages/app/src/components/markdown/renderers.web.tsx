@@ -32,6 +32,7 @@ import { isRecognizedLink, markdownLinkSource } from "./source";
 import { PENDING_MARKDOWN_LINK } from "./streaming";
 import { MarkdownStreamingContext } from "./streaming-context";
 import { WebBlockquote } from "./quote-block.web";
+import { WebTable } from "./table-block.web";
 
 const ThemedCodeBlock = withUnistyles(HighlightedCodeBlock);
 const codeStyle = (theme: Theme) => ({
@@ -189,4 +190,5 @@ export const WEB_RENDERERS: MarkdownRenderers = {
   codeBlock: WebCodeBlock,
   link: WebLink,
   blockquote: WebBlockquote,
+  table: WebTable,
 };

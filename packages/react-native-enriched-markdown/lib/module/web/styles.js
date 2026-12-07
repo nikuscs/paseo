@@ -128,7 +128,10 @@ function blockquoteStyle(style) {
     paddingBottom: blockquote.padding,
     borderInlineStart: `${blockquote.borderWidth}px solid ${blockquote.borderColor}`,
     borderRadius: blockquote.borderRadius,
-    backgroundColor: blockquote.backgroundColor
+    backgroundColor: blockquote.backgroundColor,
+    minWidth: 0,
+    maxWidth: '100%',
+    boxSizing: 'border-box'
   };
 }
 function listStyle(style, isTaskList = false) {
@@ -142,7 +145,10 @@ function listStyle(style, isTaskList = false) {
     lineHeight: `${list.lineHeight}px`,
     marginTop: list.marginTop,
     marginBottom: list.marginBottom,
-    paddingInlineStart: isTaskList ? 0 : list.marginLeft
+    paddingInlineStart: isTaskList ? 0 : list.marginLeft,
+    minWidth: 0,
+    maxWidth: '100%',
+    boxSizing: 'border-box'
   };
 }
 function codeBlockStyle(style) {
@@ -161,7 +167,10 @@ function codeBlockStyle(style) {
     marginTop: codeBlock.marginTop,
     marginBottom: codeBlock.marginBottom,
     overflowX: 'auto',
-    direction: 'ltr'
+    direction: 'ltr',
+    minWidth: 0,
+    maxWidth: '100%',
+    boxSizing: 'border-box'
   };
 }
 function thematicBreakStyle(style) {
@@ -281,7 +290,8 @@ function codeStyle(style) {
     borderRadius: 3,
     padding: '1px 4px',
     direction: 'ltr',
-    unicodeBidi: 'embed'
+    unicodeBidi: 'embed',
+    overflowWrap: 'break-word'
   };
 }
 function linkStyle(style) {
@@ -386,7 +396,8 @@ function tableStyle(style) {
   const table = style.table;
   return {
     borderCollapse: 'collapse',
-    width: '100%',
+    width: 'max-content',
+    minWidth: '100%',
     fontSize: table.fontSize,
     fontFamily: normalizeFontFamily(table.fontFamily),
     fontWeight: normalizeFontWeight(table.fontWeight),
@@ -458,6 +469,8 @@ function tableWrapperStyle(style) {
   return {
     overflowX: 'auto',
     overflowY: 'hidden',
+    minWidth: 0,
+    maxWidth: '100%',
     marginTop: table.marginTop,
     marginBottom: table.marginBottom,
     ...alignment,
@@ -475,7 +488,9 @@ function tableHeaderCellStyle(style, align) {
     fontWeight: 'bold',
     padding: `${table.cellPaddingVertical}px ${table.cellPaddingHorizontal}px`,
     border: `${table.borderWidth}px solid ${table.borderColor}`,
-    textAlign: resolveColumnAlign(align)
+    textAlign: resolveColumnAlign(align),
+    maxWidth: 300,
+    overflowWrap: 'break-word'
   };
 }
 function tableCellStyle(style, align) {
@@ -483,7 +498,9 @@ function tableCellStyle(style, align) {
   return {
     padding: `${table.cellPaddingVertical}px ${table.cellPaddingHorizontal}px`,
     border: `${table.borderWidth}px solid ${table.borderColor}`,
-    textAlign: resolveColumnAlign(align)
+    textAlign: resolveColumnAlign(align),
+    maxWidth: 300,
+    overflowWrap: 'break-word'
   };
 }
 export const parseErrorFallbackStyle = {

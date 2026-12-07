@@ -387,6 +387,7 @@ export const ar: TranslationResources = {
     actions: {
       copyQuote: "نسخ الاقتباس",
       copyCode: "نسخ الرمز",
+      copyTable: "نسخ الجدول",
       copyTurn: "نسخ بدوره",
       copyMessage: "انسخ الرسالة",
       forkMenu: "تفريع الرسالة",

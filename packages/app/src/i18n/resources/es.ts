@@ -392,6 +392,7 @@ export const es: TranslationResources = {
     actions: {
       copyQuote: "Copiar cita",
       copyCode: "Copiar código",
+      copyTable: "Copiar tabla",
       copyTurn: "Copiar turno",
       copyMessage: "Copiar mensaje",
       forkMenu: "Bifurcar mensaje",

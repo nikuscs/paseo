@@ -138,6 +138,9 @@ function blockquoteStyle(style: MarkdownStyleInternal): CSSProperties {
     borderInlineStart: `${blockquote.borderWidth}px solid ${blockquote.borderColor}`,
     borderRadius: blockquote.borderRadius,
     backgroundColor: blockquote.backgroundColor,
+    minWidth: 0,
+    maxWidth: '100%',
+    boxSizing: 'border-box',
   };
 }
 
@@ -156,6 +159,9 @@ function listStyle(
     marginTop: list.marginTop,
     marginBottom: list.marginBottom,
     paddingInlineStart: isTaskList ? 0 : list.marginLeft,
+    minWidth: 0,
+    maxWidth: '100%',
+    boxSizing: 'border-box',
   };
 }
 
@@ -176,6 +182,9 @@ function codeBlockStyle(style: MarkdownStyleInternal): CSSProperties {
     marginBottom: codeBlock.marginBottom,
     overflowX: 'auto',
     direction: 'ltr',
+    minWidth: 0,
+    maxWidth: '100%',
+    boxSizing: 'border-box',
   };
 }
 
@@ -301,6 +310,7 @@ function codeStyle(style: MarkdownStyleInternal): CSSProperties {
     padding: '1px 4px',
     direction: 'ltr',
     unicodeBidi: 'embed',
+    overflowWrap: 'break-word',
   };
 }
 
@@ -423,7 +433,8 @@ function tableStyle(style: MarkdownStyleInternal): CSSProperties {
   const table = style.table;
   return {
     borderCollapse: 'collapse',
-    width: '100%',
+    width: 'max-content',
+    minWidth: '100%',
     fontSize: table.fontSize,
     fontFamily: normalizeFontFamily(table.fontFamily),
     fontWeight: normalizeFontWeight(table.fontWeight),
@@ -511,6 +522,8 @@ function tableWrapperStyle(style: MarkdownStyleInternal): CSSProperties {
   return {
     overflowX: 'auto',
     overflowY: 'hidden',
+    minWidth: 0,
+    maxWidth: '100%',
     marginTop: table.marginTop,
     marginBottom: table.marginBottom,
     ...alignment,
@@ -535,6 +548,8 @@ function tableHeaderCellStyle(
     padding: `${table.cellPaddingVertical}px ${table.cellPaddingHorizontal}px`,
     border: `${table.borderWidth}px solid ${table.borderColor}`,
     textAlign: resolveColumnAlign(align),
+    maxWidth: 300,
+    overflowWrap: 'break-word',
   };
 }
 
@@ -547,6 +562,8 @@ function tableCellStyle(
     padding: `${table.cellPaddingVertical}px ${table.cellPaddingHorizontal}px`,
     border: `${table.borderWidth}px solid ${table.borderColor}`,
     textAlign: resolveColumnAlign(align),
+    maxWidth: 300,
+    overflowWrap: 'break-word',
   };
 }
 

@@ -388,6 +388,7 @@ export const ko: TranslationResources = {
     actions: {
       copyQuote: "인용문 복사",
       copyCode: "코드 복사",
+      copyTable: "표 복사",
       copyTurn: "턴 복사",
       copyMessage: "메시지 복사",
       forkMenu: "여기에서 채팅 분기",

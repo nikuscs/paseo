@@ -71,7 +71,7 @@ export const HighlightedCodeBlock = React.memo(function HighlightedCodeBlock({
   // Box styles (bg / padding / border / radius / margin) go on the wrapper View
   // so the absolute copy button positions relative to the visible code area,
   // not to a parent that includes the Text's own marginVertical.
-  const { containerStyle, innerTextStyle } = useMemo(
+  const { containerStyle, innerTextStyle, webContentStyle } = useMemo(
     () => splitFenceStyle(inheritedStyles, textStyle),
     [inheritedStyles, textStyle],
   );
@@ -101,6 +101,8 @@ export const HighlightedCodeBlock = React.memo(function HighlightedCodeBlock({
     return Clipboard.setStringAsync(content);
   }, [code]);
 
+  const codeContent = keyedLines ? renderCodeSegments(keyedLines) : renderedCode;
+
   return (
     <View
       style={containerStyle}
@@ -108,15 +110,9 @@ export const HighlightedCodeBlock = React.memo(function HighlightedCodeBlock({
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
     >
-      {keyedLines ? (
-        <Text style={innerTextStyle} dataSet={markdownCopyDataSet.code}>
-          {renderCodeSegments(keyedLines)}
-        </Text>
-      ) : (
-        <Text style={innerTextStyle} dataSet={markdownCopyDataSet.code}>
-          {renderedCode}
-        </Text>
-      )}
+      <Text style={innerTextStyle} dataSet={markdownCopyDataSet.code}>
+        {isWeb ? <Text style={webContentStyle}>{codeContent}</Text> : codeContent}
+      </Text>
       <BlockCopyButton
         onCopy={copyCode}
         visible={controlsVisible}
@@ -161,20 +157,72 @@ const CodeTextSpan = React.memo(function CodeTextSpan({ text }: CodeTextSpanProp
 interface SplitStyles {
   containerStyle: StyleProp<ViewStyle>;
   innerTextStyle: StyleProp<TextStyle>;
+  webContentStyle?: StyleProp<TextStyle>;
 }
 
-const CONTAINER_BASE: ViewStyle = { position: "relative" };
-const WEB_SELECTABLE: TextStyle = isWeb ? ({ userSelect: "text" } as TextStyle) : {};
+const CONTAINER_BASE: ViewStyle = isWeb
+  ? { position: "relative", minWidth: 0, maxWidth: "100%", overflow: "hidden" }
+  : { position: "relative" };
+const WEB_CODE_TEXT: TextStyle = isWeb
+  ? ({
+      userSelect: "text",
+      overflowX: "auto",
+      overflowY: "hidden",
+      whiteSpace: "pre",
+      overflowWrap: "normal",
+    } as TextStyle)
+  : {};
+const WEB_CODE_CONTENT_BASE: TextStyle = isWeb
+  ? ({
+      display: "inline-block",
+      minWidth: "100%",
+      boxSizing: "border-box",
+    } as unknown as TextStyle)
+  : {};
 
 function splitFenceStyle(inheritedStyles: TextStyle, textStyle: TextStyle): SplitStyles {
-  const { fontFamily, fontSize, color, ...box } = textStyle;
-  const textOnly: TextStyle = { ...WEB_SELECTABLE };
+  const {
+    fontFamily,
+    fontSize,
+    color,
+    padding,
+    paddingTop,
+    paddingBottom,
+    paddingLeft,
+    paddingRight,
+    paddingHorizontal,
+    paddingVertical,
+    paddingStart,
+    paddingEnd,
+    ...restBox
+  } = textStyle;
+  const paddingBox: TextStyle = {};
+  if (padding !== undefined) paddingBox.padding = padding;
+  if (paddingTop !== undefined) paddingBox.paddingTop = paddingTop;
+  if (paddingBottom !== undefined) paddingBox.paddingBottom = paddingBottom;
+  if (paddingLeft !== undefined) paddingBox.paddingLeft = paddingLeft;
+  if (paddingRight !== undefined) paddingBox.paddingRight = paddingRight;
+  if (paddingHorizontal !== undefined) paddingBox.paddingHorizontal = paddingHorizontal;
+  if (paddingVertical !== undefined) paddingBox.paddingVertical = paddingVertical;
+  if (paddingStart !== undefined) paddingBox.paddingStart = paddingStart;
+  if (paddingEnd !== undefined) paddingBox.paddingEnd = paddingEnd;
+
+  // On web, place padding on an inline-block span inside the scrolling <Text> so
+  // trailing right padding is preserved at max horizontal scroll while keeping
+  // `pre > code` direct children intact for selection copy.
+  const box: ViewStyle = isWeb
+    ? (restBox as ViewStyle)
+    : ({ ...restBox, ...paddingBox } as ViewStyle);
+  const textOnly: TextStyle = {};
   if (fontFamily !== undefined) textOnly.fontFamily = fontFamily;
   if (fontSize !== undefined) textOnly.fontSize = fontSize;
   if (fontSize !== undefined) textOnly.lineHeight = Math.round(fontSize * 1.45);
   if (color !== undefined) textOnly.color = color;
   return {
-    containerStyle: [box as ViewStyle, CONTAINER_BASE],
-    innerTextStyle: [inheritedStyles, textOnly],
+    containerStyle: [box, CONTAINER_BASE],
+    innerTextStyle: isWeb
+      ? [inheritedStyles, WEB_CODE_TEXT, textOnly]
+      : [inheritedStyles, textOnly],
+    webContentStyle: isWeb ? [WEB_CODE_CONTENT_BASE, paddingBox] : undefined,
   };
 }

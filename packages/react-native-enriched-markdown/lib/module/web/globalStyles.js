@@ -9,7 +9,11 @@ const RULES = [['enrm-selection-style', `.${ENRM_TEXT_CLASS} ::selection { backg
 // above the box's bottom padding, mirroring native. !important overrides the
 // per-element inline margin; the quote is a flex-item BFC so the margin can't
 // collapse out on its own.
-['enrm-blockquote-trailing-margin', `.${ENRM_TEXT_CLASS} blockquote > *:last-child, ` + `.${ENRM_TEXT_CLASS} .${ENRM_ADMONITION_CLASS} > *:last-child { margin-bottom: 0 !important; }`]];
+['enrm-blockquote-trailing-margin', `.${ENRM_TEXT_CLASS} blockquote > *:last-child, ` + `.${ENRM_TEXT_CLASS} .${ENRM_ADMONITION_CLASS} > *:last-child { margin-bottom: 0 !important; }`],
+// Links in prose use overflow-wrap: anywhere so long URLs wrap inside flex
+// containers. Inside table cells, anywhere collapses min-content to a single
+// character and crushes columns instead of letting the table scroll.
+['enrm-table-link-wrap', `.${ENRM_TEXT_CLASS} td a, .${ENRM_TEXT_CLASS} th a, ` + `.${ENRM_TEXT_CLASS} td [style*="anywhere"], .${ENRM_TEXT_CLASS} th [style*="anywhere"] { overflow-wrap: break-word !important; }`]];
 for (const [id, css] of RULES) {
   injectStyleOnce(id, css);
 }

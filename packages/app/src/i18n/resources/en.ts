@@ -386,6 +386,7 @@ export const en = {
     actions: {
       copyQuote: "Copy quote",
       copyCode: "Copy code",
+      copyTable: "Copy table",
       copyTurn: "Copy turn",
       copyMessage: "Copy message",
       forkMenu: "Fork chat from here",

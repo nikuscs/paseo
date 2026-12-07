@@ -1,8 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "react";
+import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { I18nextProvider } from "react-i18next";
+import { preloadMarkdownParser } from "react-native-enriched-markdown";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createElementClipboardContent } from "@/assistant-selection-copy/content.web";
+import { MARKDOWN_COPY_TAG_ATTRIBUTE } from "@/assistant-selection-copy/markup";
+import { ToastApiProvider } from "@/contexts/toast-api-context";
 import { i18n } from "@/i18n/i18next";
+import { MarkdownRenderer } from "./renderer";
 import { WEB_RENDERERS } from "./renderers.web";
 import { PENDING_MARKDOWN_LINK } from "./streaming";
 import { MarkdownStreamingContext } from "./streaming-context";
@@ -131,4 +138,234 @@ it("renders blocked and unroutable paseo:// links as inert spans without an anch
     expect(container.querySelector("a"), `expected no anchor for ${blockedLink.url}`).toBeNull();
     expect(container.textContent).toContain("Blocked label");
   }
+});
+
+const TEST_TOAST = { show: () => () => {}, copied: () => {}, error: () => {} };
+
+describe("web markdown layout and scrolling", () => {
+  function renderMarkdown(markdown: string, widthPx: number) {
+    container.style.width = `${widthPx}px`;
+    container.style.maxWidth = `${widthPx}px`;
+    const client = new QueryClient();
+    flushSync(() =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <I18nextProvider i18n={i18n}>
+            <ToastApiProvider api={TEST_TOAST}>
+              <MarkdownRenderer text={markdown} />
+            </ToastApiProvider>
+          </I18nextProvider>
+        </QueryClientProvider>,
+      ),
+    );
+  }
+
+  beforeEach(async () => {
+    await preloadMarkdownParser();
+  });
+
+  it("scrolls wide tables horizontally without crushing file-link columns and toggles scroll fades", async () => {
+    const markdown = [
+      "| # | Sev | Axis | Where | Problem | Likely fix |",
+      "| --- | --- | --- | --- | --- | --- |",
+      "| 1 | P2 | [architecture.md](architecture.md) | [packages/kit-crauler/src/crauler-memory.driver.ts:65](packages/kit-crauler/src/crauler-memory.driver.ts:65) | Requires two-line docblocks on every exported arrow function and derived value in make; cleanup deleted them. | Restore the two-line docblocks or update the architecture reference if fewer docblocks are wanted. |",
+    ].join("\n");
+
+    renderMarkdown(markdown, 640);
+
+    const scroll = container.querySelector<HTMLDivElement>("[data-markdown-table-scroll]");
+    const table = scroll?.querySelector("table");
+    const leftFade = container.querySelector<HTMLDivElement>('[data-markdown-table-fade="left"]');
+    const rightFade = container.querySelector<HTMLDivElement>('[data-markdown-table-fade="right"]');
+    if (!scroll || !table || !leftFade || !rightFade) {
+      throw new Error("Expected rendered table scroll wrapper and fades");
+    }
+
+    // Wait for ResizeObserver / initial measurement to update edge fades.
+    await vi.waitFor(() => {
+      expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
+      expect(rightFade.style.opacity).toBe("1");
+    });
+    expect(leftFade.style.opacity).toBe("0");
+    expect(scroll.getBoundingClientRect().width).toBeLessThanOrEqual(640.5);
+
+    const cells = Array.from(table.querySelectorAll("tbody td"));
+    const indexWidth = cells[0]!.getBoundingClientRect().width;
+    const axisLink = cells[2]!.querySelector("a")!;
+    const problemWidth = cells[4]!.getBoundingClientRect().width;
+
+    // Narrow numeric column stays compact, filename link stays on one line, prose column stays capped.
+    expect(indexWidth).toBeLessThan(70);
+    expect(axisLink.getBoundingClientRect().height).toBeLessThan(35);
+    expect(problemWidth).toBeLessThanOrEqual(325);
+
+    // Scroll to the middle: both fades show.
+    scroll.scrollLeft = 80;
+    scroll.dispatchEvent(new Event("scroll"));
+    await vi.waitFor(() => {
+      expect(leftFade.style.opacity).toBe("1");
+      expect(rightFade.style.opacity).toBe("1");
+    });
+
+    // Scroll to the far right: only left fade shows.
+    scroll.scrollLeft = scroll.scrollWidth;
+    scroll.dispatchEvent(new Event("scroll"));
+    await vi.waitFor(() => {
+      expect(leftFade.style.opacity).toBe("1");
+      expect(rightFade.style.opacity).toBe("0");
+    });
+  });
+
+  it("keeps narrow tables full-width with no scroll or fades", async () => {
+    renderMarkdown("| Key | Value |\n| --- | --- |\n| Host | Local |", 640);
+
+    const scroll = container.querySelector<HTMLDivElement>("[data-markdown-table-scroll]")!;
+    const table = scroll.querySelector("table")!;
+    const leftFade = container.querySelector<HTMLDivElement>('[data-markdown-table-fade="left"]')!;
+    const rightFade = container.querySelector<HTMLDivElement>(
+      '[data-markdown-table-fade="right"]',
+    )!;
+
+    expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth + 1);
+    expect(table.getBoundingClientRect().width).toBeGreaterThanOrEqual(638);
+    expect(leftFade.style.opacity).toBe("0");
+    expect(rightFade.style.opacity).toBe("0");
+  });
+
+  it("lets a two-column table with a long description fill the container without awkward capping", () => {
+    const markdown = [
+      "| Flag | Description |",
+      "| --- | --- |",
+      "| `--verbose` | Prints detailed diagnostic output for every step of the sync pipeline including timings and network retries. |",
+    ].join("\n");
+
+    renderMarkdown(markdown, 640);
+
+    const scroll = container.querySelector<HTMLDivElement>("[data-markdown-table-scroll]")!;
+    const cells = Array.from(scroll.querySelectorAll("tbody td"));
+    const flagWidth = cells[0]!.getBoundingClientRect().width;
+    const descWidth = cells[1]!.getBoundingClientRect().width;
+
+    expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth + 1);
+    expect(descWidth).toBeGreaterThan(flagWidth * 2);
+  });
+
+  it("constrains wide tables nested inside blockquotes and lists", async () => {
+    const tableRows = [
+      "| Col One | Col Two | Col Three | Col Four | Col Five | Col Six |",
+      "| --- | --- | --- | --- | --- | --- |",
+      "| alpha-value | beta-value | gamma-value | delta-value | epsilon-value | zeta-value |",
+    ];
+    const markdown = [
+      ...tableRows.map((line) => `> ${line}`),
+      "",
+      `- Item with table:`,
+      "",
+      ...tableRows.map((line) => `  ${line}`),
+    ].join("\n");
+
+    renderMarkdown(markdown, 420);
+
+    const blockquote = container.querySelector("blockquote")!;
+    const list = container.querySelector("ul")!;
+    const scrollers = Array.from(
+      container.querySelectorAll<HTMLDivElement>("[data-markdown-table-scroll]"),
+    );
+
+    expect(scrollers).toHaveLength(2);
+    expect(blockquote.getBoundingClientRect().width).toBeLessThanOrEqual(420.5);
+    expect(list.getBoundingClientRect().width).toBeLessThanOrEqual(420.5);
+    for (const scroller of scrollers) {
+      expect(scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
+    }
+  });
+
+  it("wraps long unbroken inline code spans inside narrow containers", () => {
+    const longToken = "super_long_unbroken_identifier_".repeat(4);
+    renderMarkdown(`Check \`${longToken}\` in prose.`, 320);
+
+    const code = container.querySelector("code")!;
+    expect(getComputedStyle(code).overflowWrap).toBe("break-word");
+    expect(code.getBoundingClientRect().width).toBeLessThanOrEqual(320.5);
+  });
+
+  it("scrolls long web code blocks horizontally instead of wrapping lines", () => {
+    const longLine = `const payload = "${"abcdefghij".repeat(20)}";`;
+    renderMarkdown(`\`\`\`ts\n${longLine}\n\`\`\``, 360);
+
+    const pre = container.querySelector<HTMLElement>(`[${MARKDOWN_COPY_TAG_ATTRIBUTE}="pre"]`)!;
+    const code = pre.querySelector<HTMLElement>(
+      `:scope > [${MARKDOWN_COPY_TAG_ATTRIBUTE}="code"]`,
+    )!;
+    const contentSpan = code.firstElementChild as HTMLElement;
+
+    expect(pre.getBoundingClientRect().width).toBeLessThanOrEqual(360.5);
+    expect(code.scrollWidth).toBeGreaterThan(code.clientWidth);
+    // Single unwrapped line + vertical padding stays well under 60px.
+    expect(code.getBoundingClientRect().height).toBeLessThan(60);
+    expect(getComputedStyle(code).whiteSpace).toBe("pre");
+    // Trailing right padding stays preserved at max horizontal scroll.
+    expect(getComputedStyle(contentSpan).paddingRight).toBe("12px");
+    expect(code.scrollWidth).toBeGreaterThanOrEqual(
+      Math.floor(contentSpan.getBoundingClientRect().width),
+    );
+  });
+
+  it("toggles RTL table scroll fades in the right direction", async () => {
+    container.dir = "rtl";
+    try {
+      const markdown = [
+        "| Col One | Col Two | Col Three | Col Four | Col Five | Col Six |",
+        "| --- | --- | --- | --- | --- | --- |",
+        "| alpha-value | beta-value | gamma-value | delta-value | epsilon-value | zeta-value |",
+      ].join("\n");
+
+      renderMarkdown(markdown, 360);
+
+      const scroll = container.querySelector<HTMLDivElement>("[data-markdown-table-scroll]")!;
+      const leftFade = container.querySelector<HTMLDivElement>(
+        '[data-markdown-table-fade="left"]',
+      )!;
+      const rightFade = container.querySelector<HTMLDivElement>(
+        '[data-markdown-table-fade="right"]',
+      )!;
+
+      // RTL starts at the right edge, so only the left fade should show initially.
+      await vi.waitFor(() => {
+        expect(scroll.scrollWidth).toBeGreaterThan(scroll.clientWidth);
+        expect(leftFade.style.opacity).toBe("1");
+        expect(rightFade.style.opacity).toBe("0");
+      });
+
+      scroll.scrollLeft = -60;
+      scroll.dispatchEvent(new Event("scroll"));
+      await vi.waitFor(() => {
+        expect(leftFade.style.opacity).toBe("1");
+        expect(rightFade.style.opacity).toBe("1");
+      });
+
+      scroll.scrollLeft = -(scroll.scrollWidth - scroll.clientWidth);
+      scroll.dispatchEvent(new Event("scroll"));
+      await vi.waitFor(() => {
+        expect(leftFade.style.opacity).toBe("0");
+        expect(rightFade.style.opacity).toBe("1");
+      });
+    } finally {
+      container.dir = "";
+    }
+  });
+
+  it("serializes a web table cleanly for its Copy table button without fade or button chrome", () => {
+    renderMarkdown("| Name | Status |\n| --- | --- |\n| API | Ready |", 640);
+
+    const scroll = container.querySelector<HTMLDivElement>("[data-markdown-table-scroll]")!;
+    const copyButton = container.querySelector<HTMLElement>('[aria-label="Copy table"]');
+    expect(copyButton).not.toBeNull();
+    expect(getComputedStyle(copyButton!).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+
+    const content = createElementClipboardContent(scroll);
+    expect(content?.plainText).toBe("| Name | Status |\n| :-- | :-- |\n| API | Ready |");
+    expect(content?.html).toContain("<table>");
+    expect(content?.html).not.toContain("Copy table");
+  });
 });

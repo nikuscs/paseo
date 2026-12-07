@@ -391,6 +391,7 @@ export const ru: TranslationResources = {
     actions: {
       copyQuote: "Копировать цитату",
       copyCode: "Скопировать код",
+      copyTable: "Скопировать таблицу",
       copyTurn: "Скопировать ответ",
       copyMessage: "Копировать сообщение",
       forkMenu: "Форкнуть чат отсюда",

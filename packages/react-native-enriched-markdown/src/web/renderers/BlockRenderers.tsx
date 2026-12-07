@@ -120,6 +120,8 @@ function CodeBlockRenderer({
         style={{
           marginTop: styles.codeBlock.marginTop,
           marginBottom: styles.codeBlock.marginBottom,
+          minWidth: 0,
+          maxWidth: '100%',
         }}
       >
         <CustomCodeBlock code={extractNodeText(node)} language={language ?? ''} />

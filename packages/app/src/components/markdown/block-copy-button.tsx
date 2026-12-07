@@ -28,6 +28,8 @@ interface BlockCopyButtonProps {
   /** The block's own reveal state. Keyboard focus shows the button regardless. */
   visible: boolean;
   label: string;
+  /** Paint a solid surface backdrop so the glyph stays legible over underlying block content. */
+  backdrop?: boolean;
 }
 
 /**
@@ -38,6 +40,7 @@ export const BlockCopyButton = memo(function BlockCopyButton({
   onCopy,
   visible,
   label,
+  backdrop = false,
 }: BlockCopyButtonProps) {
   const { t } = useTranslation();
   const toast = useToast();
@@ -75,6 +78,7 @@ export const BlockCopyButton = memo(function BlockCopyButton({
   }, [onCopy, t, toast]);
 
   const shown = visible || focused;
+  const visibilityStyle = shown ? styles.shown : styles.hidden;
   const Glyph = copied ? ThemedCheck : ThemedCopy;
   return (
     <View style={styles.corner(compact)} dataSet={markdownCopyDataSet.ignore}>
@@ -84,7 +88,7 @@ export const BlockCopyButton = memo(function BlockCopyButton({
         onPress={handlePress}
         onFocus={focus}
         onBlur={blur}
-        style={shown ? styles.shown : styles.hidden}
+        style={backdrop ? [visibilityStyle, styles.backdrop] : visibilityStyle}
       >
         <Glyph size={paneContentToolbarIconSize(compact)} />
       </ToolbarButton>
@@ -107,4 +111,5 @@ const styles = StyleSheet.create((theme) => ({
   },
   shown: { opacity: 1, pointerEvents: "auto" },
   hidden: { opacity: 0, pointerEvents: "none" },
+  backdrop: { backgroundColor: theme.colors.surface2 },
 }));
