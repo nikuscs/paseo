@@ -33,6 +33,17 @@ import {
   resetReviewDraftStore,
 } from "@/review";
 import { useSessionStore } from "@/stores/session-store";
+import {
+  CHANGES_PREFERENCES_QUERY_KEY,
+  DEFAULT_CHANGES_PREFERENCES,
+  type ChangesPreferences,
+} from "@/hooks/use-changes-preferences/storage";
+import {
+  APP_SETTINGS_QUERY_KEY,
+  DEFAULT_CLIENT_SETTINGS,
+  type AppSettings,
+} from "@/hooks/use-settings/storage";
+import { useGlobalWrapLines } from "@/hooks/use-wrap-lines";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -705,5 +716,106 @@ describe("diff mode menu", () => {
     await expect.poll(() => byTestId("changes-diff-mode-uncommitted") !== null).toBe(true);
     expect(byTestId("changes-diff-mode-last-turn")).toBeNull();
     expect(byTestId("changes-diff-mode-turn")).toBeNull();
+  });
+});
+
+describe("Changes tab Wrap lines", () => {
+  const WIDE_FILE: ParsedDiffFile = {
+    ...SAMPLE_FILE,
+    hunks: [
+      {
+        oldStart: 1,
+        oldCount: 1,
+        newStart: 1,
+        newCount: 2,
+        lines: [
+          { type: "header", content: "@@ -1,1 +1,2 @@" },
+          { type: "context", content: "const a = 1;" },
+          {
+            type: "add",
+            content: `export const message = "${"wrap these long lines ".repeat(12)}";`,
+          },
+        ],
+      },
+    ],
+  };
+  let setGlobalWrapLines: ((wrapLines: boolean) => void) | null = null;
+
+  function GlobalWrapLinesHandle() {
+    setGlobalWrapLines = useGlobalWrapLines().setWrapLines;
+    return null;
+  }
+
+  function seed(input: { global: boolean; override: boolean | null }) {
+    const queryClient = seedWorkingDiffQueryClient([WIDE_FILE]);
+    queryClient.setQueryData<AppSettings>(APP_SETTINGS_QUERY_KEY, {
+      ...DEFAULT_CLIENT_SETTINGS,
+      wrapLines: input.global,
+    });
+    queryClient.setQueryData<ChangesPreferences>(CHANGES_PREFERENCES_QUERY_KEY, {
+      ...DEFAULT_CHANGES_PREFERENCES,
+      wrapLinesOverride: input.override,
+    });
+    return queryClient;
+  }
+
+  async function render(queryClient: QueryClient) {
+    await page.viewport(1280, 900);
+    act(() =>
+      root?.render(
+        <TestProviders queryClient={queryClient}>
+          <GlobalWrapLinesHandle />
+          <ChangesSurface
+            serverId="srv-1"
+            workspaceId="ws-1"
+            cwd="/repo"
+            presentation="diff"
+            state={defaultChangesState}
+            onStateChange={ignoreStateChange}
+          />
+        </TestProviders>,
+      ),
+    );
+  }
+
+  /** The toggle names what it will do: "Scroll long lines" while the diff wraps. */
+  function wrapsLines(): boolean | null {
+    const label = document
+      .querySelector('[data-testid="changes-toggle-wrap-lines"]')
+      ?.getAttribute("aria-label");
+    return label === undefined || label === null ? null : label === "Scroll long lines";
+  }
+
+  function override(queryClient: QueryClient) {
+    return queryClient.getQueryData<ChangesPreferences>(CHANGES_PREFERENCES_QUERY_KEY)
+      ?.wrapLinesOverride;
+  }
+
+  it("follows the global setting until the tab toggles, and the global setting clears the tab's choice", async () => {
+    const queryClient = seed({ global: true, override: null });
+    await render(queryClient);
+    await expect.poll(wrapsLines).toBe(true);
+    await expect
+      .poll(() => container?.querySelector('[data-testid="diff-file-0"]') !== null)
+      .toBe(true);
+    await page.screenshot({ path: "__screenshots__/wrap-lines/changes-wrapped.png" });
+
+    act(() =>
+      document.querySelector<HTMLElement>('[data-testid="changes-toggle-wrap-lines"]')?.click(),
+    );
+    await expect.poll(wrapsLines).toBe(false);
+    expect(override(queryClient)).toBe(false);
+    expect(queryClient.getQueryData<AppSettings>(APP_SETTINGS_QUERY_KEY)?.wrapLines).toBe(true);
+    await page.screenshot({ path: "__screenshots__/wrap-lines/changes-unwrapped.png" });
+
+    await act(async () => setGlobalWrapLines?.(true));
+    await expect.poll(() => override(queryClient)).toBeNull();
+    await expect.poll(wrapsLines).toBe(true);
+  });
+
+  it("shows the tab's own choice over the global setting", async () => {
+    const queryClient = seed({ global: false, override: true });
+    await render(queryClient);
+    await expect.poll(wrapsLines).toBe(true);
   });
 });

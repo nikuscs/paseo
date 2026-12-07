@@ -30,6 +30,7 @@ import {
   type AppSettings,
   type ContentWidthPreset,
 } from "@/hooks/use-settings";
+import { useGlobalWrapLines } from "@/hooks/use-wrap-lines";
 import { DEFAULT_MONO_FONT_STACK, DEFAULT_UI_FONT_STACK } from "@/styles/theme";
 import { isNative } from "@/constants/platform";
 import {
@@ -337,6 +338,7 @@ function SyntaxRow({ value, onChange }: SyntaxRowProps) {
 export function AppearanceSection() {
   const { t } = useTranslation();
   const { settings, updateSettings } = useAppSettings();
+  const { wrapLines, setWrapLines } = useGlobalWrapLines();
   const showInterfaceFontFamilyRow = !isNative;
   const [defaultFamilies] = useState(resolveDefaultFamilies);
   const uiDefaultFamily =
@@ -536,6 +538,22 @@ export function AppearanceSection() {
             onChangeDraft={handleCodeSizeChange}
             onCommit={commitCodeSize}
           />
+          <View style={[settingsStyles.row, settingsStyles.rowBorder]}>
+            <View style={settingsStyles.rowContent}>
+              <Text style={settingsStyles.rowTitle}>
+                {t("settings.appearance.fonts.wrapLines")}
+              </Text>
+              <Text style={settingsStyles.rowHint}>
+                {t("settings.appearance.fonts.wrapLinesHint")}
+              </Text>
+            </View>
+            <Switch
+              value={wrapLines}
+              onValueChange={setWrapLines}
+              accessibilityLabel={t("settings.appearance.fonts.wrapLines")}
+              testID="wrap-lines-toggle"
+            />
+          </View>
         </View>
       </SettingsSection>
       <SettingsSection title={t("settings.appearance.layout.title")}>

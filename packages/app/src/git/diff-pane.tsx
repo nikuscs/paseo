@@ -50,6 +50,7 @@ import {
 import { CommitsSection } from "@/git/commits-section/commits-section";
 import { useAppSettings } from "@/hooks/use-settings";
 import { useChangesPreferences } from "@/hooks/use-changes-preferences";
+import { useChangesWrapLines } from "@/hooks/use-wrap-lines";
 import { withoutTestFiles } from "@/git/test-files";
 import {
   DropdownMenu,
@@ -1617,7 +1618,7 @@ export function ChangesSurface({
   const canUseSplitLayout = isWeb && !isMobile;
   const instanceState = changesState ?? defaultChangesState;
   const updateState = onStateChange ?? noopStateChange;
-  const wrapLines = preferences.wrapLines;
+  const { wrapLines, toggleWrapLines: handleToggleWrapLines } = useChangesWrapLines();
   const desktopTreeVisible = instanceState.treeVisible;
   const effectiveLayout = resolveDiffLayout(preferences.layout, canUseSplitLayout);
   const collapsedFilePaths = instanceState.collapsedFilePaths;
@@ -1633,10 +1634,6 @@ export function ChangesSurface({
     () => ({ paths: collapsedFilePaths, onChange: updateCollapsedFilePaths }),
     [collapsedFilePaths, updateCollapsedFilePaths],
   );
-
-  const handleToggleWrapLines = useCallback(() => {
-    void updatePreferences({ wrapLines: !wrapLines });
-  }, [updatePreferences, wrapLines]);
 
   const handleToggleHideWhitespace = useCallback(() => {
     void updatePreferences({ hideWhitespace: !preferences.hideWhitespace });

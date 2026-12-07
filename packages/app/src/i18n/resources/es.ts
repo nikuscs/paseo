@@ -3294,6 +3294,9 @@ export const es: TranslationResources = {
         codeSize: "Tamaño del código",
         codeSizeHint: "Se usa en código, diferencias y la salida del terminal",
         codeSizeAccessibility: "Tamaño de fuente del código",
+        wrapLines: "Ajustar líneas",
+        wrapLinesHint:
+          "Ajusta las líneas de código largas en los diffs y el visor de archivos. Cada uno puede cambiarlo por su cuenta",
         searchPlaceholder: "Buscar fuentes...",
         noFontsFound: "No se encontraron fuentes.",
         defaultBadge: "predeterminada",

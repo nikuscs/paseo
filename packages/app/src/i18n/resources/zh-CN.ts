@@ -3185,6 +3185,8 @@ export const zhCN: TranslationResources = {
         codeSize: "代码字号",
         codeSizeHint: "用于代码、差异和终端输出",
         codeSizeAccessibility: "代码字号",
+        wrapLines: "自动换行",
+        wrapLinesHint: "在差异和文件查看器中自动换行长代码行。两者仍可各自单独更改",
         searchPlaceholder: "搜索字体...",
         noFontsFound: "未找到字体。",
         defaultBadge: "默认",

@@ -3261,6 +3261,9 @@ export const ar: TranslationResources = {
         codeSize: "حجم الكود",
         codeSizeHint: "يُستخدم للكود والفروقات ومخرجات الطرفية",
         codeSizeAccessibility: "حجم خط الكود",
+        wrapLines: "التفاف الأسطر",
+        wrapLinesHint:
+          "لف أسطر الكود الطويلة في الفروقات وعارض الملفات. يمكن لكل منهما تغييره لنفسه",
         searchPlaceholder: "البحث عن الخطوط...",
         noFontsFound: "لم يتم العثور على خطوط.",
         defaultBadge: "افتراضي",

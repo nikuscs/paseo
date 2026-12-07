@@ -144,6 +144,10 @@ export interface AppSettings {
   chatDisplay: ChatDisplay;
   chatOutlineEnabled: boolean;
   vimKeybindings: boolean;
+  /** Long code lines wrap in the Changes diff and the file viewer, unless a surface overrides it. */
+  wrapLines: boolean;
+  /** The file viewer's own Wrap lines choice; null follows `wrapLines`. */
+  fileWrapLinesOverride: boolean | null;
   sendShortcut: SendShortcut;
   filePanelAssociations: Record<string, string>;
   /** Desktop-only preferences for implicit opens into the ordinary side pane. */
@@ -209,6 +213,8 @@ export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   chatDisplay: "collapseTurns",
   chatOutlineEnabled: true,
   vimKeybindings: false,
+  wrapLines: false,
+  fileWrapLinesOverride: null,
   sendShortcut: "enter",
   filePanelAssociations: {},
   openInSidePane: DEFAULT_OPEN_IN_SIDE_PANE_PREFERENCES,
@@ -326,6 +332,8 @@ const StoredAppSettingsSchema = z
     compactToolCalls: z.boolean().optional().catch(undefined),
     chatOutlineEnabled: z.boolean().catch(true),
     vimKeybindings: z.boolean().catch(false),
+    wrapLines: z.boolean().catch(false),
+    fileWrapLinesOverride: z.boolean().nullable().catch(null),
     sendShortcut: z.enum(["enter", "mod-enter"]).catch("enter"),
     filePanelAssociations: z.record(z.string(), z.string()).catch({}),
     openInSidePane: z

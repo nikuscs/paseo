@@ -15,6 +15,7 @@ import { ChangesSurface, DiffLayoutToggle, resolveDiffLayout } from "@/git/diff-
 import { useCommitDiffFiles } from "@/git/use-diff-files";
 import { useChangesPreferences } from "@/hooks/use-changes-preferences";
 import { useAppSettings } from "@/hooks/use-settings";
+import { useChangesWrapLines } from "@/hooks/use-wrap-lines";
 import { usePaneContext } from "@/panels/pane-context";
 import { definePanel, type PanelDescriptor, type PanelPresentation } from "@/panels/panel-registry";
 import { commitDiffTabLabel } from "@/panels/tab-labels";
@@ -34,21 +35,19 @@ function useDiffPanelPreferences() {
   const isCompact = useIsCompactFormFactor();
   const canUseSplitLayout = isWeb && !isCompact;
   const effectiveLayout = resolveDiffLayout(preferences.layout, canUseSplitLayout);
+  const { wrapLines, toggleWrapLines } = useChangesWrapLines();
   const displayPreferences = useMemo(
     () => ({
       layout: effectiveLayout,
-      wrapLines: preferences.wrapLines,
+      wrapLines,
       codeFontSize: settings.codeFontSize,
       monoFontFamily: settings.monoFontFamily,
     }),
-    [effectiveLayout, preferences.wrapLines, settings.codeFontSize, settings.monoFontFamily],
+    [effectiveLayout, wrapLines, settings.codeFontSize, settings.monoFontFamily],
   );
   const toggleLayout = useCallback(() => {
     void updatePreferences({ layout: preferences.layout === "unified" ? "split" : "unified" });
   }, [preferences.layout, updatePreferences]);
-  const toggleWrapLines = useCallback(() => {
-    void updatePreferences({ wrapLines: !preferences.wrapLines });
-  }, [preferences.wrapLines, updatePreferences]);
   const toggleHideWhitespace = useCallback(() => {
     void updatePreferences({ hideWhitespace: !preferences.hideWhitespace });
   }, [preferences.hideWhitespace, updatePreferences]);

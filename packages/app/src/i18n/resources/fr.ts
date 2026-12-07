@@ -3295,6 +3295,9 @@ export const fr: TranslationResources = {
         codeSize: "Taille du code",
         codeSizeHint: "Utilisée pour le code, les diffs et la sortie du terminal",
         codeSizeAccessibility: "Taille de police du code",
+        wrapLines: "Retour à la ligne",
+        wrapLinesHint:
+          "Renvoie à la ligne les longues lignes de code dans les diffs et la visionneuse de fichiers. Chacun peut toujours le changer pour lui-même",
         searchPlaceholder: "Rechercher des polices…",
         noFontsFound: "Aucune police trouvée.",
         defaultBadge: "par défaut",

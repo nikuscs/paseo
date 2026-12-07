@@ -3281,6 +3281,9 @@ export const ru: TranslationResources = {
         codeSize: "Размер кода",
         codeSizeHint: "Используется для кода, диффов и вывода терминала",
         codeSizeAccessibility: "Размер шрифта кода",
+        wrapLines: "Перенос строк",
+        wrapLinesHint:
+          "Переносить длинные строки кода в диффах и просмотрщике файлов. Каждый из них можно настроить отдельно",
         searchPlaceholder: "Поиск шрифтов...",
         noFontsFound: "Шрифты не найдены.",
         defaultBadge: "по умолчанию",

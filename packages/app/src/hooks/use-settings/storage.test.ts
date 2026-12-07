@@ -46,6 +46,42 @@ function makeDeps(
   };
 }
 
+describe("wrap lines settings", () => {
+  it("defaults to keeping code lines, with no file viewer choice", async () => {
+    const settings = await loadAppSettingsFromStorage(makeDeps());
+    expect(settings.wrapLines).toBe(false);
+    expect(settings.fileWrapLinesOverride).toBeNull();
+  });
+
+  it.each([
+    { wrapLines: true, fileWrapLinesOverride: false },
+    { wrapLines: false, fileWrapLinesOverride: true },
+    { wrapLines: true, fileWrapLinesOverride: null },
+  ])("round-trips %j", async (updates) => {
+    const deps = makeDeps();
+    await saveAppSettings({ queryClient: new QueryClient(), deps, updates });
+    const settings = await loadAppSettingsFromStorage(deps);
+    expect(settings.wrapLines).toBe(updates.wrapLines);
+    expect(settings.fileWrapLinesOverride).toBe(updates.fileWrapLinesOverride);
+  });
+
+  it("falls back to the defaults for malformed values without discarding other settings", async () => {
+    const deps = makeDeps({
+      storage: createInMemoryKeyValueStorage({
+        [APP_SETTINGS_KEY]: JSON.stringify({
+          wrapLines: "yes",
+          fileWrapLinesOverride: 1,
+          vimKeybindings: true,
+        }),
+      }),
+    });
+    const settings = await loadAppSettingsFromStorage(deps);
+    expect(settings.wrapLines).toBe(false);
+    expect(settings.fileWrapLinesOverride).toBeNull();
+    expect(settings.vimKeybindings).toBe(true);
+  });
+});
+
 describe("loadAppSettingsFromStorage", () => {
   it("persists file panel associations, including panels absent from this host", async () => {
     const deps = makeDeps();

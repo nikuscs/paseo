@@ -3251,6 +3251,9 @@ export const ja: TranslationResources = {
         codeSize: "コードサイズ",
         codeSizeHint: "コード、差分、ターミナル出力に使用されます",
         codeSizeAccessibility: "コードフォントサイズ",
+        wrapLines: "行を折り返す",
+        wrapLinesHint:
+          "差分とファイルビューアーで長いコード行を折り返します。それぞれ個別に変更することもできます",
         searchPlaceholder: "フォントを検索...",
         noFontsFound: "フォントが見つかりません。",
         defaultBadge: "デフォルト",

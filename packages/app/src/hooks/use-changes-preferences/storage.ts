@@ -11,7 +11,10 @@ const changesPreferencesSchema = z.strictObject({
   desktopTreeVisible: z.boolean().optional(),
   // Read the former overloaded preference once so existing installations keep their desktop tree.
   viewMode: z.enum(["flat", "tree"]).optional(),
+  // COMPAT(changesWrapLines): the tab's own value before the global Wrap lines setting; read as the
+  // override, remove after 2027-06-07.
   wrapLines: z.boolean().optional(),
+  wrapLinesOverride: z.boolean().nullable().optional(),
   hideWhitespace: z.boolean().optional(),
   inlineDiff: z.boolean().optional(),
   commitsCollapsed: z.boolean().optional(),
@@ -21,7 +24,8 @@ const changesPreferencesSchema = z.strictObject({
 export interface ChangesPreferences {
   layout: "unified" | "split";
   desktopTreeVisible: boolean;
-  wrapLines: boolean;
+  /** The tab's own Wrap lines choice; null follows the global Wrap lines setting. */
+  wrapLinesOverride: boolean | null;
   hideWhitespace: boolean;
   inlineDiff: boolean;
   commitsCollapsed: boolean;
@@ -31,7 +35,7 @@ export interface ChangesPreferences {
 export const DEFAULT_CHANGES_PREFERENCES: ChangesPreferences = {
   layout: "unified",
   desktopTreeVisible: false,
-  wrapLines: false,
+  wrapLinesOverride: null,
   hideWhitespace: false,
   inlineDiff: false,
   commitsCollapsed: true,
@@ -53,6 +57,14 @@ async function loadLegacyWrapLinesPreference(storage: KeyValueStorage): Promise<
   return legacyValue === null ? null : legacyValue === "true";
 }
 
+/**
+ * Wrapping was off by default before the global setting, so only an enabled tab was a choice the
+ * user made. Off follows the global setting, which is also off by default.
+ */
+function legacyWrapLinesOverride(wrapLines: boolean | null): boolean | null {
+  return wrapLines === true ? true : null;
+}
+
 export async function loadChangesPreferencesFromStorage(
   storage: KeyValueStorage,
 ): Promise<ChangesPreferences> {
@@ -62,18 +74,22 @@ export async function loadChangesPreferencesFromStorage(
     changesPreferencesSchema,
   );
   if (stored) {
-    const { viewMode, ...currentPreferences } = stored;
+    const { viewMode, wrapLines, ...currentPreferences } = stored;
     return {
       ...DEFAULT_CHANGES_PREFERENCES,
       ...currentPreferences,
       desktopTreeVisible: stored.desktopTreeVisible ?? viewMode === "tree",
+      wrapLinesOverride:
+        stored.wrapLinesOverride === undefined
+          ? legacyWrapLinesOverride(wrapLines ?? null)
+          : stored.wrapLinesOverride,
     };
   }
 
   const legacyWrapLines = await loadLegacyWrapLinesPreference(storage);
   const next = {
     ...DEFAULT_CHANGES_PREFERENCES,
-    ...(legacyWrapLines !== null ? { wrapLines: legacyWrapLines } : {}),
+    wrapLinesOverride: legacyWrapLinesOverride(legacyWrapLines),
   } satisfies ChangesPreferences;
   await storage.setItem(CHANGES_PREFERENCES_STORAGE_KEY, JSON.stringify(next));
   return next;

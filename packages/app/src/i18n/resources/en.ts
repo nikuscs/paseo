@@ -3381,6 +3381,9 @@ export const en = {
         codeSize: "Code size",
         codeSizeHint: "Used for code, diffs, and terminal output",
         codeSizeAccessibility: "Code font size",
+        wrapLines: "Wrap lines",
+        wrapLinesHint:
+          "Wrap long code lines in diffs and the file viewer. Each can still change it for itself",
         searchPlaceholder: "Search fonts...",
         noFontsFound: "No fonts found.",
         defaultBadge: "default",

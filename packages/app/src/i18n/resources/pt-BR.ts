@@ -3273,6 +3273,9 @@ export const ptBR: TranslationResources = {
         codeSize: "Tamanho do código",
         codeSizeHint: "Usado em código, diffs e saída do terminal",
         codeSizeAccessibility: "Tamanho da fonte de código",
+        wrapLines: "Quebrar linhas",
+        wrapLinesHint:
+          "Quebra linhas de código longas nos diffs e no visualizador de arquivos. Cada um ainda pode mudar isso por conta própria",
         searchPlaceholder: "Buscar fontes...",
         noFontsFound: "Nenhuma fonte encontrada.",
         defaultBadge: "padrão",

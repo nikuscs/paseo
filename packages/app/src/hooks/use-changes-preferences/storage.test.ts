@@ -29,7 +29,7 @@ describe("loadChangesPreferencesFromStorage", () => {
     expect(result).toEqual({
       layout: "unified",
       desktopTreeVisible: false,
-      wrapLines: true,
+      wrapLinesOverride: true,
       hideWhitespace: false,
       inlineDiff: false,
       commitsCollapsed: true,
@@ -55,7 +55,7 @@ describe("loadChangesPreferencesFromStorage", () => {
       layout: "split",
       desktopTreeVisible: true,
       hideWhitespace: true,
-      wrapLines: false,
+      wrapLinesOverride: null,
       inlineDiff: false,
       commitsCollapsed: true,
       hideTestFiles: false,
@@ -135,11 +135,11 @@ describe("saveChangesPreferences", () => {
 
     await saveChangesPreferences({
       queryClient,
-      updates: { wrapLines: true },
+      updates: { wrapLinesOverride: true },
       storage,
     });
 
-    const expected = { ...DEFAULT_CHANGES_PREFERENCES, wrapLines: true };
+    const expected = { ...DEFAULT_CHANGES_PREFERENCES, wrapLinesOverride: true };
     expect(storage.entries.get(CHANGES_PREFERENCES_STORAGE_KEY)).toBe(JSON.stringify(expected));
   });
 });
@@ -157,5 +157,68 @@ describe("changes preferences hideTestFiles", () => {
     const prefs = await loadChangesPreferencesFromStorage(storage);
 
     expect(prefs.hideTestFiles).toBe(true);
+  });
+});
+
+describe("changes preferences wrapLinesOverride", () => {
+  it("follows the global setting by default", () => {
+    expect(DEFAULT_CHANGES_PREFERENCES.wrapLinesOverride).toBeNull();
+  });
+
+  it("keeps a tab that wrapped before the global setting as wrapping", async () => {
+    const storage = createInMemoryKeyValueStorage({
+      [CHANGES_PREFERENCES_STORAGE_KEY]: JSON.stringify({ wrapLines: true }),
+    });
+
+    const prefs = await loadChangesPreferencesFromStorage(storage);
+
+    expect(prefs.wrapLinesOverride).toBe(true);
+    expect(prefs).not.toHaveProperty("wrapLines");
+  });
+
+  it("lets a tab that did not wrap follow the global setting", async () => {
+    const storage = createInMemoryKeyValueStorage({
+      [CHANGES_PREFERENCES_STORAGE_KEY]: JSON.stringify({ wrapLines: false }),
+    });
+
+    const prefs = await loadChangesPreferencesFromStorage(storage);
+
+    expect(prefs.wrapLinesOverride).toBeNull();
+  });
+
+  it("lets a legacy disabled toggle follow the global setting", async () => {
+    const storage = createInMemoryKeyValueStorage({ "diff-wrap-lines": "false" });
+
+    const prefs = await loadChangesPreferencesFromStorage(storage);
+
+    expect(prefs.wrapLinesOverride).toBeNull();
+  });
+
+  it.each([true, false, null])("round-trips the override %j", async (wrapLinesOverride) => {
+    const storage = createInMemoryKeyValueStorage();
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(CHANGES_PREFERENCES_QUERY_KEY, {
+      ...DEFAULT_CHANGES_PREFERENCES,
+      wrapLinesOverride: true,
+    });
+
+    await saveChangesPreferences({ queryClient, updates: { wrapLinesOverride }, storage });
+
+    expect((await loadChangesPreferencesFromStorage(storage)).wrapLinesOverride).toBe(
+      wrapLinesOverride,
+    );
+  });
+
+  it("prefers the stored override to the former value once both exist", async () => {
+    const storage = createInMemoryKeyValueStorage({
+      [CHANGES_PREFERENCES_STORAGE_KEY]: JSON.stringify({
+        wrapLines: true,
+        wrapLinesOverride: null,
+      }),
+    });
+
+    const prefs = await loadChangesPreferencesFromStorage(storage);
+
+    expect(prefs.wrapLinesOverride).toBeNull();
   });
 });
