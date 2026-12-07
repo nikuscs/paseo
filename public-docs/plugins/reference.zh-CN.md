@@ -1568,31 +1568,31 @@ export default function contribute(client: PluginClientContext) {
 
 每种颜色都是十六进制字符串；其他格式会导致加载失败。Paseo 会把调色板扩展为内置深色主题所使用的完整令牌集合，因此贡献的主题无需逐一列出，就能覆盖面板、菜单、diff、状态颜色和终端。
 
-| 颜色                           | 用作                                                                       |
-| ------------------------------ | -------------------------------------------------------------------------- |
-| `background`                   | 应用、工作区和终端的背景                                                   |
-| `foreground`                   | 主要文字、终端前景色和光标                                                 |
-| `raised`                       | 卡片和弹出框                                                               |
-| `control`                      | 输入框、次要填充，以及未设置 `sidebar` 时浅色主题的侧边栏                  |
-| `border`                       | 边框                                                                       |
-| `accent`                       | 按钮、选中和焦点。可选；省略时使用 `foreground`。                          |
-| `mutedForeground`              | 次要文字                                                                   |
-| `ring`                         | Web 上的键盘焦点轮廓，以及终端的亮黑色                                     |
-| `sidebar`                      | 侧边栏背景。可选；深色主题默认为 `background`，浅色为 `control`            |
-| `sidebarHover`                 | 可选的侧边栏行悬停背景                                                     |
-| `sidebarSelected`              | 可选的侧边栏行选中背景                                                     |
-| `surface3`                     | 可选的消息气泡、次要按钮和芯片中性填充                                     |
-| `surface4`                     | 可选的轨道和其他状态的较强中性填充                                         |
-| `foregroundExtraMuted`         | 可选的三级文字颜色，包括侧边栏时间戳                                       |
-| `content`                      | 可选的聊天和 Markdown 正文颜色。默认为 90% 的 `foreground`                 |
-| `message`                      | 可选的用户发送消息的背景色。默认为 `surface3`                              |
-| `workspace`                    | 可选的聊天区域背景色。深色主题默认为 `raised`，浅色主题默认为 `background` |
-| `input`                        | 可选的输入框背景色。默认为 `raised`                                        |
-| `popover`                      | 可选的菜单、下拉菜单和弹出层背景色。默认为 `raised`                        |
-| `code`                         | 可选的聊天中代码块和行内代码背景色。默认为 `control`                       |
-| `codeForeground`               | 可选的聊天中代码块和行内代码文字颜色。默认为 `foreground`                  |
-| `link`                         | 可选的聊天链接颜色。默认为 `accent`                                        |
-| `success`、`danger`、`warning` | 可选的状态文字和徽章色调。默认为 Paseo 的状态颜色                          |
+| 颜色                           | 用作                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------ |
+| `background`                   | 应用、工作区和终端的背景                                                             |
+| `foreground`                   | 主要文字、终端前景色和光标                                                           |
+| `raised`                       | 卡片和弹出框                                                                         |
+| `control`                      | 输入框、次要填充，以及未设置 `sidebar` 时浅色主题的侧边栏                            |
+| `border`                       | 边框                                                                                 |
+| `accent`                       | 按钮、选中和焦点。可选；省略时使用 `foreground`。                                    |
+| `mutedForeground`              | 次要文字                                                                             |
+| `ring`                         | Web 上的键盘焦点轮廓，以及终端的亮黑色                                               |
+| `sidebar`                      | 侧边栏背景。可选；深色主题默认为 `background`，浅色为 `control`                      |
+| `sidebarHover`                 | 可选的侧边栏行悬停背景                                                               |
+| `sidebarSelected`              | 可选的侧边栏行选中背景                                                               |
+| `surface3`                     | 可选的消息气泡、次要按钮和芯片中性填充                                               |
+| `surface4`                     | 可选的轨道和其他状态的较强中性填充                                                   |
+| `foregroundExtraMuted`         | 可选的三级文字颜色，包括侧边栏时间戳                                                 |
+| `content`                      | 可选的聊天和 Markdown 正文颜色。默认为 90% 的 `foreground`                           |
+| `message`                      | 可选的用户发送消息的背景色。默认为 `surface3`                                        |
+| `workspace`                    | 可选的面板后方工作区框架背景色。深色主题默认为 `raised`，浅色主题默认为 `background` |
+| `input`                        | 可选的输入框背景色。默认为 `raised`                                                  |
+| `popover`                      | 可选的菜单、下拉菜单和弹出层背景色。默认为 `raised`                                  |
+| `code`                         | 可选的聊天中代码块和行内代码背景色。默认为 `control`                                 |
+| `codeForeground`               | 可选的聊天中代码块和行内代码文字颜色。默认为 `foreground`                            |
+| `link`                         | 可选的聊天链接颜色。默认为 `accent`                                                  |
+| `success`、`danger`、`warning` | 可选的状态文字和徽章色调。默认为 Paseo 的状态颜色                                    |
 
 可选覆盖颜色按原值使用。省略的状态、填充和三级文字颜色分别由调色板推导。覆盖颜色时，请确保它与对应的背景或文字有足够对比度。
 

@@ -104,7 +104,7 @@ export interface PluginThemeColors {
   surface4?: string;
   foregroundExtraMuted?: string;
   /**
-   * Chat and Markdown body text. Defaults to `foreground` mixed 10% toward the chat surface.
+   * Chat and Markdown body text. Defaults to `foreground` mixed 10% toward `background`.
    * Apps before this key reject themes that set it, so register again without it when
    * `addTheme` throws; those apps draw chat text in `foreground`.
    */
@@ -115,7 +115,7 @@ export interface PluginThemeColors {
    * below.
    */
   message?: string;
-  /** Chat area background. Defaults to `raised` on dark themes and `background` on light. */
+  /** Workspace frame behind the panes. Defaults to `raised` on dark themes and `background` on light. */
   workspace?: string;
   /** Composer (message input) background. Defaults to `raised`. */
   input?: string;

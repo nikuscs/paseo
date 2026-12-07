@@ -302,7 +302,7 @@ const lightTerminalAnsi = {
   brightWhite: "#fafafa",
 } as const;
 
-// Chat and other Markdown body text: `foreground` mixed 10% toward the surface it sits on, the
+// Chat and other Markdown body text: `foreground` mixed 10% toward `surface0`, which the chat sits on, the
 // same as text at 90% opacity, so long reads don't glare. Themes override it with
 // `foregroundContent`.
 function deriveContentText(foreground: string, surface: string): string {
@@ -343,7 +343,7 @@ export function buildLightSemanticColors(tint: LightThemeConfig) {
     interactionHighlight: "rgba(0, 0, 0, 0.06)",
 
     foreground: tint.foreground,
-    foregroundContent: tint.foregroundContent ?? deriveContentText(tint.foreground, lightWorkspace),
+    foregroundContent: tint.foregroundContent ?? deriveContentText(tint.foreground, tint.surface0),
     foregroundMuted: tint.foregroundMuted,
     foregroundExtraMuted: tint.foregroundExtraMuted,
 
@@ -512,7 +512,7 @@ export function buildDarkSemanticColors(tint: DarkThemeConfig) {
     interactionHighlight: "rgba(255, 255, 255, 0.08)",
 
     foreground,
-    foregroundContent: tint.foregroundContent ?? deriveContentText(foreground, darkWorkspace),
+    foregroundContent: tint.foregroundContent ?? deriveContentText(foreground, tint.surface0),
     foregroundMuted: tint.foregroundMuted,
     foregroundExtraMuted: tint.foregroundExtraMuted,
 

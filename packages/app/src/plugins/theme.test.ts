@@ -315,9 +315,9 @@ describe("plugin theme roles", () => {
     expect(() => parsePluginThemeContribution(withColors(MOCHA, { content: "dim" }))).toThrow();
   });
 
-  it("dims chat text 10% toward the chat surface when the theme gives no `content`", () => {
+  it("dims chat text 10% toward the background when the theme gives no `content`", () => {
     expect(buildPluginTheme(MOCHA).colors.foregroundContent).toBe(
-      mixHexColors(MOCHA.colors.foreground, MOCHA.colors.raised, 0.1),
+      mixHexColors(MOCHA.colors.foreground, MOCHA.colors.background, 0.1),
     );
     expect(buildPluginTheme(LATTE).colors.foregroundContent).toBe(
       mixHexColors(LATTE.colors.foreground, LATTE.colors.background, 0.1),
@@ -360,7 +360,9 @@ describe("plugin theme roles", () => {
       statusWarning: "#f9e2af",
       statusDangerTint: "#f38ba829",
     });
-    expect(colors.foregroundContent).toBe(mixHexColors(MOCHA.colors.foreground, "#181825", 0.1));
+    expect(colors.foregroundContent).toBe(
+      mixHexColors(MOCHA.colors.foreground, MOCHA.colors.background, 0.1),
+    );
   });
 
   it("keeps today's surfaces, code, link and status colors when the theme gives none", () => {
