@@ -68,6 +68,8 @@ export interface TriggerMentionRange {
 
 const INVALID_QUERY_CHARS = /[\r\n"'<>#$]/;
 const STARTS_WITH_LETTER = /^\p{L}/u;
+/** Names are short; past this a `$…` is prose, and the menu stops chasing it. */
+const MAX_AGENT_MENTION_QUERY_LENGTH = 80;
 
 function compactSearchText(value: string): string {
   return value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
@@ -433,8 +435,8 @@ export interface MentionableProject {
 /**
  * Finds the `$query` token that ends at the cursor, such as `$paseo` or `$fix login`.
  * The `$` must start a word and be followed by a letter, so `$5` and `a$b` never open a menu.
- * The query runs on across spaces to the cursor, never across a line; the menu decides whether
- * anything still matches. A bare `$` opens too, to list the latest agents and every project.
+ * The query runs on across spaces to the cursor, never across a line and never past 80
+ * characters; the menu decides whether anything still matches. A bare `$` opens too, to list the latest agents and every project.
  */
 export function findActiveAgentMention(input: {
   text: string;
@@ -447,7 +449,7 @@ export function findActiveAgentMention(input: {
   if (start > 0 && !/\s/.test(input.text[start - 1])) return null;
   const query = beforeCursor.slice(start + 1);
   if (query.length > 0 && !STARTS_WITH_LETTER.test(query)) return null;
-  if (INVALID_QUERY_CHARS.test(query)) return null;
+  if (query.length > MAX_AGENT_MENTION_QUERY_LENGTH || INVALID_QUERY_CHARS.test(query)) return null;
   return { start, end, query };
 }
 

@@ -295,6 +295,19 @@ describe("agent-mention-autocomplete", () => {
     expect(findActiveAgentMention({ text: 'say "$fix it"', cursorIndex: 11 })).toBeNull();
   });
 
+  it("ends a query that no name could be", () => {
+    const longest = "a".repeat(80);
+    expect(findActiveAgentMention({ text: `$${longest}`, cursorIndex: 81 })).toEqual({
+      start: 0,
+      end: 81,
+      query: longest,
+    });
+    expect(findActiveAgentMention({ text: `$${longest}a`, cursorIndex: 82 })).toBeNull();
+    const prose =
+      "$HOME is where the heart is and so on and on until this line runs well past any name a row could have";
+    expect(findActiveAgentMention({ text: prose, cursorIndex: prose.length })).toBeNull();
+  });
+
   it("formats references with a readable name and the id or folder", () => {
     expect(formatMentionTag("agent", "abc-123", "Fix login")).toBe("[[agent:abc-123|Fix login]]");
     expect(formatMentionTag("project", "/repo/paseo", "paseo")).toBe(

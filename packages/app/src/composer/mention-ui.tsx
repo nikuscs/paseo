@@ -7,7 +7,6 @@ import { findHighlightRanges } from "@/components/ui/highlighted-text-segments";
 import { ProjectIconView } from "@/components/project-icon-view";
 import { useProviderIcon } from "@/components/provider-icons";
 import {
-  filterAndRankAgentMentionEntries,
   resolveAgentMentionScope,
   type AgentMentionEntry,
   type MentionTagKind,
@@ -165,6 +164,8 @@ function resolveDescription(entry: AgentMentionEntry, isScoped: boolean, t: TFun
 
 export function buildAgentMentionOptions(input: {
   entries: readonly AgentMentionEntry[];
+  /** `entries` ranked against the mention's query, best first. */
+  matches: readonly AgentMentionEntry[];
   mention: TriggerMentionRange;
   serverId: string;
   t: TFunction;
@@ -172,8 +173,7 @@ export function buildAgentMentionOptions(input: {
   const scope = resolveAgentMentionScope(input.entries, input.mention.query);
   const isScoped = scope !== null;
   const highlightQuery = scope ? scope.workspaceQuery : input.mention.query;
-  const matches = filterAndRankAgentMentionEntries(input.entries, input.mention.query);
-  return orderAutocompleteOptions(matches).map((entry) => ({
+  return orderAutocompleteOptions(input.matches).map((entry) => ({
     type: "agent_mention",
     id: entry.id,
     label: entry.label,

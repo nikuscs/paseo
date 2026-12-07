@@ -961,14 +961,15 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
     [agentMentionEntries, isAgentMenuOpen, profiles, providerEntries],
   );
   const agentMentionQuery = agentMentionAtCursor?.query ?? "";
-  const activeAgentMention = useMemo(
+  // Ranked once per keystroke: it decides whether the token is still a mention and fills the rows.
+  const agentMatches = useMemo(
     () =>
-      agentMentionAtCursor &&
-      filterAndRankAgentMentionEntries(mentionEntries, agentMentionQuery).length > 0
-        ? agentMentionAtCursor
-        : null,
+      agentMentionAtCursor
+        ? filterAndRankAgentMentionEntries(mentionEntries, agentMentionQuery)
+        : [],
     [agentMentionAtCursor, agentMentionQuery, mentionEntries],
   );
+  const activeAgentMention = agentMatches.length > 0 ? agentMentionAtCursor : null;
 
   const mode = resolveAutocompleteMode({
     showFileAutocomplete: activeFileMention !== null,
@@ -1084,6 +1085,7 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
           activeAgentMention
             ? buildAgentMentionOptions({
                 entries: mentionEntries,
+                matches: agentMatches,
                 mention: activeAgentMention,
                 serverId,
                 t,
@@ -1099,6 +1101,7 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
       }),
     [
       activeAgentMention,
+      agentMatches,
       activeFileMention,
       activeSlashCommand,
       baseIsVisible,
