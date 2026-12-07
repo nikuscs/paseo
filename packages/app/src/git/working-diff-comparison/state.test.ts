@@ -32,9 +32,11 @@ describe("working diff comparison", () => {
     );
   });
 
-  it.each([true, false])("defaults to All changes when checkout dirtiness is %s", (isDirty) => {
+  it.each([true, false])("defaults to Uncommitted when checkout dirtiness is %s", (isDirty) => {
     const status = { ...checkout, isDirty };
-    expect(resolveWorkingDiffComparisonFromState(emptyState(), status)).toEqual({ kind: "all" });
+    expect(resolveWorkingDiffComparisonFromState(emptyState(), status)).toEqual({
+      kind: "uncommitted",
+    });
   });
 
   it.each<WorkingDiffComparison>([
@@ -54,6 +56,6 @@ describe("working diff comparison", () => {
     expect(resolveWorkingDiffComparisonFromState(selected, checkout)).toEqual(comparison);
     expect(
       resolveWorkingDiffComparisonFromState(selected, { ...checkout, workspaceId: "other" }),
-    ).toEqual({ kind: "all" });
+    ).toEqual({ kind: "uncommitted" });
   });
 });

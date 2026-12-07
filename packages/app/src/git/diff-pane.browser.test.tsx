@@ -20,7 +20,6 @@ import {
 import {
   resetWorkingDiffComparisons,
   resolveWorkingDiffComparison,
-  selectWorkingDiffComparison,
 } from "@/git/working-diff-comparison";
 import { commitDiffPanelRegistration } from "@/panels/diff-panel";
 import { defaultChangesState, type ChangesState } from "@/panels/changes/state";
@@ -162,12 +161,6 @@ beforeEach(() => {
   resetReviewDraftStore();
   resetWorkingDiffComparisons();
   useSessionStore.setState((state) => ({ ...state, sessions: {} }));
-  selectWorkingDiffComparison({
-    serverId: "srv-1",
-    workspaceId: "ws-1",
-    cwd: "/repo",
-    comparison: { kind: "uncommitted" },
-  });
   container = document.createElement("div");
   container.style.cssText = "width: 900px; height: 700px; display: flex; flex-direction: column;";
   document.body.appendChild(container);

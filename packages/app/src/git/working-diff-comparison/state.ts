@@ -16,7 +16,7 @@ export type WorkingDiffComparison =
   | { kind: "lastCommit" }
   | { kind: "commit"; commit: SelectedDiffCommit };
 
-export const DEFAULT_WORKING_DIFF_COMPARISON: WorkingDiffComparison = { kind: "all" };
+export const DEFAULT_WORKING_DIFF_COMPARISON: WorkingDiffComparison = { kind: "uncommitted" };
 
 export interface WorkingDiffComparisonOverride {
   comparison: WorkingDiffComparison;

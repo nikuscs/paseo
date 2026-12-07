@@ -557,26 +557,23 @@ describe("applyCheckoutStatusUpdateFromEvent", () => {
     ).toBe("unauthenticated");
   });
 
-  it.each(["base", "uncommitted"] as const)(
-    "keeps %s selected across dirty and clean pushes",
-    (kind) => {
-      const comparison = { kind };
-      const queryClient = createQueryClient();
-      selectWorkingDiffComparison({ serverId, cwd, comparison });
-      applyCheckoutStatusUpdateFromEvent({
-        queryClient,
-        serverId,
-        message: checkoutStatusUpdate(checkoutStatus({ isDirty: true })),
-      });
-      expect(resolveWorkingDiffComparison({ serverId, cwd })).toEqual(comparison);
-      applyCheckoutStatusUpdateFromEvent({
-        queryClient,
-        serverId,
-        message: checkoutStatusUpdate(checkoutStatus({ isDirty: false })),
-      });
-      expect(resolveWorkingDiffComparison({ serverId, cwd })).toEqual(comparison);
-    },
-  );
+  it.each(["base", "all"] as const)("keeps %s selected across dirty and clean pushes", (kind) => {
+    const comparison = { kind };
+    const queryClient = createQueryClient();
+    selectWorkingDiffComparison({ serverId, cwd, comparison });
+    applyCheckoutStatusUpdateFromEvent({
+      queryClient,
+      serverId,
+      message: checkoutStatusUpdate(checkoutStatus({ isDirty: true })),
+    });
+    expect(resolveWorkingDiffComparison({ serverId, cwd })).toEqual(comparison);
+    applyCheckoutStatusUpdateFromEvent({
+      queryClient,
+      serverId,
+      message: checkoutStatusUpdate(checkoutStatus({ isDirty: false })),
+    });
+    expect(resolveWorkingDiffComparison({ serverId, cwd })).toEqual(comparison);
+  });
 
   it("invalidates PR detail queries when the prStatus changes, ignoring the volatile requestId", () => {
     const queryClient = createQueryClient();

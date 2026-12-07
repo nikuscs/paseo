@@ -23,6 +23,8 @@ export async function restoreWorkspaceFromHistory(
 
 export async function expectCommittedFile(page: Page, filename: string): Promise<void> {
   await openChangesPanel(page);
+  await page.getByTestId("changes-diff-status-trigger").filter({ visible: true }).first().click();
+  await page.getByTestId("changes-diff-mode-committed").click();
   await expect(page.getByText(filename, { exact: true }).filter({ visible: true })).toBeVisible({
     timeout: 30_000,
   });
