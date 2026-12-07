@@ -32,6 +32,7 @@ import {
   type ActiveWorkspaceSelection,
 } from "@/stores/navigation-active-workspace-store";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import { SeparatorFade } from "@/components/separator-fade";
 import { hiddenSeparatorStyles, useSeparatorLines } from "@/components/separator-lines";
 import { density, densityIconBox, densityIconProps } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
@@ -2726,7 +2727,7 @@ function ProjectModeList({
   );
 
   return (
-    <View style={styles.container}>
+    <SeparatorFade edges="both" style={styles.container}>
       {platformIsNative ? (
         <NestableScrollContainer
           {...nativeScrollGestureProps}
@@ -2747,7 +2748,7 @@ function ProjectModeList({
           {content}
         </ScrollView>
       )}
-    </View>
+    </SeparatorFade>
   );
 }
 

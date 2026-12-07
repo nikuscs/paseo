@@ -18,6 +18,7 @@ import {
   type ScrollViewProps,
   type ViewStyle,
 } from "react-native";
+import { SeparatorFade } from "@/components/separator-fade";
 import {
   LegendList,
   type LegendListRef,
@@ -769,7 +770,8 @@ function NativeStreamViewport(props: StreamRenderInput & { strategy: StreamStrat
     isListPlaced &&
     historyStartPaginationState.visible;
   return (
-    <View style={viewportStyle}>
+    // Without the line under the tab row, the chat fades out as it scrolls under it.
+    <SeparatorFade edges="top" style={viewportStyle}>
       <LegendList<StreamItem>
         ref={listRef}
         data={rows}
@@ -810,7 +812,7 @@ function NativeStreamViewport(props: StreamRenderInput & { strategy: StreamStrat
       {canExpandDrawDistance ? (
         <InitialDrawDistanceExpansion schedule={drawDistanceExpansion.schedule} />
       ) : null}
-    </View>
+    </SeparatorFade>
   );
 }
 

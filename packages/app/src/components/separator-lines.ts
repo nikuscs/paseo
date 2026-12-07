@@ -13,8 +13,10 @@ export function useSeparatorLines(): boolean {
   return separatorLines;
 }
 
-// Long enough to read as a soft edge, short enough to keep the first row legible.
-const FADE = 16;
+/** How far a fading edge reaches into the content. Long enough to read as a soft edge, short
+ * enough to keep the first row legible. */
+export const SEPARATOR_FADE_LENGTH = 16;
+const FADE = SEPARATOR_FADE_LENGTH;
 /** CSS masks for a scroll box that fades out at its top, or at its top and bottom. */
 export const SEPARATOR_FADE_MASKS = {
   top: `linear-gradient(to bottom, transparent 0, #000 ${FADE}px)`,
@@ -26,7 +28,7 @@ const { top: fadeTop, both: fadeBoth } = SEPARATOR_FADE_MASKS;
  * What a frame applies with the lines off. A hidden line keeps its width in a transparent colour,
  * so nothing moves when the setting changes. Scrolling content that used to meet a line fades out
  * at that edge instead: a mask on the scroll box, so it works over any background, including the
- * sidebar's image. Native has no CSS mask and keeps a plain edge.
+ * sidebar's image. iOS fades through `SeparatorFade`; Android keeps a plain edge.
  */
 export const hiddenSeparatorStyles = StyleSheet.create({
   top: { borderTopColor: "transparent" },

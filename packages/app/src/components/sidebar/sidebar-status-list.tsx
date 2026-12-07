@@ -26,6 +26,7 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { showsSidebarServiceStatus } from "@/constants/presentation";
 import { useRevealsWithoutHover } from "@/hooks/hover-reveal";
 import { StyleSheet } from "react-native-unistyles";
+import { SeparatorFade } from "@/components/separator-fade";
 import { hiddenSeparatorStyles, useSeparatorLines } from "@/components/separator-lines";
 import { density, densityIconBox, densityIconProps } from "@/styles/density";
 import type { SidebarSurfaceBackdrop } from "@/styles/surface-backdrop";
@@ -358,7 +359,7 @@ export function SidebarStatusWorkspaceList({
   );
 
   return (
-    <View style={styles.container}>
+    <SeparatorFade edges="both" style={styles.container}>
       {platformIsNative ? (
         <NestableScrollContainer
           style={styles.list}
@@ -378,7 +379,7 @@ export function SidebarStatusWorkspaceList({
           {content}
         </ScrollView>
       )}
-    </View>
+    </SeparatorFade>
   );
 }
 

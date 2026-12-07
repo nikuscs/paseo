@@ -16,6 +16,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import { SeparatorFade, type SeparatorFadeProps } from "@/components/separator-fade";
 import { hiddenSeparatorStyles } from "@/components/separator-lines";
 import type { Theme } from "@/styles/theme";
 import { useIsCompactFormFactor } from "@/constants/layout";
@@ -2093,11 +2094,11 @@ export function ChangesSurface({
   );
 
   // Without separator lines the list fades under the bars above it and above Commits below it.
-  const diffContainerStyle = useMemo(() => {
-    if (appSettings.separatorLines) return styles.diffContainer;
-    const fade =
-      presentation === "diff" ? hiddenSeparatorStyles.fadeTop : hiddenSeparatorStyles.fadeBoth;
-    return [styles.diffContainer, fade];
+  const diffContainer = useMemo(() => {
+    const edges: SeparatorFadeProps["edges"] = presentation === "diff" ? "top" : "both";
+    if (appSettings.separatorLines) return { style: styles.diffContainer, edges };
+    const fade = edges === "top" ? hiddenSeparatorStyles.fadeTop : hiddenSeparatorStyles.fadeBoth;
+    return { style: [styles.diffContainer, fade], edges };
   }, [appSettings.separatorLines, presentation]);
 
   return (
@@ -2130,8 +2131,8 @@ export function ChangesSurface({
         onShow={handleToggleHideTestFiles}
       />
 
-      <View style={diffContainerStyle}>
-        {bodyContent}
+      <View style={diffContainer.style}>
+        <SeparatorFade edges={diffContainer.edges}>{bodyContent}</SeparatorFade>
         {showJumpToFile ? (
           <JumpToFile files={files} mode={workingMode} onSelectFile={handleSelectTreeFile} />
         ) : null}
