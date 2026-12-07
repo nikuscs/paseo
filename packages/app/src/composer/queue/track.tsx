@@ -19,7 +19,10 @@ import { paneContentToolbarIconSize, ToolbarButton } from "@/components/ui/pane-
 import { ScrollView } from "@/components/ui/scroll-view";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import type { SendBehavior } from "@/composer/input/state";
-import { COMPOSER_PADDING_HORIZONTAL } from "@/composer/input/toolbar-rails";
+import {
+  COMPOSER_CORNER_RADIUS,
+  COMPOSER_PADDING_HORIZONTAL,
+} from "@/composer/input/toolbar-rails";
 import { useSessionStore } from "@/stores/session-store";
 import { ICON_SIZE } from "@/styles/theme";
 import {
@@ -298,7 +301,7 @@ const styles = StyleSheet.create((theme) => ({
     paddingRight: theme.spacing[2],
     paddingVertical: theme.spacing[2],
     backgroundColor: theme.colors.surface1,
-    borderRadius: theme.borderRadius.lg,
+    borderRadius: COMPOSER_CORNER_RADIUS,
     borderWidth: theme.borderWidth[1],
     borderColor: theme.colors.border,
   },

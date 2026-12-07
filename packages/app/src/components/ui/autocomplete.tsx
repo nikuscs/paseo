@@ -21,6 +21,7 @@ import Sparkles from "lucide-react-native/icons/sparkles";
 import SquarePen from "lucide-react-native/icons/square-pen";
 import SquareSlash from "lucide-react-native/icons/square-slash";
 import type { MatchRange } from "@getpaseo/protocol/search/text-match";
+import { COMPOSER_CORNER_RADIUS } from "@/composer/input/toolbar-rails";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import type { Theme } from "@/styles/theme";
 import { Button } from "./button";
@@ -472,7 +473,7 @@ const styles = StyleSheet.create((theme: Theme) => ({
     backgroundColor: theme.colors.surface1,
     borderWidth: theme.borderWidth[1],
     borderColor: theme.colors.borderAccent,
-    borderRadius: theme.borderRadius.lg,
+    borderRadius: COMPOSER_CORNER_RADIUS,
     overflow: "hidden",
     ...theme.shadow.md,
   },

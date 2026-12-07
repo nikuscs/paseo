@@ -6,6 +6,7 @@ import { StyleSheet, useUnistyles } from "react-native-unistyles";
 import Mic from "lucide-react-native/icons/mic";
 import MicOff from "lucide-react-native/icons/mic-off";
 import Square from "lucide-react-native/icons/square";
+import { COMPOSER_CORNER_RADIUS } from "@/composer/input/toolbar-rails";
 import { FOOTER_HEIGHT } from "@/constants/layout";
 import { useVoiceTelemetry } from "@/contexts/voice-context";
 import { VolumeMeter } from "./volume-meter";
@@ -99,7 +100,7 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     width: "100%",
     height: FOOTER_HEIGHT,
-    borderRadius: theme.borderRadius["2xl"],
+    borderRadius: COMPOSER_CORNER_RADIUS,
     justifyContent: "space-between",
     paddingHorizontal: theme.spacing[4],
     paddingVertical: OVERLAY_VERTICAL_PADDING,

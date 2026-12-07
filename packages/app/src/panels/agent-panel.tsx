@@ -31,6 +31,7 @@ import { FileDropZone } from "@/components/file-drop/file-drop-zone";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { RetainedChatContent } from "./retained-chat-content";
 import { Composer } from "@/composer";
+import { COMPOSER_CORNER_RADIUS } from "@/composer/input/toolbar-rails";
 import type { ComposerInputMode } from "@/composer/input-mode";
 import { AgentCommandsProvider } from "@/agent-commands";
 import {
@@ -2178,7 +2179,7 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.surface1,
     borderWidth: theme.borderWidth[1],
     borderColor: theme.colors.statusDanger,
-    borderRadius: theme.borderRadius["2xl"],
+    borderRadius: COMPOSER_CORNER_RADIUS,
     paddingVertical: theme.spacing[2],
     paddingHorizontal: theme.spacing[4],
   },

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import ArchiveRestore from "lucide-react-native/icons/archive-restore";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { CHAT_COLUMN_RAIL_DATASET } from "@/chat-rail";
+import { COMPOSER_CORNER_RADIUS } from "@/composer/input/toolbar-rails";
 import { FOOTER_HEIGHT } from "@/constants/layout";
 import { useToast } from "@/contexts/toast-context";
 import { useUnarchiveAgent } from "@/hooks/use-unarchive-agent";
@@ -181,7 +182,7 @@ const styles = StyleSheet.create((theme: Theme) => ({
     backgroundColor: theme.colors.surface1,
     borderWidth: theme.borderWidth[1],
     borderColor: theme.colors.borderAccent,
-    borderRadius: theme.borderRadius["2xl"],
+    borderRadius: COMPOSER_CORNER_RADIUS,
     paddingVertical: {
       xs: theme.spacing[3],
       md: theme.spacing[4],

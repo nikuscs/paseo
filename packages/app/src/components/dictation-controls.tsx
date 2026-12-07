@@ -10,6 +10,7 @@ import Mic from "lucide-react-native/icons/mic";
 import Pencil from "lucide-react-native/icons/pencil";
 import { useTranslation } from "react-i18next";
 import { VolumeMeter } from "./volume-meter";
+import { COMPOSER_CORNER_RADIUS } from "@/composer/input/toolbar-rails";
 import { FOOTER_HEIGHT } from "@/constants/layout";
 import type { DictationStatus } from "@/hooks/use-dictation";
 
@@ -351,7 +352,7 @@ const overlayStyles = StyleSheet.create((theme) => ({
     flexDirection: "row",
     alignItems: "center",
     width: "100%",
-    borderRadius: theme.borderRadius["2xl"],
+    borderRadius: COMPOSER_CORNER_RADIUS,
     justifyContent: "space-between",
     paddingHorizontal: theme.spacing[4],
     paddingVertical: OVERLAY_VERTICAL_PADDING,

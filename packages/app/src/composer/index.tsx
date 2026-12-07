@@ -139,6 +139,7 @@ import {
   persistAttachmentFromFileUri,
 } from "@/attachments/service";
 import { resolveAgentControlsMode } from "@/composer/agent-controls/mode";
+import { COMPOSER_CORNER_RADIUS } from "@/composer/input/toolbar-rails";
 import { resolveComposerInputMode, type ComposerInputMode } from "@/composer/input-mode";
 import { useIsInputLive } from "./input/use-input-live";
 import type { MessageInputKeyboardActionKind } from "./input/state";
@@ -2824,7 +2825,7 @@ const styles = StyleSheet.create((theme: Theme) => ({
     paddingRight: theme.spacing[1.5],
     paddingVertical: theme.spacing[1],
     backgroundColor: theme.colors.surface1,
-    borderRadius: theme.borderRadius.md,
+    borderRadius: COMPOSER_CORNER_RADIUS,
     borderWidth: theme.borderWidth[1],
     borderColor: theme.colors.border,
     gap: theme.spacing[2],
