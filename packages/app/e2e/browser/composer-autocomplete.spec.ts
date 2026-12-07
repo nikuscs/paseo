@@ -455,6 +455,17 @@ async function dollarMenuLayout(page: Page): Promise<string[]> {
   });
 }
 
+type Box = { x: number; width: number } | null;
+
+/** The inner box ends at or before the outer box's right edge. */
+function expectEndsInside(inner: Box, outer: Box): void {
+  expect(inner).not.toBeNull();
+  expect(outer).not.toBeNull();
+  expect((inner?.x ?? 0) + (inner?.width ?? 0)).toBeLessThanOrEqual(
+    (outer?.x ?? 0) + (outer?.width ?? 0),
+  );
+}
+
 async function seedDollarMenuWorkspaces(): Promise<{
   alpha: MockAgentWorkspace;
   helperId: string;
@@ -823,6 +834,69 @@ test.describe("Composer autocomplete", () => {
         .first()
         .evaluate((svg) => svg.outerHTML);
       expect(sentProfileIcon).toBe(composerProfileIcon);
+    } finally {
+      await session.cleanup();
+      await profiles.restore();
+    }
+  });
+
+  test("keeps a long $ row and a long sent pill inside their bounds", async ({ page }) => {
+    const longTitle =
+      "An agent title that runs to eighty characters, long enough to need an ellipsis";
+    const longProfile = "A profile name that is long enough to make its pill cap the label width";
+    const profiles = await seedAgentProfiles([
+      {
+        id: "agent_profile_e2e_long_pill",
+        name: longProfile,
+        provider: "mock",
+        model: "one-minute-stream",
+      },
+    ]);
+    const session = await seedMockAgentWorkspace({ repoPrefix: "dollar-long-", title: "Current" });
+    try {
+      await session.client.createAgent({
+        provider: "mock",
+        cwd: session.cwd,
+        workspaceId: session.workspaceId,
+        title: longTitle,
+        modeId: "load-test",
+        model: "e2e-fast-stream",
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openAgentRoute(page, session);
+      await expectComposerVisible(page);
+      const input = composerLocator(page);
+      const popover = page.getByTestId("composer-autocomplete-popover");
+
+      await fillComposerDraft(page, "$");
+      const row = popover.locator(`[aria-label^="${longTitle},"]`);
+      await expect(row).toBeVisible({ timeout: 30_000 });
+      // One line, with the time whole at the right edge, inside the popover.
+      expect((await row.boundingBox())?.height).toBeLessThan(40);
+      expectEndsInside(await row.boundingBox(), await popover.boundingBox());
+      await expect(row.getByText("now", { exact: true })).toBeVisible();
+
+      await fillComposerDraft(page, "");
+      await input.pressSequentially("$a profile name that");
+      await expect(popover.getByText(longProfile, { exact: true })).toBeVisible();
+      await input.press("Enter");
+      // Enter sends on a wide screen; at phone width it breaks the line.
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await input.pressSequentially(
+        " Pneumonoultramicroscopicsilicovolcanoconiosis and then Floccinaucinihilipilification",
+      );
+      await input.press("Enter");
+      await expectComposerDraft(page, "");
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      const message = page.getByTestId("user-message").last();
+      const pill = message.getByTestId("composer-badge-profile");
+      await expect(pill).toBeVisible();
+      const bubble = await message.boundingBox();
+      const pillBox = await pill.boundingBox();
+      expectEndsInside(pillBox, bubble);
+      // The pill caps its label: it stays narrower than the bubble, and the long words wrap below.
+      expect(pillBox?.width ?? Infinity).toBeLessThan((bubble?.width ?? 0) - 8);
     } finally {
       await session.cleanup();
       await profiles.restore();

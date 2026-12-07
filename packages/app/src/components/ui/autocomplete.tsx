@@ -150,7 +150,11 @@ const AutocompleteRow = memo(function AutocompleteRow({
       <Text style={styles.itemDescription} numberOfLines={1}>
         {description ?? ""}
       </Text>
-      {option.tag ? <StatusBadge label={option.tag} size="xs" /> : null}
+      {option.tag ? (
+        <View style={styles.itemTag}>
+          <StatusBadge label={option.tag} size="xs" />
+        </View>
+      ) : null}
       {!option.tag && option.trailingText ? (
         <Text style={styles.itemTrailingText} numberOfLines={1}>
           {option.trailingText}
@@ -391,12 +395,15 @@ function AutocompleteRows({
       />
       {pinnedAt >= 0 ? (
         <View style={styles.pinned} pointerEvents="none">
-          <MenuLabel testID="composer-autocomplete-pinned-section">
-            {sections[pinnedAt]}
-            {beyond.length > 0 ? (
-              <Text style={styles.pinnedBeyond}>{` · ${beyond.join(" · ")}`}</Text>
-            ) : null}
-          </MenuLabel>
+          {/* MenuLabel's tokens, on a Text that stays one line: five sections can outgrow a phone. */}
+          <View style={styles.pinnedLabel} testID="composer-autocomplete-pinned-section">
+            <Text style={styles.pinnedText} numberOfLines={1}>
+              {sections[pinnedAt]}
+              {beyond.length > 0 ? (
+                <Text style={styles.pinnedBeyond}>{` · ${beyond.join(" · ")}`}</Text>
+              ) : null}
+            </Text>
+          </View>
         </View>
       ) : null}
     </>
@@ -493,7 +500,8 @@ const styles = StyleSheet.create((theme: Theme) => ({
     justifyContent: "center",
   },
   itemLabel: {
-    flexShrink: 0,
+    // Holds its width against the description, which has none to spare, but gives way to a tag.
+    flexShrink: 1,
     maxWidth: "60%",
     color: theme.colors.foreground,
     fontSize: theme.fontSize.base,
@@ -519,8 +527,24 @@ const styles = StyleSheet.create((theme: Theme) => ({
     right: 0,
     backgroundColor: theme.colors.surface1,
   },
+  pinnedLabel: {
+    paddingHorizontal: theme.spacing[3],
+    paddingTop: theme.spacing[2],
+    paddingBottom: theme.spacing[1],
+  },
+  pinnedText: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.foregroundMuted,
+  },
   pinnedBeyond: {
     color: theme.colors.foregroundExtraMuted,
+  },
+  // A tag keeps its width until it would fill half the row; past that the row clips it.
+  itemTag: {
+    flexDirection: "row",
+    flexShrink: 0,
+    maxWidth: "50%",
+    overflow: "hidden",
   },
   itemTrailingText: {
     flexShrink: 0,

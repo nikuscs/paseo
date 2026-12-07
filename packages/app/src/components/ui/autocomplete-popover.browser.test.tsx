@@ -761,3 +761,128 @@ it("shows no pinned section for options without sections", async () => {
   await new Promise((resolve) => setTimeout(resolve, 300));
   expect(pinnedSection()).toBeNull();
 });
+
+const LONG_TITLE = "An agent title that runs to eighty characters, long enough to need an ellipsis";
+const LONG_DETAILS =
+  "feat/a-very-long-branch-name · a-workspace-name-that-goes-on · a-project-name-that-also-goes-on-and-on";
+
+function rowHeight(label: string): number {
+  return document.querySelector(`[aria-label^="${label}"]`)?.getBoundingClientRect().height ?? 0;
+}
+
+function isTruncated(element: HTMLElement): boolean {
+  const style = getComputedStyle(element);
+  return style.textOverflow === "ellipsis" && style.whiteSpace === "nowrap";
+}
+
+function isWithinPopover(element: HTMLElement): boolean {
+  const popover = rectOf("composer-autocomplete-popover")!;
+  const box = element.getBoundingClientRect();
+  return box.left >= popover.left && box.right <= popover.right;
+}
+
+it("keeps a long agent row on one line with its time and Running badge whole at the right edge", async () => {
+  const base = { icon: "model" as const, description: LONG_DETAILS, section: "Agents" };
+  await openSettled({
+    options: [
+      { ...base, id: "t", label: LONG_TITLE, trailingText: "2h" },
+      { ...base, id: "r", label: `${LONG_TITLE} two`, tag: "Running" },
+      { ...base, id: "s", label: "Short", trailingText: "now" },
+    ],
+  });
+
+  const short = rowHeight("Short");
+  // A glyph from a fallback font can add a pixel; a wrapped line adds a whole line.
+  expect(rowHeight(LONG_TITLE)).toBeLessThanOrEqual(short + 2);
+  expect(rowHeight(`${LONG_TITLE} two`)).toBeLessThanOrEqual(short + 2);
+  const label = leafText(LONG_TITLE)!;
+  expect(isTruncated(label)).toBe(true);
+  expect(label.scrollWidth).toBeGreaterThan(label.clientWidth);
+  for (const text of ["2h", "Running", "now"]) {
+    const element = leafText(text)!;
+    expect(isWithinPopover(element)).toBe(true);
+    expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
+  }
+});
+
+it("keeps a model row with a long name, details and provider tag on one line", async () => {
+  const tag = "Anthropic Claude Code";
+  await openSettled({
+    options: [
+      {
+        id: "m",
+        icon: "model",
+        label: LONG_TITLE,
+        description: LONG_DETAILS,
+        tag,
+        section: "Models",
+      },
+      { id: "s", icon: "model", label: "Short", tag: "Mock", section: "Models" },
+    ],
+  });
+
+  expect(rowHeight(LONG_TITLE)).toBeLessThanOrEqual(rowHeight("Short") + 2);
+  const badge = leafText(tag)!;
+  expect(isWithinPopover(badge)).toBe(true);
+  expect(badge.scrollWidth).toBeLessThanOrEqual(badge.clientWidth);
+});
+
+it("never lets a provider tag outgrow its row", async () => {
+  await openSettled({
+    options: [
+      {
+        id: "m",
+        icon: "model",
+        label: LONG_TITLE,
+        tag: "A Provider With A Very Long Display Name Indeed",
+        section: "Models",
+      },
+    ],
+  });
+
+  const badge = leafText("A Provider With A Very Long Display Name Indeed")!;
+  const row = document.querySelector(`[aria-label^="${LONG_TITLE}"]`)!;
+  expect(badge.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+    row.getBoundingClientRect().left,
+  );
+  expect(row.getBoundingClientRect().right).toBeLessThanOrEqual(
+    rectOf("composer-autocomplete-popover")!.right,
+  );
+  const clip = badge.closest<HTMLElement>("div[style*='overflow']")!;
+  expect(clip.getBoundingClientRect().right).toBeLessThanOrEqual(
+    rectOf("composer-autocomplete-popover")!.right,
+  );
+});
+
+it("keeps the pinned line with all five sections on one line, ellipsized when it does not fit", async () => {
+  const sections = ["Профили", "Модели", "Агенты", "Рабочие пространства", "Проекты"];
+  const options = sections.toReversed().flatMap((section) => commandOptions(section, 6, section));
+  await openSettled({ options });
+
+  await expect.poll(pinnedSection).toContain("Профили");
+  const pinned = document.querySelector<HTMLElement>(
+    '[data-testid="composer-autocomplete-pinned-section"]',
+  )!;
+  const text = pinned.querySelector<HTMLElement>("div, span") ?? pinned;
+  expect(isTruncated(text)).toBe(true);
+  const fontSize = Number.parseFloat(getComputedStyle(text).fontSize);
+  expect(text.getBoundingClientRect().height).toBeLessThan(fontSize * 2);
+  expect(isWithinPopover(pinned)).toBe(true);
+});
+
+it("draws each section header, in the longest translation, on one line", async () => {
+  const headers = [
+    "エージェント",
+    "Рабочие пространства",
+    "プロジェクト",
+    "ملفات التعريف",
+    "النماذج",
+  ];
+  await openSettled({ options: headers.flatMap((h) => commandOptions(h, 1, h)) });
+
+  const shortHeader = headerRect("エージェント")!.height;
+  for (const header of headers) {
+    const box = headerRect(header);
+    if (box) expect(box.height).toBe(shortHeader);
+  }
+});
