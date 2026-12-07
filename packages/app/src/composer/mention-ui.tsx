@@ -8,11 +8,9 @@ import { ProjectIconView } from "@/components/project-icon-view";
 import { useProviderIcon } from "@/components/provider-icons";
 import {
   filterAndRankAgentMentionEntries,
-  filterAndRankModelAutocompleteEntries,
   resolveAgentMentionScope,
   type AgentMentionEntry,
   type MentionTagKind,
-  type ModelAutocompleteEntry,
   type TriggerMentionRange,
 } from "@/composer/mentions";
 import { projectIconDataUri, useProjectIcon } from "@/projects/icons";
@@ -83,55 +81,7 @@ const iconStyles = StyleSheet.create((theme) => ({
   },
 }));
 
-// `#` menu rows
-
 const AUTOCOMPLETE_PROVIDER_ICON_SIZE = 14;
-
-export type ModelAutocompleteOption = AutocompleteOption & {
-  type: "model_entry";
-  entry: ModelAutocompleteEntry;
-  mention: TriggerMentionRange;
-};
-
-export function buildModelAutocompleteOptions(input: {
-  entries: readonly ModelAutocompleteEntry[];
-  mention: TriggerMentionRange;
-  serverId: string;
-  t: TFunction;
-}): ModelAutocompleteOption[] {
-  const matches = filterAndRankModelAutocompleteEntries(input.entries, input.mention.query);
-  return orderAutocompleteOptions(matches).map((entry) => {
-    const leading =
-      entry.kind === "profile" ? (
-        <AgentProfileGlyph
-          icon={entry.profileIcon}
-          color={entry.profileColor}
-          provider={entry.provider}
-          serverId={input.serverId}
-          size={AUTOCOMPLETE_PROVIDER_ICON_SIZE}
-        />
-      ) : (
-        <MutedProviderIcon
-          provider={entry.provider}
-          serverId={input.serverId}
-          size={AUTOCOMPLETE_PROVIDER_ICON_SIZE}
-        />
-      );
-
-    return {
-      type: "model_entry",
-      id: entry.id,
-      label: entry.label,
-      icon: "model",
-      leading,
-      labelMatches: findHighlightRanges(input.mention.query, entry.label),
-      description: entry.description,
-      tag: entry.kind === "profile" ? input.t("agentAutocomplete.profileTag") : entry.providerLabel,
-      entry,
-      mention: input.mention,
-    };
-  });
-}
 
 // `$` menu rows
 
@@ -142,6 +92,17 @@ export type AgentMentionOption = AutocompleteOption & {
 };
 
 function renderLeading(entry: AgentMentionEntry, serverId: string) {
+  if (entry.kind === "profile") {
+    return (
+      <AgentProfileGlyph
+        icon={entry.profileIcon}
+        color={entry.profileColor}
+        provider={entry.provider}
+        serverId={serverId}
+        size={AUTOCOMPLETE_PROVIDER_ICON_SIZE}
+      />
+    );
+  }
   if (entry.agentProject) {
     return (
       <MentionProjectIcon
@@ -177,7 +138,15 @@ function renderLeading(entry: AgentMentionEntry, serverId: string) {
 function resolveSection(entry: AgentMentionEntry, t: TFunction): string {
   if (entry.kind === "project") return t("agentAutocomplete.projectsSection");
   if (entry.kind === "workspace") return t("agentAutocomplete.workspacesSection");
+  if (entry.kind === "profile") return t("agentAutocomplete.profilesSection");
+  if (entry.kind === "model") return t("agentAutocomplete.modelsSection");
   return t("agentAutocomplete.agentsSection");
+}
+
+/** The tag after the name: a model's provider, which the section header does not say. */
+function resolveTag(entry: AgentMentionEntry, t: TFunction): string | undefined {
+  if (entry.kind === "model") return entry.providerLabel;
+  return entry.isRunning ? t("agentAutocomplete.runningAgentTag") : undefined;
 }
 
 /**
@@ -208,12 +177,12 @@ export function buildAgentMentionOptions(input: {
     type: "agent_mention",
     id: entry.id,
     label: entry.label,
-    icon: entry.kind === "agent" ? "model" : "directory",
+    icon: entry.kind === "workspace" || entry.kind === "project" ? "directory" : "model",
     leading: renderLeading(entry, input.serverId),
     labelMatches: findHighlightRanges(highlightQuery, entry.label),
     description: resolveDescription(entry, isScoped, input.t) || undefined,
     // A running agent says so in the slot where the other rows say when they were last used.
-    tag: entry.isRunning ? input.t("agentAutocomplete.runningAgentTag") : undefined,
+    tag: resolveTag(entry, input.t),
     trailingText:
       entry.lastActivityAt && !entry.isRunning
         ? formatCompactTimeAgo(new Date(entry.lastActivityAt))

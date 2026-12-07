@@ -34,6 +34,7 @@ import {
   selectWorkspaceIsolation,
 } from "../support/helpers/new-workspace";
 import { gotoAppShell } from "../support/helpers/app";
+import { seedAgentProfiles } from "../support/helpers/agent-profiles";
 import { seedWorkspace } from "../support/helpers/seed-client";
 
 const TEST_COMMANDS = [
@@ -664,6 +665,57 @@ test.describe("Composer autocomplete", () => {
     } finally {
       await beta.cleanup();
       await alpha.cleanup();
+    }
+  });
+
+  test("lists profiles and models in the $ menu, and # opens nothing", async ({ page }) => {
+    const profiles = await seedAgentProfiles([
+      {
+        id: "agent_profile_e2e_dollar_menu",
+        name: "Reviewer profile",
+        provider: "mock",
+        model: "one-minute-stream",
+      },
+    ]);
+    const session = await seedMockAgentWorkspace({
+      repoPrefix: "dollar-models-",
+      title: "Current agent",
+    });
+    try {
+      await session.client.createAgent({
+        provider: "mock",
+        cwd: session.cwd,
+        workspaceId: session.workspaceId,
+        title: "Stream helper",
+        modeId: "load-test",
+        model: "e2e-fast-stream",
+      });
+      await openAgentRoute(page, session);
+      await expectComposerVisible(page);
+      const popover = page.getByTestId("composer-autocomplete-popover");
+
+      await fillComposerDraft(page, "$");
+      await expect(popover.getByText("Profiles", { exact: true })).toBeVisible({ timeout: 30_000 });
+      expect(await dollarMenuLayout(page)).toContain("Reviewer profile");
+      // Models are dozens: they list once something is typed.
+      await expect(popover.getByText("Models", { exact: true })).toHaveCount(0);
+
+      await fillComposerDraft(page, "$stream");
+      await expect(popover.getByText("Models", { exact: true })).toBeVisible({ timeout: 30_000 });
+      const layout = await dollarMenuLayout(page);
+      expect(layout).toContain("Agents");
+      expect(layout).toContain("Stream helper");
+      expect(layout).toContain("One minute stream");
+
+      await popover.locator('[aria-label^="One minute stream,"]').click();
+      await expect(page.getByTestId("composer-badge-model")).toContainText("One minute stream");
+
+      await fillComposerDraft(page, "#stream");
+      await page.waitForTimeout(500);
+      await expect(popover).toHaveCount(0);
+    } finally {
+      await session.cleanup();
+      await profiles.restore();
     }
   });
 

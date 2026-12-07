@@ -10,7 +10,7 @@ import { resolveProviderLabel } from "@/utils/provider-definitions";
 import { shortenPath } from "@/utils/shorten-path";
 
 /*
- * Inline tags in the composer: `/skill`, `#model`, `$agent`, `$project/workspace`, `@file`.
+ * Inline tags in the composer: `/skill`, `$agent`, `$model`, `$project/workspace`, `@file`.
  * Everything here is plain logic shared by the web editor, the phone input and the chat.
  */
 
@@ -70,9 +70,8 @@ const INVALID_QUERY_CHARS = /[\s"'<>#$]/;
 const STARTS_WITH_LETTER = /^\p{L}/u;
 
 /**
- * Finds a `<trigger>query` token that ends at the cursor, such as `#opus` or `$paseo`.
- * The trigger must start a word and be followed by a letter, so `#123`, `# heading`,
- * `$5` and `a$b` never open a menu. The query ends at the first space. `allowEmptyQuery`
+ * Finds a `<trigger>query` token that ends at the cursor, such as `$paseo`.
+ * The trigger must start a word and be followed by a letter, so `$5` and `a$b` never open a menu. The query ends at the first space. `allowEmptyQuery`
  * also opens on the bare trigger, for menus worth browsing before typing.
  */
 function findActiveTriggerMention(input: {
@@ -331,35 +330,12 @@ export function badgeSpecFromTag(tag: MentionTagSegment): ComposerBadgeSpec {
   return spec;
 }
 
-// `#` models and profiles
-
-export interface ModelAutocompleteEntry {
-  kind: "model" | "profile";
-  id: string;
-  label: string;
-  provider: string;
-  providerLabel: string;
-  modelId?: string;
-  description?: string;
-  /** Self-describing plain text inserted when this option is picked. */
-  emitText: string;
-  isCurrentProvider?: boolean;
-  profileIcon?: string;
-  profileColor?: string;
-}
+// Picking a trigger row
 
 interface ApplyTriggerMentionReplacementInput {
   text: string;
   mention: TriggerMentionRange;
   emitText: string;
-}
-
-/** Finds an active `#model` trigger at the cursor. */
-export function findActiveModelMention(input: {
-  text: string;
-  cursorIndex: number;
-}): TriggerMentionRange | null {
-  return findActiveTriggerMention({ ...input, trigger: "#" });
 }
 
 export function applyTriggerMentionReplacement(input: ApplyTriggerMentionReplacementInput): string {
@@ -369,148 +345,24 @@ export function applyTriggerMentionReplacement(input: ApplyTriggerMentionReplace
   return input.mention.end === input.text.length ? `${replacement} ` : replacement;
 }
 
-function searchFieldsForModelEntry(entry: ModelAutocompleteEntry): string[] {
-  const fields = [entry.label, entry.providerLabel, entry.provider, entry.emitText];
-  if (entry.modelId) {
-    fields.push(entry.modelId, `${entry.provider}/${entry.modelId}`);
-  }
-  if (entry.description) {
-    fields.push(entry.description);
-  }
-  return fields;
-}
-
-function defaultEntryRank(entry: ModelAutocompleteEntry): number {
-  if (entry.kind === "profile") return 0;
-  if (entry.isCurrentProvider) return 1;
-  return 2;
-}
-
-export function filterAndRankModelAutocompleteEntries(
-  entries: readonly ModelAutocompleteEntry[],
-  query: string,
-): ModelAutocompleteEntry[] {
-  const normalizedQuery = query.trim().toLowerCase();
-  if (normalizedQuery.length === 0) {
-    return [...entries].sort((a, b) => {
-      const aRank = defaultEntryRank(a);
-      const bRank = defaultEntryRank(b);
-      if (aRank !== bRank) return aRank - bRank;
-      const providerCmp = a.providerLabel.localeCompare(b.providerLabel);
-      if (providerCmp !== 0) return providerCmp;
-      return a.label.localeCompare(b.label);
-    });
-  }
-
-  // Name and id matches rank above provider or description matches, so `#c` lists models
-  // named "c…" before every Claude model.
-  const scored: Array<{ entry: ModelAutocompleteEntry; tier: number; score: MatchScore }> = [];
-  for (const entry of entries) {
-    const nameFields = entry.modelId ? [entry.label, entry.modelId] : [entry.label];
-    const nameScore = scoreFields(normalizedQuery, nameFields);
-    if (nameScore) {
-      scored.push({ entry, tier: 0, score: nameScore });
-      continue;
-    }
-    const score = scoreFields(normalizedQuery, searchFieldsForModelEntry(entry));
-    if (score) {
-      scored.push({ entry, tier: 1, score });
-    }
-  }
-
-  scored.sort((a, b) => {
-    if (a.tier !== b.tier) return a.tier - b.tier;
-    const scoreComparison = compareMatchScores(a.score, b.score);
-    if (scoreComparison !== 0) return scoreComparison;
-    if (a.entry.kind !== b.entry.kind) {
-      return a.entry.kind === "profile" ? -1 : 1;
-    }
-    return a.entry.label.localeCompare(b.entry.label);
-  });
-
-  return scored.map((item) => item.entry);
-}
-
-/** Matches the model picker's profile rows: `Claude · Opus 5.5`. */
-function describeProfileEntry(
-  profile: AgentProfile,
-  providerLabel: string,
-  snapshotList: readonly ProviderSnapshotEntry[] | undefined,
-): string {
-  const modelId = profile.model?.trim();
-  if (!modelId) return providerLabel;
-  const snapshot = snapshotList?.find((entry) => entry.provider === profile.provider);
-  const modelLabel = snapshot?.models?.find((model) => model.id === modelId)?.label ?? modelId;
-  return `${providerLabel} · ${modelLabel}`;
-}
-
-/** Collects selectable models across every available host provider plus saved agent profiles. */
-export function buildModelAutocompleteEntries(input: {
-  snapshotEntries: readonly ProviderSnapshotEntry[] | undefined;
-  profiles: readonly AgentProfile[] | null;
-  currentProvider: string | undefined;
-}): ModelAutocompleteEntry[] {
-  const entries: ModelAutocompleteEntry[] = [];
-  const snapshotList = input.snapshotEntries ? [...input.snapshotEntries] : undefined;
-
-  for (const profile of input.profiles ?? []) {
-    const providerLabel = resolveProviderLabel(profile.provider, snapshotList);
-    entries.push({
-      kind: "profile",
-      id: `profile:${profile.id}`,
-      label: profile.name,
-      provider: profile.provider,
-      providerLabel,
-      modelId: profile.model ?? undefined,
-      description: describeProfileEntry(profile, providerLabel, snapshotList),
-      // `[[profile:<id>|Opus 5.5 Medium]]`: the id resolves through Paseo's profile list.
-      emitText: formatMentionTag("profile", profile.id, profile.name),
-      isCurrentProvider: profile.provider === input.currentProvider,
-      profileIcon: profile.icon ?? undefined,
-      profileColor: profile.color ?? undefined,
-    });
-  }
-
-  for (const snapshot of input.snapshotEntries ?? []) {
-    const selectableModels = filterSelectableModels(snapshot.models ?? null);
-    if (!selectableModels || selectableModels.length === 0) continue;
-    const providerLabel = snapshot.label ?? snapshot.provider;
-    for (const model of selectableModels) {
-      entries.push({
-        kind: "model",
-        id: `model:${snapshot.provider}:${model.id}`,
-        label: model.label || model.id,
-        provider: snapshot.provider,
-        providerLabel,
-        modelId: model.id,
-        // The row tag already names the provider; show the id only when the label hides it.
-        description: model.label && model.label !== model.id ? model.id : undefined,
-        // `[[model:codex/gpt-5.4|GPT-5.4]]`
-        emitText: formatMentionTag(
-          "model",
-          `${snapshot.provider}/${model.id.trim()}`,
-          model.label || model.id,
-        ),
-        isCurrentProvider: snapshot.provider === input.currentProvider,
-      });
-    }
-  }
-
-  return entries;
-}
-
-// `$` agents, workspaces and projects
+// `$` agents, workspaces, projects, profiles and models
 
 export interface AgentMentionEntry {
-  kind: "agent" | "workspace" | "project";
+  kind: "agent" | "workspace" | "project" | "profile" | "model";
   id: string;
   label: string;
   /** Second line in the menu: where the agent runs, or the project folder. */
   description: string;
   /** Plain text sent to the agent when this entry is picked. */
   emitText: string;
-  /** Agent provider, for its brand icon. */
+  /** Agent, profile or model provider, for its brand icon. */
   provider?: string;
+  /** Provider name, the tag on a model row. */
+  providerLabel?: string;
+  /** Model a profile or model entry stands for; matches by name like the label. */
+  modelId?: string;
+  profileIcon?: string;
+  profileColor?: string;
   /** Project an agent runs in, for the icon on its row. The picked pill does not carry it. */
   agentProject?: { name: string; rootPath: string };
   /** Project folder, for the project icon on project and workspace entries. */
@@ -722,16 +574,100 @@ export function buildAgentMentionEntries(
   ];
 }
 
+/** Matches the model picker's profile rows: `Claude · Opus 5.5`. */
+function describeProfileEntry(
+  profile: AgentProfile,
+  providerLabel: string,
+  snapshotList: readonly ProviderSnapshotEntry[] | undefined,
+): string {
+  const modelId = profile.model?.trim();
+  if (!modelId) return providerLabel;
+  const snapshot = snapshotList?.find((entry) => entry.provider === profile.provider);
+  const modelLabel = snapshot?.models?.find((model) => model.id === modelId)?.label ?? modelId;
+  return `${providerLabel} · ${modelLabel}`;
+}
+
+/** Every selectable model across the host's providers, plus the saved agent profiles. */
+export function buildProfileAndModelEntries(input: {
+  snapshotEntries: readonly ProviderSnapshotEntry[] | undefined;
+  profiles: readonly AgentProfile[] | null;
+}): AgentMentionEntry[] {
+  const entries: AgentMentionEntry[] = [];
+  const snapshotList = input.snapshotEntries ? [...input.snapshotEntries] : undefined;
+
+  for (const profile of input.profiles ?? []) {
+    const providerLabel = resolveProviderLabel(profile.provider, snapshotList);
+    entries.push({
+      kind: "profile",
+      id: `profile:${profile.id}`,
+      label: profile.name,
+      provider: profile.provider,
+      providerLabel,
+      modelId: profile.model ?? undefined,
+      description: describeProfileEntry(profile, providerLabel, snapshotList),
+      // `[[profile:<id>|Opus 5.5 Medium]]`: the id resolves through Paseo's profile list.
+      emitText: formatMentionTag("profile", profile.id, profile.name),
+      profileIcon: profile.icon ?? undefined,
+      profileColor: profile.color ?? undefined,
+    });
+  }
+
+  for (const snapshot of input.snapshotEntries ?? []) {
+    const selectableModels = filterSelectableModels(snapshot.models ?? null);
+    if (!selectableModels || selectableModels.length === 0) continue;
+    const providerLabel = snapshot.label ?? snapshot.provider;
+    for (const model of selectableModels) {
+      entries.push({
+        kind: "model",
+        id: `model:${snapshot.provider}:${model.id}`,
+        label: model.label || model.id,
+        provider: snapshot.provider,
+        providerLabel,
+        modelId: model.id,
+        // The row tag already names the provider; show the id only when the label hides it.
+        description: model.label && model.label !== model.id ? model.id : "",
+        // `[[model:codex/gpt-5.4|GPT-5.4]]`
+        emitText: formatMentionTag(
+          "model",
+          `${snapshot.provider}/${model.id.trim()}`,
+          model.label || model.id,
+        ),
+      });
+    }
+  }
+
+  return entries;
+}
+
 const EMPTY_QUERY_AGENT_LIMIT = 8;
 
 /** Hundreds of agents can be open across workspaces; the menu shows the best matches. */
 const MAX_AGENT_MENTION_OPTIONS = 100;
 
-/** Latest activity first; the label settles ties so the order is stable. */
+/**
+ * Latest activity first, then models after everything else, so a profile ties ahead of a model;
+ * the label settles the rest so the order is stable.
+ */
 function compareDefault(a: AgentMentionEntry, b: AgentMentionEntry): number {
   const recency = (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0);
   if (recency !== 0) return recency;
+  const models = Number(a.kind === "model") - Number(b.kind === "model");
+  if (models !== 0) return models;
   return a.label.localeCompare(b.label);
+}
+
+/** What a typed query must hit for a name match: a model also answers to its id. */
+function nameFieldsOf(entry: AgentMentionEntry): string[] {
+  return entry.modelId ? [entry.label, entry.modelId] : [entry.label];
+}
+
+/** Matches outside the name: the details, and for profiles and models the provider and tag text. */
+function detailFieldsOf(entry: AgentMentionEntry): string[] {
+  if (entry.kind === "workspace") return [];
+  if (entry.kind !== "profile" && entry.kind !== "model") return [entry.description];
+  const fields = [entry.description, entry.providerLabel, entry.provider, entry.emitText];
+  if (entry.modelId) fields.push(`${entry.provider}/${entry.modelId}`);
+  return fields.filter((field): field is string => Boolean(field));
 }
 
 /**
@@ -745,7 +681,7 @@ function rankByQuery(
 ): AgentMentionEntry[] {
   const scored: Array<{ entry: AgentMentionEntry; tier: number; score: MatchScore }> = [];
   for (const entry of entries) {
-    const labelScore = scoreFields(query, [entry.label]);
+    const labelScore = scoreFields(query, nameFieldsOf(entry));
     if (labelScore) {
       scored.push({ entry, tier: 0, score: labelScore });
       continue;
@@ -809,7 +745,8 @@ export function filterAndRankAgentMentionEntries(
 }
 
 /**
- * Top level: agents and projects, plus workspaces whose name matches what you typed.
+ * Top level: with nothing typed, the latest agents, every project and every profile; with a
+ * query, everything that matches, workspaces and models included.
  * Scoped (`paseo/…`): that project's workspaces by latest activity, then the whole project.
  */
 function rankAgentMentionEntries(
@@ -837,10 +774,10 @@ function rankAgentMentionEntries(
       .sort(compareDefault)
       .slice(0, EMPTY_QUERY_AGENT_LIMIT);
     const projects = entries.filter((entry) => entry.kind === "project").sort(compareDefault);
-    return [...agents, ...projects];
+    // Models are dozens: they list once something is typed.
+    const profiles = entries.filter((entry) => entry.kind === "profile").sort(compareDefault);
+    return [...agents, ...projects, ...profiles];
   }
   // Workspaces match on their own name only: every "main" lists its project in the description.
-  return rankByQuery(entries, normalizedQuery, (entry) =>
-    entry.kind === "workspace" ? [] : [entry.description],
-  );
+  return rankByQuery(entries, normalizedQuery, detailFieldsOf);
 }

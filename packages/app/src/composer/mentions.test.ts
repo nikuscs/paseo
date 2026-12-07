@@ -3,9 +3,7 @@ import {
   applyTriggerMentionReplacement,
   buildAgentMentionEntries,
   filterAndRankAgentMentionEntries,
-  filterAndRankModelAutocompleteEntries,
   findActiveAgentMention,
-  findActiveModelMention,
   formatBadgeTooltip,
   formatMentionTag,
   opensProjectWorkspaces,
@@ -17,7 +15,6 @@ import {
   type MentionableAgent,
   type MentionableProject,
   type MentionableWorkspace,
-  type ModelAutocompleteEntry,
 } from "./mentions";
 
 describe("formatBadgeTooltip", () => {
@@ -33,30 +30,9 @@ describe("formatBadgeTooltip", () => {
 });
 
 describe("model-mention-autocomplete", () => {
-  it("detects #model only when preceded by start/whitespace and followed by a letter", () => {
-    expect(findActiveModelMention({ text: "#cod", cursorIndex: 4 })).toEqual({
-      start: 0,
-      end: 4,
-      query: "cod",
-    });
-    expect(findActiveModelMention({ text: "use #gpt-5.4 please", cursorIndex: 12 })).toEqual({
-      start: 4,
-      end: 12,
-      query: "gpt-5.4",
-    });
-    expect(findActiveModelMention({ text: "ask #claude/opus", cursorIndex: 16 })).toEqual({
-      start: 4,
-      end: 16,
-      query: "claude/opus",
-    });
-  });
-
-  it("ignores bare #, numeric issue refs, headings, and mid-word hashes", () => {
-    expect(findActiveModelMention({ text: "#", cursorIndex: 1 })).toBeNull();
-    expect(findActiveModelMention({ text: "fix #123", cursorIndex: 8 })).toBeNull();
-    expect(findActiveModelMention({ text: "# Heading", cursorIndex: 9 })).toBeNull();
-    expect(findActiveModelMention({ text: "foo#bar", cursorIndex: 7 })).toBeNull();
-    expect(findActiveModelMention({ text: "use #cod next", cursorIndex: 13 })).toBeNull();
+  it("opens no menu on #", () => {
+    expect(findActiveAgentMention({ text: "#cod", cursorIndex: 4 })).toBeNull();
+    expect(findActiveAgentMention({ text: "use #gpt-5.4", cursorIndex: 12 })).toBeNull();
   });
 
   it("wraps models and profiles as [[kind:ref|name]] tags", () => {
@@ -68,87 +44,157 @@ describe("model-mention-autocomplete", () => {
     );
   });
 
-  it("replaces active #mention range cleanly", () => {
-    const mention = findActiveModelMention({ text: "ask #cod", cursorIndex: 8 })!;
+  it("replaces active $mention range cleanly", () => {
+    const mention = findActiveAgentMention({ text: "ask $cod", cursorIndex: 8 })!;
     expect(
       applyTriggerMentionReplacement({
-        text: "ask #cod",
+        text: "ask $cod",
         mention,
         emitText: "[[model:codex/gpt-5.4|GPT-5.4]]",
       }),
     ).toBe("ask [[model:codex/gpt-5.4|GPT-5.4]] ");
   });
+});
 
-  it("ranks profiles and matching models across providers", () => {
-    const entries: ModelAutocompleteEntry[] = [
-      {
-        kind: "model",
-        id: "model:claude:opus",
-        label: "Claude Opus 4.6",
-        provider: "claude",
-        providerLabel: "Claude",
-        modelId: "opus",
-        emitText: "[[model:claude/opus|Claude Opus 4.6]]",
-        isCurrentProvider: false,
-      },
-      {
-        kind: "model",
-        id: "model:codex:gpt-5.4",
-        label: "GPT-5.4",
-        provider: "codex",
-        providerLabel: "Codex",
-        modelId: "gpt-5.4",
-        emitText: "[[model:codex/gpt-5.4|GPT-5.4]]",
-        isCurrentProvider: true,
-      },
-      {
-        kind: "profile",
-        id: "profile:p1",
-        label: "Codex Reviewer",
-        provider: "codex",
-        providerLabel: "Codex",
-        modelId: "gpt-5.4",
-        emitText: "[[profile:p1|Codex Reviewer]]",
-      },
-    ];
+function modelEntry(id: string, label: string, provider: string, modelId: string) {
+  return {
+    kind: "model",
+    id: `model:${id}`,
+    label,
+    description: "",
+    provider,
+    providerLabel: provider === "codex" ? "Codex" : "Claude",
+    modelId,
+    emitText: `[[model:${provider}/${modelId}|${label}]]`,
+  } satisfies AgentMentionEntry;
+}
 
-    expect(filterAndRankModelAutocompleteEntries(entries, "codex").map((e) => e.id)).toEqual([
+function profileEntry(id: string, label: string, provider: string, modelId: string) {
+  return {
+    kind: "profile",
+    id: `profile:${id}`,
+    label,
+    description: "Codex · GPT-5.4",
+    provider,
+    providerLabel: provider === "codex" ? "Codex" : "Claude",
+    modelId,
+    emitText: `[[profile:${id}|${label}]]`,
+  } satisfies AgentMentionEntry;
+}
+
+describe("profile-and-model-mentions", () => {
+  const claudeOpus = modelEntry("claude:opus", "Claude Opus 4.6", "claude", "opus");
+  const gpt = modelEntry("codex:gpt-5.4", "GPT-5.4", "codex", "gpt-5.4");
+  const reviewer = profileEntry("p1", "Codex Reviewer", "codex", "gpt-5.4");
+  const ids = (entries: AgentMentionEntry[]) => entries.map((entry) => entry.id);
+
+  it("ranks profiles before models on ties and finds models by provider", () => {
+    const entries = [claudeOpus, gpt, reviewer];
+
+    expect(ids(filterAndRankAgentMentionEntries(entries, "codex"))).toEqual([
       "profile:p1",
       "model:codex:gpt-5.4",
     ]);
-    expect(filterAndRankModelAutocompleteEntries(entries, "opus").map((e) => e.id)).toEqual([
-      "model:claude:opus",
-    ]);
-    expect(filterAndRankModelAutocompleteEntries(entries, "zzzzzz")).toEqual([]);
+    expect(ids(filterAndRankAgentMentionEntries(entries, "opus"))).toEqual(["model:claude:opus"]);
+    expect(filterAndRankAgentMentionEntries(entries, "zzzzzz")).toEqual([]);
   });
 
   it("matches spaced model names from a query typed without spaces", () => {
-    const entries: ModelAutocompleteEntry[] = [
-      {
-        kind: "profile",
-        id: "profile:opus-medium",
-        label: "Opus 5.5 Medium (1M)",
-        provider: "claude",
-        providerLabel: "Claude",
-        modelId: "claude-opus-5-5",
-        emitText: "[[profile:opus-medium|Opus 5.5 Medium (1M)]]",
-      },
-      {
-        kind: "model",
-        id: "model:claude:sonnet",
-        label: "Sonnet 5.5",
-        provider: "claude",
-        providerLabel: "Claude",
-        modelId: "claude-sonnet-5-5",
-        emitText: "[[model:claude/claude-sonnet-5-5|Sonnet 5.5]]",
-      },
+    const entries = [
+      profileEntry("opus-medium", "Opus 5.5 Medium (1M)", "claude", "claude-opus-5-5"),
+      modelEntry("claude:sonnet", "Sonnet 5.5", "claude", "claude-sonnet-5-5"),
     ];
 
-    expect(filterAndRankModelAutocompleteEntries(entries, "opus5.5med").map((e) => e.id)).toEqual([
+    expect(ids(filterAndRankAgentMentionEntries(entries, "opus5.5med"))).toEqual([
       "profile:opus-medium",
     ]);
   });
+
+  it("lists profiles but no models on a bare $", () => {
+    const entries = [
+      ...buildAgentMentionEntries({
+        agents: [agent({ id: "a1", title: "Fix", lastActivityAt: new Date(3) })],
+        workspaces,
+        projects,
+        currentAgentId: "me",
+        untitledAgentLabel: "Untitled agent",
+      }),
+      claudeOpus,
+      reviewer,
+    ];
+
+    expect(ids(filterAndRankAgentMentionEntries(entries, ""))).toEqual([
+      "agent:a1",
+      "project:p-paseo",
+      "project:p-blog",
+      "profile:p1",
+    ]);
+  });
+
+  it("ranks a name match before a details match, whatever the kind", () => {
+    const entries = [
+      gpt,
+      agent2("a1", "Codex helper", 5),
+      profileEntry("p2", "Reviewer", "codex", "x"),
+    ];
+
+    // The agent matches by name; the model and the profile only by provider, profile first.
+    expect(ids(filterAndRankAgentMentionEntries(entries, "codex"))).toEqual([
+      "agent:a1",
+      "profile:p2",
+      "model:codex:gpt-5.4",
+    ]);
+  });
+
+  it("breaks a tie between a model and an agent named alike by activity", () => {
+    const entries = [modelEntry("claude:fix", "Fix", "claude", "fix"), agent2("a1", "Fix", 5)];
+
+    expect(ids(filterAndRankAgentMentionEntries(entries, "fix"))).toEqual([
+      "agent:a1",
+      "model:claude:fix",
+    ]);
+  });
+
+  it("caps at 100 and groups five kinds with the best match first", () => {
+    const entry = (
+      kind: AgentMentionEntry["kind"],
+      id: string,
+      at?: number,
+    ): AgentMentionEntry => ({
+      kind,
+      id: `${kind}:${id}`,
+      label: "Item",
+      description: "",
+      emitText: "",
+      lastActivityAt: at,
+    });
+    const entries = [
+      entry("model", "m"),
+      entry("agent", "a", 5),
+      entry("profile", "p"),
+      entry("project", "j", 4),
+      entry("workspace", "w", 3),
+    ];
+
+    expect(ids(filterAndRankAgentMentionEntries(entries, "item"))).toEqual([
+      "agent:a",
+      "project:j",
+      "workspace:w",
+      "profile:p",
+      "model:m",
+    ]);
+  });
 });
+
+function agent2(id: string, title: string, at: number) {
+  return buildAgentMentionEntries({
+    agents: [agent({ id, title, lastActivityAt: new Date(at) })],
+    workspaces: new Map(),
+    projects: new Map(),
+    currentAgentId: "me",
+    untitledAgentLabel: "Untitled agent",
+  })[0];
+}
 
 const projects = new Map<string, MentionableProject>([
   [
