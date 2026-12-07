@@ -19,6 +19,8 @@ import CopyX from "lucide-react-native/icons/copy-x";
 import ArrowLeftToLine from "lucide-react-native/icons/arrow-left-to-line";
 import ArrowRightToLine from "lucide-react-native/icons/arrow-right-to-line";
 import Copy from "lucide-react-native/icons/copy";
+import MessageSquarePlus from "lucide-react-native/icons/message-square-plus";
+import { useAddAgentToChat } from "@/composer/use-add-to-chat";
 import Pencil from "lucide-react-native/icons/pencil";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
 import Columns2 from "lucide-react-native/icons/columns-2";
@@ -135,6 +137,7 @@ const AGENT_TOOLTIP_TITLE_MAX_LENGTH = 80;
 const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 const ThemedX = withUnistyles(X);
 const ThemedCopy = withUnistyles(Copy);
+const ThemedMessageSquarePlus = withUnistyles(MessageSquarePlus);
 
 const ThemedRotateCw = withUnistyles(RotateCw);
 const ThemedArrowLeftToLine = withUnistyles(ArrowLeftToLine);
@@ -436,6 +439,8 @@ function TabContextMenuItem({
 }) {
   const leading = useMemo(() => {
     switch (entry.icon) {
+      case "message-square-plus":
+        return <ThemedMessageSquarePlus size={16} uniProps={mutedColorMapping} />;
       case "copy":
         return <ThemedCopy size={16} uniProps={mutedColorMapping} />;
       case "rotate-cw":
@@ -1211,6 +1216,7 @@ function ResolvedWorkspaceDesktopTabsRow({
   );
   const tabMenuLabels = useMemo<WorkspaceTabMenuLabels>(
     () => ({
+      addToChat: t("workspace.tabs.menu.addToChat"),
       copyResumeCommand: t("workspace.tabs.menu.copyResumeCommand"),
       copyAgentId: t("workspace.tabs.menu.copyAgentId"),
       copyTerminalId: t("workspace.tabs.menu.copyTerminalId"),
@@ -1616,6 +1622,10 @@ function ResolvedDesktopTabChip({
     },
     [serverId, workspaceId],
   );
+  const onAddToChat = useAddAgentToChat(
+    { serverId, workspaceId },
+    item.tab.target.kind === "agent" ? item.tab.target.agentId : null,
+  );
   const resolvedTab = useMemo(
     () =>
       buildWorkspaceDesktopTabActions({
@@ -1627,6 +1637,7 @@ function ResolvedDesktopTabChip({
         onCopyAgentId,
         onCopyTerminalId,
         onReloadAgent,
+        onAddToChat,
         onRenameTab,
         onCloseTab,
         onCloseTabsToLeft,
@@ -1646,6 +1657,7 @@ function ResolvedDesktopTabChip({
       onCloseTab,
       onCloseTabsToLeft,
       onCloseTabsToRight,
+      onAddToChat,
       onCopyAgentId,
       onCopyTerminalId,
       onCopyResumeCommand,

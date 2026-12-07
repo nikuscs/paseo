@@ -796,6 +796,7 @@ export const ru: TranslationResources = {
         openFor: "Открыть меню для {{label}}",
         copyResumeCommand: "Копировать команду продолжения",
         copyAgentId: "Скопировать идентификатор агента",
+        addToChat: "Добавить в чат",
         copyTerminalId: "Скопировать идентификатор терминала",
         copyFilePath: "Скопировать путь к файлу",
         rename: "Переименовать",

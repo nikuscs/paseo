@@ -753,6 +753,38 @@ test.describe("Composer autocomplete", () => {
     });
   }
 
+  test("adds another agent's pill to the chat from its tab menu, never to its own chat", async ({
+    page,
+  }) => {
+    const { alpha, helperId, beta } = await seedDollarMenuWorkspaces();
+    try {
+      await openAgentRoute(page, { workspaceId: alpha.workspaceId, agentId: helperId });
+      await expectComposerVisible(page);
+      await openAgentRoute(page, alpha);
+      await expectComposerVisible(page);
+
+      await page.getByTestId(`workspace-tab-agent_${alpha.agentId}`).first().click({
+        button: "right",
+      });
+      await expect(
+        page.getByTestId(`workspace-tab-context-agent_${alpha.agentId}-copy-agent-id`),
+      ).toBeVisible();
+      await expect(
+        page.getByTestId(`workspace-tab-context-agent_${alpha.agentId}-add-to-chat`),
+      ).toHaveCount(0);
+      await page.keyboard.press("Escape");
+
+      await page.getByTestId(`workspace-tab-agent_${helperId}`).first().click({ button: "right" });
+      await page.getByTestId(`workspace-tab-context-agent_${helperId}-add-to-chat`).click();
+      await expect(page.getByTestId("composer-badge-agent")).toContainText("Alpha helper");
+      await expect(composerLocator(page)).toBeFocused();
+      await page.screenshot({ path: "/tmp/sidebar-add-to-chat/agent-tab-add-to-chat.png" });
+    } finally {
+      await beta.cleanup();
+      await alpha.cleanup();
+    }
+  });
+
   test("continues a $ search across spaces and lets go of it once nothing matches", async ({
     page,
   }) => {

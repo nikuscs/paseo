@@ -54,6 +54,39 @@ describe("buildWorkspaceTabMenuEntries", () => {
     },
   );
 
+  it("offers Add to chat after the agent's copy items only when given a chat to add to", () => {
+    const build = (onAddToChat?: () => void) =>
+      buildWorkspaceTabMenuEntries({
+        surface: "desktop",
+        tab: createAgentTab(),
+        index: 0,
+        tabCount: 1,
+        menuTestIDBase: "add-test",
+        onCopyResumeCommand() {},
+        onCopyAgentId() {},
+        onCopyTerminalId() {},
+        onReloadAgent() {},
+        onAddToChat,
+        onRenameTab() {},
+        onCloseTabsBefore() {},
+        onCloseTabsAfter() {},
+        onCloseOtherTabs() {},
+        onCloseEditorTabs() {},
+        canCloseEditorTabs: false,
+        onTogglePin() {},
+        onCloseTab() {},
+      });
+    const onAddToChat = vi.fn();
+    const keys = build(onAddToChat).map((entry) => entry.key);
+    expect(keys.slice(0, 3)).toEqual(["copy-resume-command", "copy-agent-id", "add-to-chat"]);
+    const add = build(onAddToChat).find((entry) => entry.key === "add-to-chat");
+    assert(add?.kind === "item");
+    expect(add.label).toBe("Add to chat");
+    add.onSelect();
+    expect(onAddToChat).toHaveBeenCalledOnce();
+    expect(build().some((entry) => entry.key === "add-to-chat")).toBe(false);
+  });
+
   it("uses desktop tab ordering labels for desktop menus", () => {
     const onCopyResumeCommand = vi.fn();
     const onCopyAgentId = vi.fn();

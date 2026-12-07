@@ -6,6 +6,7 @@ import { buildDeterministicWorkspaceTabId } from "@/workspace-tabs/identity";
 export type WorkspaceTabMenuSurface = "desktop" | "mobile";
 
 export interface WorkspaceTabMenuLabels {
+  addToChat: string;
   copyResumeCommand: string;
   copyAgentId: string;
   copyTerminalId: string;
@@ -24,6 +25,7 @@ export interface WorkspaceTabMenuLabels {
 }
 
 export const DEFAULT_WORKSPACE_TAB_MENU_LABELS: WorkspaceTabMenuLabels = {
+  addToChat: i18n.t("workspace.tabs.menu.addToChat"),
   copyResumeCommand: i18n.t("workspace.tabs.menu.copyResumeCommand"),
   copyAgentId: i18n.t("workspace.tabs.menu.copyAgentId"),
   copyTerminalId: i18n.t("workspace.tabs.menu.copyTerminalId"),
@@ -47,6 +49,7 @@ export type WorkspaceTabMenuEntry =
       key: string;
       label: string;
       icon?:
+        | "message-square-plus"
         | "copy"
         | "rotate-cw"
         | "arrow-left-to-line"
@@ -89,6 +92,8 @@ interface BuildWorkspaceTabMenuEntriesInput {
   onCopyAgentId: (agentId: string) => Promise<void> | void;
   onCopyTerminalId: (terminalId: string) => Promise<void> | void;
   onReloadAgent: (agentId: string) => Promise<void> | void;
+  /** Adds this agent tab's agent to the chat on screen; absent when there is none to add to. */
+  onAddToChat?: () => void;
   onRenameTab: (tab: WorkspaceTabDescriptor) => void;
   onCloseTab: (tabId: string) => Promise<void> | void;
   onTogglePin: (tabId: string) => void;
@@ -108,6 +113,7 @@ interface BuildWorkspaceDesktopTabActionsInput {
   onCopyAgentId: (agentId: string) => Promise<void> | void;
   onCopyTerminalId: (terminalId: string) => Promise<void> | void;
   onReloadAgent: (agentId: string) => Promise<void> | void;
+  onAddToChat?: () => void;
   onRenameTab: (tab: WorkspaceTabDescriptor) => void;
   onCloseTab: (tabId: string) => Promise<void> | void;
   onTogglePin: (tabId: string) => void;
@@ -234,6 +240,16 @@ export function buildWorkspaceTabMenuEntries(
         void onCopyAgentId(agentId);
       },
     });
+    if (input.onAddToChat) {
+      entries.push({
+        kind: "item",
+        key: "add-to-chat",
+        label: labels.addToChat,
+        icon: "message-square-plus",
+        testID: `${menuTestIDBase}-add-to-chat`,
+        onSelect: input.onAddToChat,
+      });
+    }
   }
 
   if (tab.target.kind === "terminal") {
@@ -371,6 +387,7 @@ export function buildWorkspaceDesktopTabActions(
       onCopyAgentId: input.onCopyAgentId,
       onCopyTerminalId: input.onCopyTerminalId,
       onReloadAgent: input.onReloadAgent,
+      onAddToChat: input.onAddToChat,
       onRenameTab: input.onRenameTab,
       onTogglePin: input.onTogglePin,
       onCloseTab: input.onCloseTab,

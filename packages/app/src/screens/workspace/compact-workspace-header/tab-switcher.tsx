@@ -16,6 +16,7 @@ import {
 import { useFilePanelOpenWithMenu, type FilePanelOpenWithMenu } from "@/file-panels";
 import { useFileTabMenu } from "@/screens/workspace/use-file-tab-menu";
 import { MobileTabTrailingAccessory } from "@/screens/workspace/workspace-tab-trailing-accessory";
+import { useAddAgentToChat } from "@/composer/use-add-to-chat";
 import {
   buildWorkspaceTabMenuEntries,
   type WorkspaceTabMenuEntry,
@@ -243,6 +244,7 @@ function MobileWorkspaceTabOption({
   const { t } = useTranslation();
   const tabMenuLabels = useMemo<WorkspaceTabMenuLabels>(
     () => ({
+      addToChat: t("workspace.tabs.menu.addToChat"),
       copyResumeCommand: t("workspace.tabs.menu.copyResumeCommand"),
       copyAgentId: t("workspace.tabs.menu.copyAgentId"),
       copyTerminalId: t("workspace.tabs.menu.copyTerminalId"),
@@ -262,6 +264,10 @@ function MobileWorkspaceTabOption({
     [t],
   );
   const menuTestIDBase = `workspace-tab-menu-${tab.tabId}`;
+  const addAgentToChat = useAddAgentToChat(
+    { serverId: normalizedServerId, workspaceId: normalizedWorkspaceId },
+    tab.target.kind === "agent" ? tab.target.agentId : null,
+  );
   const menuEntries = buildWorkspaceTabMenuEntries({
     surface: "mobile",
     tab,
@@ -272,6 +278,12 @@ function MobileWorkspaceTabOption({
     onCopyAgentId,
     onCopyTerminalId,
     onReloadAgent,
+    onAddToChat: addAgentToChat
+      ? () => {
+          onDismissSwitcher();
+          addAgentToChat();
+        }
+      : undefined,
     onRenameTab,
     onCloseTab,
     onCloseTabsBefore: onCloseTabsAbove,

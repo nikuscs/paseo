@@ -2,10 +2,12 @@ import { useCallback, useMemo } from "react";
 import { agentComposer } from "@/composer/agent-composer";
 import { resolveFocusedChatTarget } from "@/composer/focused-chat-target";
 import { badgeMemory } from "@/composer/input/badge-memory";
-import type { ComposerBadgeSpec } from "@/composer/mentions";
+import { agentMentionBadge, type ComposerBadgeSpec } from "@/composer/mentions";
+import { useTranslation } from "react-i18next";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useDraftStore } from "@/stores/draft-store";
 import { usePanelStore } from "@/stores/panel-store";
+import { useSessionStore } from "@/stores/session-store";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { revealWorkspaceTab } from "@/workspace-tabs/navigation";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
@@ -67,4 +69,20 @@ export function useAddToChat(
     () => (chat && serverId ? { serverId, agentId: chat.agentId, add } : null),
     [add, chat, serverId],
   );
+}
+
+/** "Add to chat" for an agent of the workspace; absent for the chat's own agent. */
+export function useAddAgentToChat(
+  workspace: { serverId: string; workspaceId: string },
+  agentId: string | null,
+): (() => void) | undefined {
+  const { t } = useTranslation();
+  const addToChat = useAddToChat(workspace);
+  return useMemo(() => {
+    if (!addToChat || !agentId || agentId === addToChat.agentId) return undefined;
+    return () => {
+      const agent = useSessionStore.getState().sessions[addToChat.serverId]?.agents.get(agentId);
+      if (agent) addToChat.add(agentMentionBadge(agent, t("agentAutocomplete.untitledAgent")));
+    };
+  }, [addToChat, agentId, t]);
 }
