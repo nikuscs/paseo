@@ -85,7 +85,11 @@ import { DensityIcon } from "@/components/ui/density-icon";
 import { SidebarSectionHeader } from "@/components/sidebar/sidebar-section-header";
 import { Shortcut } from "@/components/ui/shortcut";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { HEADER_INNER_HEIGHT, useIsCompactFormFactor } from "@/constants/layout";
+import {
+  HEADER_INNER_HEIGHT,
+  WORKSPACE_SECONDARY_HEADER_HEIGHT,
+  useIsCompactFormFactor,
+} from "@/constants/layout";
 import { isNative as platformIsNative } from "@/constants/platform";
 import { useOpenAddProject } from "@/hooks/use-open-add-project";
 import { useImportSession } from "@/hooks/use-import-session";
@@ -1061,9 +1065,12 @@ const staticStyles = RNStyleSheet.create({
 
 const styles = StyleSheet.create((theme) => ({
   // The rows start flush: the chrome row, drag strip, or top band above them gives the inset.
+  // The block is at least as tall as the workspace tab rail beside it, less the separator drawn
+  // under it, so a one-row nav (the compact Search row) puts its line on the rail's line.
   sidebarHeaderGroup: {
     gap: 2,
     paddingBottom: theme.spacing[1.5],
+    minHeight: mapLayout(WORKSPACE_SECONDARY_HEADER_HEIGHT, (height) => height - 1),
   },
   desktopDragStrip: {
     position: "relative",
