@@ -1,6 +1,22 @@
 import { normalizeWorkspacePath } from "@/utils/workspace-identity";
 
-export type WorkingDiffComparison = "uncommitted" | "base" | "all";
+/** A commit picked from history, kept whole so the trigger can name it while history reloads. */
+export interface SelectedDiffCommit {
+  sha: string;
+  shortSha: string;
+  subject: string;
+  /** The first parent to diff against, or null for a root commit. */
+  parentRev: string | null;
+}
+
+export type WorkingDiffComparison =
+  | { kind: "all" }
+  | { kind: "uncommitted" }
+  | { kind: "base" }
+  | { kind: "lastCommit" }
+  | { kind: "commit"; commit: SelectedDiffCommit };
+
+export const DEFAULT_WORKING_DIFF_COMPARISON: WorkingDiffComparison = { kind: "all" };
 
 export interface WorkingDiffComparisonOverride {
   comparison: WorkingDiffComparison;
@@ -48,5 +64,7 @@ export function resolveWorkingDiffComparisonFromState(
   state: WorkingDiffComparisonState,
   input: WorkingDiffCheckoutIdentity,
 ): WorkingDiffComparison {
-  return state.overrides[workingDiffComparisonKey(input)]?.comparison ?? "all";
+  return (
+    state.overrides[workingDiffComparisonKey(input)]?.comparison ?? DEFAULT_WORKING_DIFF_COMPARISON
+  );
 }

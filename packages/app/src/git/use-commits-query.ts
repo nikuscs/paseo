@@ -13,6 +13,8 @@ const CHECKOUT_COMMITS_STALE_TIME = 30_000;
 interface UseCheckoutCommitsQueryOptions {
   serverId: string;
   cwd: string;
+  /** Extend base-branch history so the list holds at least this many commits. */
+  minCommits?: number;
   enabled?: boolean;
 }
 
@@ -71,6 +73,7 @@ export function resolveCheckoutCommitsQueryResult({
 export function useCheckoutCommitsQuery({
   serverId,
   cwd,
+  minCommits,
   enabled = true,
 }: UseCheckoutCommitsQueryOptions): CheckoutCommitsQueryResult {
   const retainedPanelActive = useRetainedPanelActive();
@@ -90,12 +93,15 @@ export function useCheckoutCommitsQuery({
   const queryEnabled = queryEnabledByCaller && capabilityPresent && canFetch;
 
   const query = useFetchQuery<CheckoutCommitsData>({
-    queryKey: checkoutCommitsQueryKey(serverId, cwd),
+    queryKey:
+      minCommits === undefined
+        ? checkoutCommitsQueryKey(serverId, cwd)
+        : [...checkoutCommitsQueryKey(serverId, cwd), "min", minCommits],
     queryFn: async () => {
       if (!client) {
         throw new Error("Host disconnected");
       }
-      const data = await client.listCheckoutCommits(cwd);
+      const data = await client.listCheckoutCommits(cwd, { minCommits });
       const commits = data.commits.map((commit) => {
         invariant(commit.isOnBase !== undefined, "Host omitted commit base classification");
         return { ...commit, isOnBase: commit.isOnBase };

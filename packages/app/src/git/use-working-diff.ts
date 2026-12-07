@@ -14,6 +14,13 @@ import { diffEntryHeaders } from "./diff-snapshot";
 import { useCheckoutDiffQuery } from "@/git/use-diff-query";
 import { useCheckoutStatusQuery } from "@/git/use-status-query";
 import { useWorkingDiffComparison } from "@/git/working-diff-comparison";
+import {
+  DIFF_COMMIT_CHOICES,
+  isRootCommit,
+  resolveWorkingDiffCompare,
+  workingDiffReviewTarget,
+} from "@/git/working-diff-comparison/compare";
+import { useCheckoutCommitsQuery } from "@/git/use-commits-query";
 
 interface UseWorkingDiffOptions {
   serverId: string;
@@ -54,14 +61,27 @@ export function useWorkingDiff({
   const currentBranchName =
     gitStatus?.currentBranch && gitStatus.currentBranch !== "HEAD" ? gitStatus.currentBranch : null;
 
-  const { comparison: diffMode, selectComparison } = useWorkingDiffComparison({
+  const { comparison, selectComparison } = useWorkingDiffComparison({
     serverId,
     workspaceId,
     cwd,
   });
-  const selectUncommitted = useCallback(() => selectComparison("uncommitted"), [selectComparison]);
-  const selectAll = useCallback(() => selectComparison("all"), [selectComparison]);
-  const selectBase = useCallback(() => selectComparison("base"), [selectComparison]);
+  const diffMode = comparison.kind;
+  const selectUncommitted = useCallback(
+    () => selectComparison({ kind: "uncommitted" }),
+    [selectComparison],
+  );
+  const selectBase = useCallback(() => selectComparison({ kind: "base" }), [selectComparison]);
+  const headIsRoot = useHeadIsRootCommit({
+    serverId,
+    cwd,
+    enabled: enabled && isGit && comparison.kind === "lastCommit",
+  });
+  const compare = useMemo(
+    () => resolveWorkingDiffCompare({ comparison, baseRef, ignoreWhitespace, headIsRoot }),
+    [baseRef, comparison, headIsRoot, ignoreWhitespace],
+  );
+  const reviewTarget = useMemo(() => workingDiffReviewTarget(compare), [compare]);
 
   const {
     files,
@@ -72,9 +92,7 @@ export function useWorkingDiff({
   } = useCheckoutDiffQuery({
     serverId,
     cwd,
-    mode: diffMode,
-    baseRef,
-    ignoreWhitespace,
+    compare,
     enabled: enabled && isGit,
     queryScope,
   });
@@ -85,11 +103,11 @@ export function useWorkingDiff({
         serverId,
         workspaceId,
         cwd,
-        mode: diffMode,
-        baseRef,
+        mode: reviewTarget.mode,
+        baseRef: reviewTarget.baseRef,
         ignoreWhitespace,
       }),
-    [baseRef, cwd, diffMode, ignoreWhitespace, serverId, workspaceId],
+    [cwd, ignoreWhitespace, reviewTarget, serverId, workspaceId],
   );
   // COMPAT(reviewCommentRanges): added after v0.20.0, remove gate after 2027-06-07.
   const canCommentOnRange = useSessionStore(
@@ -104,8 +122,8 @@ export function useWorkingDiff({
     key: reviewDraftKey,
     diffFiles: files,
     cwd,
-    mode: diffMode,
-    baseRef,
+    mode: reviewTarget.mode,
+    baseRef: reviewTarget.baseRef,
     rangesSupported: canCommentOnRange,
   });
 
@@ -124,10 +142,14 @@ export function useWorkingDiff({
     statusErrorMessage,
     baseRef,
     currentBranchName,
+    comparison,
+    compare,
     diffMode,
+    // COMPAT(diffSubscription): legacy hosts diff only the working-tree modes.
+    revisionsSupported: modernDiff,
+    selectComparison,
     selectUncommitted,
     selectBase,
-    selectAll,
     files,
     treeFiles,
     diffPayloadError,
@@ -137,6 +159,13 @@ export function useWorkingDiff({
     reviewAttachment,
     reviewFeedback,
   };
+}
+
+function useHeadIsRootCommit(input: { serverId: string; cwd: string; enabled: boolean }): boolean {
+  const commits = useCheckoutCommitsQuery({ ...input, minCommits: DIFF_COMMIT_CHOICES });
+  // History lists HEAD first; it loads after the diff starts, so HEAD^ is assumed until then.
+  const head = commits.status === "loaded" ? commits.data.commits[0] : undefined;
+  return head !== undefined && isRootCommit(head);
 }
 
 export function usePublishWorkingDiffAttachment({

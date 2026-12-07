@@ -302,6 +302,40 @@ describe("listCheckoutCommits", () => {
     expect(commits.every((entry) => entry.isOnBase === true)).toBe(true);
   });
 
+  it("fills base history up to the requested minimum and reports each commit's parents", async () => {
+    const { repoDir } = initRepoOnMain();
+    importLinearHistory({
+      repoDir,
+      branch: "main",
+      file: "history.txt",
+      subject: "Commit",
+      count: 24,
+    });
+    git(["checkout", "-b", "feature"], repoDir);
+    commitFile(repoDir, "feature.txt", "feature\n", "Feature work");
+
+    const { commits } = await listCheckoutCommits({ cwd: repoDir, minCommits: 20 });
+
+    expect(commits).toHaveLength(20);
+    expect(commits.map((entry) => entry.subject)).toEqual([
+      "Feature work",
+      ...Array.from({ length: 19 }, (_, index) => `Commit ${24 - index}`),
+    ]);
+    expect(commits.slice(0, -1).map((entry) => entry.parentShas)).toEqual(
+      commits.slice(1).map((entry) => [entry.sha]),
+    );
+  });
+
+  it("reports a root commit with no parents", async () => {
+    const { repoDir } = initRepoOnMain();
+
+    const { commits } = await listCheckoutCommits({ cwd: repoDir });
+
+    expect(commits.map(({ subject, parentShas }) => ({ subject, parentShas }))).toEqual([
+      { subject: "initial", parentShas: [] },
+    ]);
+  });
+
   it("shows merged branch commits and compares the merge against its first parent", async () => {
     const { repoDir } = initRepoOnMain();
     git(["checkout", "-b", "feature"], repoDir);

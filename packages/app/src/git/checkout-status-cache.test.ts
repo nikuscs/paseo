@@ -96,7 +96,7 @@ function selectBaseComparison(): void {
   selectWorkingDiffComparison({
     serverId,
     cwd,
-    comparison: "base",
+    comparison: { kind: "base" },
   });
 }
 
@@ -137,7 +137,7 @@ describe("fetchCheckoutStatus", () => {
 
     await fetchCheckoutStatus({ client, serverId, cwd });
 
-    expect(resolveWorkingDiffComparison({ serverId, cwd })).toBe("base");
+    expect(resolveWorkingDiffComparison({ serverId, cwd })).toEqual({ kind: "base" });
   });
 });
 
@@ -559,7 +559,8 @@ describe("applyCheckoutStatusUpdateFromEvent", () => {
 
   it.each(["base", "uncommitted"] as const)(
     "keeps %s selected across dirty and clean pushes",
-    (comparison) => {
+    (kind) => {
+      const comparison = { kind };
       const queryClient = createQueryClient();
       selectWorkingDiffComparison({ serverId, cwd, comparison });
       applyCheckoutStatusUpdateFromEvent({
@@ -567,13 +568,13 @@ describe("applyCheckoutStatusUpdateFromEvent", () => {
         serverId,
         message: checkoutStatusUpdate(checkoutStatus({ isDirty: true })),
       });
-      expect(resolveWorkingDiffComparison({ serverId, cwd })).toBe(comparison);
+      expect(resolveWorkingDiffComparison({ serverId, cwd })).toEqual(comparison);
       applyCheckoutStatusUpdateFromEvent({
         queryClient,
         serverId,
         message: checkoutStatusUpdate(checkoutStatus({ isDirty: false })),
       });
-      expect(resolveWorkingDiffComparison({ serverId, cwd })).toBe(comparison);
+      expect(resolveWorkingDiffComparison({ serverId, cwd })).toEqual(comparison);
     },
   );
 

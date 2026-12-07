@@ -2733,13 +2733,14 @@ const COMMIT_RECORD_SEPARATOR = "\x1e";
 // Record-separated, NUL-field-separated so arbitrary subject text stays parseable.
 // `%x1e`/`%x00` are git placeholders (literal text in the arg, real bytes in the
 // output) — passing actual NUL bytes as a process arg is rejected by Node.
-const COMMIT_LOG_FORMAT = "%x1e%H%x00%h%x00%an%x00%aI%x00%s";
+const COMMIT_LOG_FORMAT = "%x1e%H%x00%h%x00%P%x00%an%x00%aI%x00%s";
 
 type CheckoutCommitFileStatus = NonNullable<CheckoutCommitFile["status"]>;
 
 interface ParsedCheckoutCommit {
   sha: string;
   shortSha: string;
+  parentShas: string[];
   authorName: string;
   authorDate: string;
   subject: string;
@@ -2784,6 +2785,7 @@ function parseCheckoutCommitRecords(stdout: string): ParsedCheckoutCommit[] {
       commit = {
         sha: field.slice(1),
         shortSha: fields.next().value ?? "",
+        parentShas: (fields.next().value ?? "").split(" ").filter(Boolean),
         authorName: fields.next().value ?? "",
         authorDate: fields.next().value ?? "",
         subject: fields.next().value ?? "",
@@ -2893,9 +2895,11 @@ async function tryResolveCheckoutCommitsBaseRef(
 
 export async function listCheckoutCommits({
   cwd,
+  minCommits,
   context,
 }: {
   cwd: string;
+  minCommits?: number;
   context?: CheckoutContext;
 }): Promise<CheckoutCommitsResult> {
   const currentBranch = await getCurrentBranch(cwd);
@@ -2934,7 +2938,7 @@ export async function listCheckoutCommits({
     ? await getCheckoutCommitRecords({
         cwd,
         revision: baseRevision,
-        maxCount: CHECKOUT_BASE_COMMIT_LIMIT,
+        maxCount: Math.max(CHECKOUT_BASE_COMMIT_LIMIT, (minCommits ?? 0) - workspaceRecords.length),
       })
     : [];
   const records = [...workspaceRecords, ...baseRecords];
@@ -2948,6 +2952,7 @@ export async function listCheckoutCommits({
   const commits = records.map((record) => ({
     sha: record.sha,
     shortSha: record.shortSha,
+    parentShas: record.parentShas,
     subject: record.subject,
     authorName: record.authorName,
     authorDate: record.authorDate,

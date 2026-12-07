@@ -22,7 +22,6 @@ import type { Theme } from "@/styles/theme";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import AlignJustify from "lucide-react-native/icons/text-align-justify";
 import ArrowRight from "lucide-react-native/icons/arrow-right";
-import ChevronDown from "lucide-react-native/icons/chevron-down";
 import Columns2 from "lucide-react-native/icons/columns-2";
 import ExternalLink from "lucide-react-native/icons/external-link";
 import FlaskConical from "lucide-react-native/icons/flask-conical";
@@ -38,6 +37,9 @@ import type { ChangesState } from "@/panels/changes/state";
 import { defaultChangesState } from "@/panels/changes/state";
 import { ReviewCommentSheet, ReviewFeedbackAction } from "@/review";
 import { DiffDocument, useDiffScrollStateRef, type WorkingDiffMode } from "@/git/diff-document";
+import { DiffModeMenu } from "@/git/diff-mode-menu";
+import type { WorkingDiffComparison } from "@/git/working-diff-comparison/state";
+import { checkoutDiffCompareRefKey } from "@/git/diff-compare";
 import { ChangedFilesTree } from "@/git/changed-files-tree";
 import { JUMP_TO_FILE_CLEARANCE, JumpToFile } from "@/git/jump-to-file";
 import {
@@ -54,7 +56,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { GitActionsSplitButton } from "@/git/actions-split-button";
@@ -135,7 +136,7 @@ function useDiscardChangesAction({
 }: {
   serverId: string;
   cwd: string;
-  diffMode: "uncommitted" | "base" | "all";
+  diffMode: WorkingDiffComparison["kind"];
 }): ((path: string, oldPath?: string) => void) | undefined {
   const { t } = useTranslation();
   const toast = useToast();
@@ -212,7 +213,6 @@ const ThemedListChevronsDownUp = withUnistyles(ListChevronsDownUp);
 const ThemedListChevronsUpDown = withUnistyles(ListChevronsUpDown);
 const ThemedMaximize = withUnistyles(Maximize);
 const noopStateChange = () => {};
-const ThemedChevronDown = withUnistyles(ChevronDown);
 const ThemedMoreHorizontal = withUnistyles(MoreHorizontal);
 const ThemedExternalLink = withUnistyles(ExternalLink);
 const DIFF_OPTIONS_WHITESPACE_ICON = (
@@ -284,79 +284,6 @@ export function DiffLayoutToggle({
         <Text style={styles.tooltipText}>{label}</Text>
       </TooltipContent>
     </Tooltip>
-  );
-}
-
-interface DiffModeMenuProps {
-  diffMode: "uncommitted" | "base" | "all";
-  committedDescription?: string;
-  testIDPrefix?: string;
-  onSelectUncommitted: () => void;
-  onSelectBase: () => void;
-  onSelectAll: () => void;
-}
-
-export function DiffModeMenu({
-  diffMode,
-  committedDescription,
-  testIDPrefix = "changes-diff",
-  onSelectUncommitted,
-  onSelectBase,
-  onSelectAll,
-}: DiffModeMenuProps) {
-  const { t } = useTranslation();
-  const uncommittedLabel = t("workspace.git.diff.uncommitted");
-  const committedLabel = t("workspace.git.diff.committed");
-  const allLabel = t("workspace.git.diff.all");
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        testID={`${testIDPrefix}-status-trigger`}
-        style={toolbarLabelTriggerStyle}
-        accessibilityRole="button"
-        accessibilityLabel={t("workspace.git.diff.diffMode")}
-      >
-        {(state) => {
-          const highlighted = isToolbarLabelTriggerHighlighted(state);
-          return (
-            <>
-              <Text style={toolbarLabelTriggerTextStyle(highlighted)} numberOfLines={1}>
-                {{ all: allLabel, uncommitted: uncommittedLabel, base: committedLabel }[diffMode]}
-              </Text>
-              <ToolbarLabelTriggerIcon>
-                <ThemedChevronDown size={12} uniProps={extraMutedIconColorMapping} />
-              </ToolbarLabelTriggerIcon>
-            </>
-          );
-        }}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" width={260} testID={`${testIDPrefix}-status-menu`}>
-        <DropdownMenuItem
-          testID={`${testIDPrefix}-mode-all`}
-          selected={diffMode === "all"}
-          onSelect={onSelectAll}
-        >
-          {allLabel}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          testID={`${testIDPrefix}-mode-uncommitted`}
-          selected={diffMode === "uncommitted"}
-          onSelect={onSelectUncommitted}
-        >
-          {uncommittedLabel}
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          testID={`${testIDPrefix}-mode-committed`}
-          selected={diffMode === "base"}
-          description={committedDescription}
-          onSelect={onSelectBase}
-        >
-          {committedLabel}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
   );
 }
 
@@ -496,12 +423,13 @@ interface ChangesRepositoryToolbarModel {
 
 interface ChangesComparisonToolbarModel {
   committedDescription?: string;
-  diffMode: "uncommitted" | "base" | "all";
+  comparison: WorkingDiffComparison;
+  cwd: string;
   mode: ChangesToolbarMode;
+  revisionsSupported: boolean;
   selectedDiffStat: { additions: number; deletions: number } | null;
-  onSelectBase: () => void;
-  onSelectAll: () => void;
-  onSelectUncommitted: () => void;
+  serverId: string;
+  onSelectComparison: (comparison: WorkingDiffComparison) => void;
 }
 
 interface ChangesHeaderProps {
@@ -518,15 +446,14 @@ interface BuildChangesHeaderModelInput {
   branchName: string | null;
   committedDescription?: string;
   compact: boolean;
+  comparison: WorkingDiffComparison;
   cwd: string;
-  diffMode: "uncommitted" | "base" | "all";
   gitActions: GitActions;
   mode: ChangesToolbarMode;
   onOpenPullRequest: () => void;
-  onSelectBase: () => void;
-  onSelectAll: () => void;
-  onSelectUncommitted: () => void;
+  onSelectComparison: (comparison: WorkingDiffComparison) => void;
   pullRequest: PrHint | null;
+  revisionsSupported: boolean;
   selectedDiffStat: { additions: number; deletions: number } | null;
   serverId: string;
   workspaceId?: string | null;
@@ -552,12 +479,13 @@ function buildChangesHeaderModel(input: BuildChangesHeaderModelInput): {
     },
     comparison: {
       committedDescription: input.committedDescription,
-      diffMode: input.diffMode,
+      comparison: input.comparison,
+      cwd: input.cwd,
       mode: input.mode,
+      revisionsSupported: input.revisionsSupported,
       selectedDiffStat: input.selectedDiffStat,
-      onSelectBase: input.onSelectBase,
-      onSelectAll: input.onSelectAll,
-      onSelectUncommitted: input.onSelectUncommitted,
+      serverId: input.serverId,
+      onSelectComparison: input.onSelectComparison,
     },
   };
 }
@@ -785,11 +713,12 @@ function ChangesComparisonToolbar({
     >
       <ChangesToolbarLeading>
         <DiffModeMenu
-          diffMode={model.diffMode}
+          serverId={model.serverId}
+          cwd={model.cwd}
+          comparison={model.comparison}
           committedDescription={model.committedDescription}
-          onSelectUncommitted={model.onSelectUncommitted}
-          onSelectBase={model.onSelectBase}
-          onSelectAll={model.onSelectAll}
+          revisionsSupported={model.revisionsSupported}
+          onSelect={model.onSelectComparison}
         />
         {model.selectedDiffStat ? (
           <DiffStat
@@ -1261,7 +1190,7 @@ interface ChangesEmptyAction {
 
 function computeChangesEmptyAction(input: {
   hideWhitespace: boolean;
-  diffMode: "uncommitted" | "base" | "all";
+  diffMode: WorkingDiffComparison["kind"];
   status: CheckoutStatusPayload | null;
   seeUncommittedLabel: string;
   seeCommittedLabel: string;
@@ -1762,10 +1691,13 @@ export function ChangesSurface({
     statusErrorMessage,
     baseRef,
     currentBranchName,
+    comparison,
+    compare,
     diffMode,
+    revisionsSupported,
+    selectComparison: handleSelectComparison,
     selectUncommitted: handleSelectUncommitted,
     selectBase: handleSelectBase,
-    selectAll: handleSelectAll,
     files: diffFiles,
     treeFiles: allTreeFiles,
     diffPayloadError,
@@ -1876,7 +1808,7 @@ export function ChangesSurface({
     onSelectDiffFile,
   });
   const diffScrollStateRef = useDiffScrollStateRef(
-    `${serverId}:${cwd}:${diffMode}:${baseRef ?? ""}:${preferences.hideWhitespace}`,
+    `${serverId}:${cwd}:${diffMode}:${checkoutDiffCompareRefKey(compare)}:${preferences.hideWhitespace}`,
   );
   const workingMode = useMemo(
     () => ({
@@ -2102,14 +2034,13 @@ export function ChangesSurface({
         branchName: currentBranchName,
         committedDescription: committedDiffDescription,
         compact: isMobile,
+        comparison,
         cwd,
-        diffMode,
         gitActions,
         mode: toolbarMode,
         onOpenPullRequest: handleOpenPullRequest,
-        onSelectBase: handleSelectBase,
-        onSelectAll: handleSelectAll,
-        onSelectUncommitted: handleSelectUncommitted,
+        onSelectComparison: handleSelectComparison,
+        revisionsSupported,
         pullRequest: selectPrHintFromStatus(pullRequestStatus, forge),
         selectedDiffStat,
         serverId,
@@ -2120,14 +2051,13 @@ export function ChangesSurface({
       status,
       committedDiffDescription,
       currentBranchName,
+      comparison,
       cwd,
-      diffMode,
       gitActions,
       handleOpenPullRequest,
-      handleSelectBase,
-      handleSelectAll,
-      handleSelectUncommitted,
+      handleSelectComparison,
       isMobile,
+      revisionsSupported,
       forge,
       pullRequestStatus,
       selectedDiffStat,

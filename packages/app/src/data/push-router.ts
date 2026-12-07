@@ -24,6 +24,14 @@ import {
   providersSnapshotQueryRoot,
 } from "@/data/providers-snapshot";
 import { normalizeWorkspacePath } from "@/utils/workspace-identity";
+import {
+  areCheckoutDiffComparesEqual,
+  checkoutDiffCompareRefKey,
+  checkoutDiffSubscriptionEndpoints,
+  type CheckoutDiffCompare,
+  type RangeDiffBase,
+  type RangeDiffHead,
+} from "@/git/diff-compare";
 
 type ProvidersSnapshotUpdateMessage = Extract<
   SessionOutboundMessage,
@@ -33,12 +41,6 @@ type StatusMessage = Extract<SessionOutboundMessage, { type: "status" }>;
 type TerminalsChangedMessage = Extract<SessionOutboundMessage, { type: "terminals_changed" }>;
 type CheckoutDiffCachePayload = CheckoutDiffSnapshot;
 type ListTerminalsPayload = ListTerminalsResponse["payload"];
-
-interface CheckoutDiffCompare {
-  mode: "uncommitted" | "base" | "all";
-  baseRef?: string;
-  ignoreWhitespace?: boolean;
-}
 
 interface CheckoutDiffRoute {
   domain: "checkoutDiff";
@@ -354,15 +356,12 @@ function reconcileCheckoutDiffSubscriptions(input: {
   }
   for (const [key, desired] of input.desired) {
     if (input.active.has(key)) continue;
-    const { mode, baseRef, ignoreWhitespace } = desired.compare;
-    const revision = mode === "uncommitted" ? "HEAD" : baseRef;
-    if (!revision) continue;
+    const endpoints = checkoutDiffSubscriptionEndpoints(desired.compare);
+    if (!endpoints) continue;
     const subscription = input.client.observeDiff({
       cwd: desired.cwd,
-      base: { kind: "rev", rev: revision },
-      head: mode === "base" ? { kind: "rev", rev: "HEAD" } : { kind: "worktree" },
-      mergeBase: mode !== "uncommitted",
-      ignoreWhitespace,
+      ...endpoints,
+      ignoreWhitespace: desired.compare.ignoreWhitespace,
     });
     const registration = { ...desired, subscription };
     input.active.set(key, registration);
@@ -672,20 +671,43 @@ function readCheckoutDiffCompare(value: unknown): CheckoutDiffCompare | null {
   const mode = value.mode;
   const baseRef = value.baseRef;
   const ignoreWhitespace = value.ignoreWhitespace;
+  if (ignoreWhitespace !== undefined && typeof ignoreWhitespace !== "boolean") {
+    return null;
+  }
+  const whitespace = ignoreWhitespace !== undefined ? { ignoreWhitespace } : {};
+  if (mode === "range") {
+    const base = readRangeBase(value.base);
+    const head = readRangeHead(value.head);
+    if (!base || !head) {
+      return null;
+    }
+    return { mode, base, head, ...whitespace };
+  }
   if (mode !== "uncommitted" && mode !== "base" && mode !== "all") {
     return null;
   }
   if (baseRef !== undefined && typeof baseRef !== "string") {
     return null;
   }
-  if (ignoreWhitespace !== undefined && typeof ignoreWhitespace !== "boolean") {
-    return null;
-  }
   return {
     mode,
     ...(baseRef ? { baseRef } : {}),
-    ...(ignoreWhitespace !== undefined ? { ignoreWhitespace } : {}),
+    ...whitespace,
   };
+}
+
+function readRangeHead(value: unknown): RangeDiffHead | null {
+  if (!isRecord(value) || value.kind !== "rev" || typeof value.rev !== "string" || !value.rev) {
+    return null;
+  }
+  return { kind: "rev", rev: value.rev };
+}
+
+function readRangeBase(value: unknown): RangeDiffBase | null {
+  if (isRecord(value) && value.kind === "empty") {
+    return { kind: "empty" };
+  }
+  return readRangeHead(value);
 }
 
 function areCheckoutDiffRoutesEqual(
@@ -696,9 +718,7 @@ function areCheckoutDiffRoutesEqual(
     left?.serverId === right.serverId &&
     left.subscriptionId === right.subscriptionId &&
     left.cwd === right.cwd &&
-    left.compare.mode === right.compare.mode &&
-    left.compare.baseRef === right.compare.baseRef &&
-    left.compare.ignoreWhitespace === right.compare.ignoreWhitespace
+    areCheckoutDiffComparesEqual(left.compare, right.compare)
   );
 }
 
@@ -711,7 +731,7 @@ function isCheckoutDiffQueryKeyForRoute(queryKey: QueryKey, route: CheckoutDiffR
     queryKey[1] === route.serverId &&
     keyCwd === routeCwd &&
     queryKey[3] === route.compare.mode &&
-    queryKey[4] === (route.compare.baseRef ?? "") &&
+    queryKey[4] === checkoutDiffCompareRefKey(route.compare) &&
     queryKey[5] === (route.compare.ignoreWhitespace === true)
   );
 }

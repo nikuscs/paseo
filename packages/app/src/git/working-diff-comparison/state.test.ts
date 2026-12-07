@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   resolveWorkingDiffComparisonFromState,
   selectWorkingDiffComparisonInState,
+  type WorkingDiffComparison,
   type WorkingDiffComparisonState,
   workingDiffComparisonKey,
 } from "./state";
@@ -33,20 +34,26 @@ describe("working diff comparison", () => {
 
   it.each([true, false])("defaults to All changes when checkout dirtiness is %s", (isDirty) => {
     const status = { ...checkout, isDirty };
-    expect(resolveWorkingDiffComparisonFromState(emptyState(), status)).toBe("all");
+    expect(resolveWorkingDiffComparisonFromState(emptyState(), status)).toEqual({ kind: "all" });
   });
 
-  it.each(["all", "base", "uncommitted"] as const)(
-    "keeps the selected %s comparison",
-    (comparison) => {
-      const selected = selectWorkingDiffComparisonInState(emptyState(), {
-        ...checkout,
-        comparison,
-      });
-      expect(resolveWorkingDiffComparisonFromState(selected, checkout)).toBe(comparison);
-      expect(
-        resolveWorkingDiffComparisonFromState(selected, { ...checkout, workspaceId: "other" }),
-      ).toBe("all");
+  it.each<WorkingDiffComparison>([
+    { kind: "all" },
+    { kind: "base" },
+    { kind: "uncommitted" },
+    { kind: "lastCommit" },
+    {
+      kind: "commit",
+      commit: { sha: "a".repeat(40), shortSha: "aaaaaaa", subject: "Fix", parentRev: null },
     },
-  );
+  ])("keeps the selected $kind comparison", (comparison) => {
+    const selected = selectWorkingDiffComparisonInState(emptyState(), {
+      ...checkout,
+      comparison,
+    });
+    expect(resolveWorkingDiffComparisonFromState(selected, checkout)).toEqual(comparison);
+    expect(
+      resolveWorkingDiffComparisonFromState(selected, { ...checkout, workspaceId: "other" }),
+    ).toEqual({ kind: "all" });
+  });
 });

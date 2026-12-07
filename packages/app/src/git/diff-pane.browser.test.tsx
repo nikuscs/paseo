@@ -19,6 +19,7 @@ import {
 } from "@/git/query-keys";
 import {
   resetWorkingDiffComparisons,
+  resolveWorkingDiffComparison,
   selectWorkingDiffComparison,
 } from "@/git/working-diff-comparison";
 import { commitDiffPanelRegistration } from "@/panels/diff-panel";
@@ -165,7 +166,7 @@ beforeEach(() => {
     serverId: "srv-1",
     workspaceId: "ws-1",
     cwd: "/repo",
-    comparison: "uncommitted",
+    comparison: { kind: "uncommitted" },
   });
   container = document.createElement("div");
   container.style.cssText = "width: 900px; height: 700px; display: flex; flex-direction: column;";
@@ -473,5 +474,126 @@ describe("inactive DiffDocument unmounting", () => {
     await expect.poll(() => restoredHScroller?.scrollLeft ?? 0).toBe(140);
     // Consumed focusPath must not re-expand src/second.ts on remount.
     expect(latestState.collapsedFilePaths).toEqual(["src/second.ts"]);
+  });
+});
+
+function ignoreStateChange(): void {}
+
+describe("diff mode menu", () => {
+  function seedCommitChoices(queryClient: QueryClient) {
+    useSessionStore.setState((state) => ({
+      ...state,
+      sessions: {
+        ...state.sessions,
+        "srv-1": {
+          serverInfo: {
+            features: { diffSubscription: true, commitsList: true, commitBaseClassification: true },
+          },
+        } as unknown as (typeof state.sessions)[string],
+      },
+    }));
+    queryClient.setQueryData([...checkoutCommitsQueryKey("srv-1", "/repo"), "min", 20], {
+      baseRef: "origin/main",
+      commits: [
+        {
+          sha: "b".repeat(40),
+          shortSha: "bbbbbbb",
+          subject: "Tighten the parser",
+          authorName: "Test",
+          authorDate: "2026-01-02T00:00:00Z",
+          isOnRemote: false,
+          isOnBase: false,
+          parentShas: ["a".repeat(40)],
+          files: [],
+        },
+        {
+          sha: "a".repeat(40),
+          shortSha: "aaaaaaa",
+          subject: "Initial commit",
+          authorName: "Test",
+          authorDate: "2026-01-01T00:00:00Z",
+          isOnRemote: true,
+          isOnBase: true,
+          parentShas: [],
+          files: [],
+        },
+      ],
+    });
+  }
+
+  function byTestId(testID: string): HTMLElement | null {
+    return document.querySelector<HTMLElement>(`[data-testid="${testID}"]`);
+  }
+
+  it("picks a commit from the Commit… page and names it on the trigger", async () => {
+    await page.viewport(1280, 900);
+    const queryClient = seedWorkingDiffQueryClient();
+    seedCommitChoices(queryClient);
+
+    act(() =>
+      root?.render(
+        <TestProviders queryClient={queryClient}>
+          <ChangesSurface
+            serverId="srv-1"
+            workspaceId="ws-1"
+            cwd="/repo"
+            presentation="tree"
+            state={defaultChangesState}
+            onStateChange={ignoreStateChange}
+          />
+        </TestProviders>,
+      ),
+    );
+    await expect.poll(() => byTestId("changes-diff-status-trigger") !== null).toBe(true);
+
+    act(() => byTestId("changes-diff-status-trigger")?.click());
+    await expect.poll(() => byTestId("changes-diff-mode-last-commit") !== null).toBe(true);
+    act(() => byTestId("changes-diff-mode-commit")?.click());
+    await expect.poll(() => byTestId("changes-diff-commit-aaaaaaa") !== null).toBe(true);
+    expect(byTestId("changes-diff-commit-bbbbbbb")?.textContent).toContain("Tighten the parser");
+
+    act(() => byTestId("changes-diff-commit-aaaaaaa")?.click());
+
+    await expect
+      .poll(() =>
+        resolveWorkingDiffComparison({ serverId: "srv-1", workspaceId: "ws-1", cwd: "/repo" }),
+      )
+      .toEqual({
+        kind: "commit",
+        commit: {
+          sha: "a".repeat(40),
+          shortSha: "aaaaaaa",
+          subject: "Initial commit",
+          parentRev: null,
+        },
+      });
+    await expect
+      .poll(() => byTestId("changes-diff-status-trigger")?.textContent)
+      .toContain("Commit aaaaaaa");
+  });
+
+  it("offers only the working-tree modes when the host cannot diff revisions", async () => {
+    const queryClient = seedWorkingDiffQueryClient();
+
+    act(() =>
+      root?.render(
+        <TestProviders queryClient={queryClient}>
+          <ChangesSurface
+            serverId="srv-1"
+            workspaceId="ws-1"
+            cwd="/repo"
+            presentation="tree"
+            state={defaultChangesState}
+            onStateChange={ignoreStateChange}
+          />
+        </TestProviders>,
+      ),
+    );
+    await expect.poll(() => byTestId("changes-diff-status-trigger") !== null).toBe(true);
+
+    act(() => byTestId("changes-diff-status-trigger")?.click());
+    await expect.poll(() => byTestId("changes-diff-mode-committed") !== null).toBe(true);
+    expect(byTestId("changes-diff-mode-last-commit")).toBeNull();
+    expect(byTestId("changes-diff-mode-commit")).toBeNull();
   });
 });

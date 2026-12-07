@@ -2881,12 +2881,17 @@ const CheckoutCommitSchema = z.object({
   isOnRemote: z.boolean(), // false = local-only (unpushed)
   // COMPAT(commitBaseClassification): added in v0.2.0, remove optional after 2027-01-23.
   isOnBase: z.boolean().optional(),
+  // COMPAT(commitParents): added after v0.20.0; older hosts omit it. Empty means a root commit.
+  parentShas: z.array(z.string()).optional(),
   files: z.array(CheckoutCommitFileSchema),
 });
 
 export const CheckoutCommitsListRequestSchema = z.object({
   type: z.literal("checkout.commits.list.request"),
   cwd: z.string(),
+  // Extends base-branch history until the list holds at least this many commits.
+  // Older hosts ignore it and return their fixed base history.
+  minCommits: z.number().int().positive().optional(),
   requestId: z.string(),
 });
 

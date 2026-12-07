@@ -5784,14 +5784,15 @@ export class DaemonClientCore {
 
   async listCheckoutCommits(
     cwd: string,
-    requestId?: string,
+    options: { minCommits?: number; requestId?: string } = {},
   ): Promise<{ baseRef: string | null; commits: CheckoutCommit[] }> {
     const payload =
       await this.sendNamespacedCorrelatedSessionRequest<"checkout.commits.list.response">({
-        requestId,
+        requestId: options.requestId,
         message: {
           type: "checkout.commits.list.request",
           cwd,
+          ...(options.minCommits === undefined ? {} : { minCommits: options.minCommits }),
         },
         timeout: 60000,
       });

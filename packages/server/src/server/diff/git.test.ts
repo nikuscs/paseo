@@ -107,6 +107,54 @@ test("supports empty trees, unborn HEAD, staged and unstaged comparisons", async
   }
 });
 
+test("diffs one commit against its parent, apart from later commits and the working tree", async () => {
+  const cwd = await mkdtemp(join(tmpdir(), "diff-commit-"));
+  const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+  const commit = (message: string) => git("-c", "commit.gpgsign=false", "commit", "-qm", message);
+  try {
+    git("init", "-b", "main");
+    git("config", "user.email", "test@example.com");
+    git("config", "user.name", "Test");
+    await writeFile(join(cwd, "a.ts"), "export const a = 1;\n");
+    git("add", ".");
+    commit("root");
+    await writeFile(join(cwd, "b.ts"), "export const b = 1;\n");
+    git("add", ".");
+    commit("add b");
+    const middle = git("rev-parse", "HEAD");
+    await writeFile(join(cwd, "a.ts"), "export const a = 2;\n");
+    git("add", ".");
+    commit("change a");
+    await writeFile(join(cwd, "dirty.ts"), "export const dirty = true;\n");
+
+    const last = await listComparison({
+      cwd,
+      base: { kind: "rev", rev: "HEAD^" },
+      head: { kind: "rev", rev: "HEAD" },
+      mergeBase: false,
+      highlight: false,
+    });
+    expect(last.files.map(({ entry }) => [entry.path, entry.change])).toEqual([
+      ["a.ts", "modified"],
+    ]);
+    await last.close();
+
+    const picked = await listComparison({
+      cwd,
+      base: { kind: "rev", rev: `${middle}^` },
+      head: { kind: "rev", rev: middle },
+      mergeBase: false,
+      highlight: false,
+    });
+    expect(picked.files.map(({ entry }) => [entry.path, entry.change])).toEqual([
+      ["b.ts", "added"],
+    ]);
+    await picked.close();
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+});
+
 test.each([
   { name: "index to working tree", base: { kind: "index" } as const },
   {

@@ -13,13 +13,12 @@ import {
 export { deriveCheckoutDiffResult } from "./diff-snapshot";
 import type { ParsedDiffFile } from "@getpaseo/protocol/messages";
 import { checkoutDiffQueryKey } from "@/git/query-keys";
+import { checkoutDiffCompareRefKey, type CheckoutDiffCompare } from "@/git/diff-compare";
 
 interface UseCheckoutDiffQueryOptions {
   serverId: string;
   cwd: string;
-  mode: "uncommitted" | "base" | "all";
-  baseRef?: string;
-  ignoreWhitespace?: boolean;
+  compare: CheckoutDiffCompare;
   enabled?: boolean;
   queryScope?: string;
 }
@@ -32,12 +31,11 @@ export type DiffHunk = ParsedDiffFile["hunks"][number];
 export type DiffLine = DiffHunk["lines"][number];
 export type HighlightToken = NonNullable<DiffLine["tokens"]>[number];
 
-function normalizeCheckoutDiffCompare(compare: {
-  mode: "uncommitted" | "base" | "all";
-  baseRef?: string;
-  ignoreWhitespace?: boolean;
-}): { mode: "uncommitted" | "base" | "all"; baseRef?: string; ignoreWhitespace?: boolean } {
+function normalizeCheckoutDiffCompare(compare: CheckoutDiffCompare): CheckoutDiffCompare {
   const ignoreWhitespace = compare.ignoreWhitespace === true;
+  if (compare.mode === "range") {
+    return { ...compare, ignoreWhitespace };
+  }
   if (compare.mode === "uncommitted") {
     return { mode: "uncommitted", ignoreWhitespace };
   }
@@ -50,9 +48,7 @@ function normalizeCheckoutDiffCompare(compare: {
 export function useCheckoutDiffQuery({
   serverId,
   cwd,
-  mode,
-  baseRef,
-  ignoreWhitespace,
+  compare,
   enabled = true,
   queryScope,
 }: UseCheckoutDiffQueryOptions) {
@@ -60,28 +56,25 @@ export function useCheckoutDiffQuery({
   const allSupported = useSessionStore(
     (state) => state.sessions[serverId]?.serverInfo?.features?.checkoutDiffAll === true,
   );
-  const requiresUpdate = mode === "all" && !allSupported;
+  const requiresUpdate = compare.mode === "all" && !allSupported;
   const retainedPanelActive = useRetainedPanelActive();
   const queryEnabled = enabled && retainedPanelActive;
   const isConnected = useHostRuntimeIsConnected(serverId);
-  const normalizedCompare = useMemo(
-    () => normalizeCheckoutDiffCompare({ mode, baseRef, ignoreWhitespace }),
-    [mode, baseRef, ignoreWhitespace],
-  );
+  const normalizedCompare = useMemo(() => normalizeCheckoutDiffCompare(compare), [compare]);
   const compareMode = normalizedCompare.mode;
-  const compareBaseRef = normalizedCompare.baseRef;
-  const compareIgnoreWhitespace = normalizedCompare.ignoreWhitespace;
+  const compareRefKey = checkoutDiffCompareRefKey(normalizedCompare);
+  const compareIgnoreWhitespace = normalizedCompare.ignoreWhitespace === true;
   const queryKey = useMemo(() => {
     const comparisonKey = checkoutDiffQueryKey(
       serverId,
       cwd,
       compareMode,
-      compareBaseRef,
+      compareRefKey,
       compareIgnoreWhitespace,
     );
     const normalizedScope = queryScope?.trim();
     return normalizedScope ? [...comparisonKey, "scope", normalizedScope] : comparisonKey;
-  }, [serverId, cwd, compareMode, compareBaseRef, compareIgnoreWhitespace, queryScope]);
+  }, [serverId, cwd, compareMode, compareRefKey, compareIgnoreWhitespace, queryScope]);
   const subscriptionId = useMemo(() => `checkoutDiff:${JSON.stringify(queryKey)}`, [queryKey]);
   const comparisonError =
     queryEnabled && isConnected ? checkoutDiffComparisonError(normalizedCompare) : null;
@@ -99,11 +92,7 @@ export function useCheckoutDiffQuery({
       serverId,
       subscriptionId,
       cwd,
-      compare: {
-        mode: compareMode,
-        ...(compareBaseRef ? { baseRef: compareBaseRef } : {}),
-        ignoreWhitespace: compareIgnoreWhitespace,
-      },
+      compare: normalizedCompare,
     }),
   });
 
