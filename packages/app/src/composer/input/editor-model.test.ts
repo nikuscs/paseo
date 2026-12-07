@@ -217,6 +217,15 @@ describe("createBadgeMemory", () => {
     memory.remember({ kind: "skill", label: "review", text: "/review" });
     expect(memory.badges.has("/review")).toBe(true);
   });
+
+  it("hands out a new map for a new badge and leaves the old one as it was", () => {
+    const memory = createBadgeMemory(null);
+    const before = memory.badges;
+    memory.remember({ kind: "skill", label: "review", text: "/review" });
+    expect(before.has("/review")).toBe(false);
+    expect(memory.badges).not.toBe(before);
+    expect(memory.badges.has("/review")).toBe(true);
+  });
 });
 
 describe("buildDocJsonFromPlainText", () => {
@@ -235,6 +244,40 @@ describe("buildDocJsonFromPlainText", () => {
         { type: "text", text: " now" },
       ],
     });
+  });
+});
+
+describe("buildDocJsonFromPlainText with remembered badges", () => {
+  it("restores a remembered tag as its remembered badge", () => {
+    const remembered: ComposerBadgeSpec = {
+      kind: "agent",
+      label: "Ally",
+      text: "[[agent:a1|Ally]]",
+      provider: "claude",
+    };
+    const memory = createBadgeMemory(null);
+    memory.remember(remembered);
+    const doc = buildDocJsonFromPlainText("ask [[agent:a1|Ally]] now", memory.badges);
+    expect(doc.content[0]).toEqual({
+      type: "paragraph",
+      content: [
+        { type: "text", text: "ask " },
+        buildBadgeNodeJson(remembered),
+        { type: "text", text: " now" },
+      ],
+    });
+  });
+
+  it("sees a badge remembered after an earlier restore", () => {
+    const memory = createBadgeMemory(null);
+    expect(buildDocJsonFromPlainText("see /review", memory.badges).content[0].content).toEqual([
+      { type: "text", text: "see /review" },
+    ]);
+    memory.remember({ kind: "skill", label: "review", text: "/review" });
+    expect(buildDocJsonFromPlainText("see /review", memory.badges).content[0].content).toEqual([
+      { type: "text", text: "see " },
+      buildBadgeNodeJson({ kind: "skill", label: "review", text: "/review" }),
+    ]);
   });
 });
 

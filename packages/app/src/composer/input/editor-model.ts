@@ -360,13 +360,14 @@ export function buildInlineNodesFromLine(
   line: string,
   knownBadges?: ReadonlyMap<string, ComposerBadgeSpec>,
 ): ComposerInlineNodeJson[] {
-  return splitMentionTags(line).flatMap((segment) =>
-    segment.type === "text"
-      ? splitKnownBadges(segment.text, knownBadges).map((part) =>
-          typeof part === "string" ? { type: "text", text: part } : buildBadgeNodeJson(part),
-        )
-      : [buildBadgeNodeJson(knownBadges?.get(segment.raw) ?? badgeSpecFromTag(segment))],
-  );
+  return splitMentionTags(line).flatMap((segment): ComposerInlineNodeJson[] => {
+    if (segment.type === "tag") {
+      return [buildBadgeNodeJson(knownBadges?.get(segment.raw) ?? badgeSpecFromTag(segment))];
+    }
+    return splitKnownBadges(segment.text, knownBadges).map((part) =>
+      typeof part === "string" ? { type: "text", text: part } : buildBadgeNodeJson(part),
+    );
+  });
 }
 
 export function buildDocJsonFromPlainText(
@@ -414,7 +415,11 @@ const StoredBadgesSchema: z.ZodType<ComposerBadgeSpec[]> = z.array(
 type BadgeStorage = Pick<Storage, "getItem" | "setItem">;
 
 interface BadgeMemory {
-  /** Badges by the text they send; the text a draft holds turns back into these badges. */
+  /**
+   * Badges by the text they send; the text a draft holds turns back into these badges. Each
+   * `remember` replaces the map, so what is built from one map (a scan, the sent-message badges)
+   * is current while the map is the same one.
+   */
   readonly badges: ReadonlyMap<string, ComposerBadgeSpec>;
   remember(badge: ComposerBadgeSpec): void;
 }
@@ -425,7 +430,7 @@ interface BadgeMemory {
  * saved so it survives a reload, capped to the most recent badges.
  */
 export function createBadgeMemory(storage: BadgeStorage | null): BadgeMemory {
-  const badges = new Map<string, ComposerBadgeSpec>();
+  let badges = new Map<string, ComposerBadgeSpec>();
   if (storage) {
     try {
       const parsed = StoredBadgesSchema.safeParse(JSON.parse(storage.getItem(STORAGE_KEY) ?? "[]"));
@@ -437,9 +442,12 @@ export function createBadgeMemory(storage: BadgeStorage | null): BadgeMemory {
     }
   }
   return {
-    badges,
+    get badges() {
+      return badges;
+    },
     remember(badge) {
       if (!badge.text) return;
+      badges = new Map(badges);
       badges.delete(badge.text);
       badges.set(badge.text, badge);
       if (badges.size > MAX_REMEMBERED_BADGES) {

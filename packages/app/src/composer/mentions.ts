@@ -195,6 +195,28 @@ export function splitMentionTags(text: string): Array<MentionTextSegment | Menti
 const TOKEN_BOUNDARY_BEFORE = /(?:^|[\s([{"'])$/;
 const TOKEN_BOUNDARY_AFTER = /^(?:$|[\s.,;:!?)\]}"'])/;
 
+interface BadgeScan {
+  /** Longest first, so the longest known badge text wins at each position. */
+  tokens: string[];
+  firstCharacters: Set<string>;
+}
+
+// A known-badges map is replaced, never changed, when the memory learns a badge (see
+// `createBadgeMemory`), so a scan prepared for a map stays right for it.
+const badgeScans = new WeakMap<ReadonlyMap<string, ComposerBadgeSpec>, BadgeScan>();
+
+function badgeScan(knownBadges: ReadonlyMap<string, ComposerBadgeSpec>): BadgeScan {
+  const cached = badgeScans.get(knownBadges);
+  if (cached) return cached;
+  // Tags are split out before the scan, so a remembered tag is never a token.
+  const tokens = [...knownBadges.keys()]
+    .filter((token) => token.length > 0 && !token.startsWith("[["))
+    .sort((a, b) => b.length - a.length);
+  const scan = { tokens, firstCharacters: new Set(tokens.map((token) => token.charAt(0))) };
+  badgeScans.set(knownBadges, scan);
+  return scan;
+}
+
 /**
  * Splits a run of text into plain text and known badges. The longest known badge text wins at
  * each position, and a match needs token boundaries so `/review` never matches inside
@@ -205,12 +227,10 @@ export function splitKnownBadges(
   knownBadges?: ReadonlyMap<string, ComposerBadgeSpec>,
 ): Array<string | ComposerBadgeSpec> {
   if (text.length === 0) return [];
-  const orderedTokens = [...(knownBadges?.keys() ?? [])]
-    .filter((token) => token.length > 0)
-    .sort((a, b) => b.length - a.length);
-  if (!knownBadges || orderedTokens.length === 0) return [text];
+  if (!knownBadges) return [text];
+  const { tokens: orderedTokens, firstCharacters } = badgeScan(knownBadges);
+  if (orderedTokens.length === 0) return [text];
 
-  const firstCharacters = new Set(orderedTokens.map((token) => token.charAt(0)));
   const parts: Array<string | ComposerBadgeSpec> = [];
   let plainStart = 0;
   let cursor = 0;

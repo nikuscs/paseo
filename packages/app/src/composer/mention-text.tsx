@@ -25,6 +25,35 @@ function sentBadge(
   return spec;
 }
 
+const NO_SKILLS: ReadonlySet<string> = new Set();
+const sentBadgesBySkills = new WeakMap<
+  ReadonlySet<string>,
+  {
+    remembered: ReadonlyMap<string, ComposerBadgeSpec>;
+    known: ReadonlyMap<string, ComposerBadgeSpec>;
+  }
+>();
+
+/**
+ * The badges every message of a chat is read with: its skills, then what the composer remembers
+ * (it knows a command from a skill, and files). Built again only when the skills change or the
+ * memory learns a badge, which replaces its map.
+ */
+function sentMessageBadges(
+  skillNames: ReadonlySet<string> | null,
+  remembered: ReadonlyMap<string, ComposerBadgeSpec>,
+): ReadonlyMap<string, ComposerBadgeSpec> {
+  const skills = skillNames ?? NO_SKILLS;
+  const cached = sentBadgesBySkills.get(skills);
+  if (cached?.remembered === remembered) return cached.known;
+  const known = new Map<string, ComposerBadgeSpec>();
+  for (const name of skills)
+    known.set(`/${name}`, { kind: "skill", label: name, text: `/${name}` });
+  for (const [badgeText, badge] of remembered) known.set(badgeText, badge);
+  sentBadgesBySkills.set(skills, { remembered, known });
+  return known;
+}
+
 function inlineBadgeStyle() {
   if (Platform.OS === "ios") return styles.iosInlineBadge;
   if (isWeb) return styles.webInlineBadge;
@@ -47,17 +76,8 @@ export const MentionText = memo(function MentionText({
   style: StyleProp<TextStyle>;
   dataSet?: Record<string, string>;
 }) {
-  const skillNames = useAgentSkillNames();
-  const knownBadges = useMemo(() => {
-    const known = new Map<string, ComposerBadgeSpec>();
-    for (const name of skillNames ?? []) {
-      known.set(`/${name}`, { kind: "skill", label: name, text: `/${name}` });
-    }
-    // What the composer remembers picking wins: it knows a command from a skill, and files.
-    for (const [badgeText, badge] of badgeMemory.badges) known.set(badgeText, badge);
-    return known;
-  }, [skillNames]);
-  const segments = parseMentionSegments(text, knownBadges);
+  const knownBadges = sentMessageBadges(useAgentSkillNames(), badgeMemory.badges);
+  const segments = useMemo(() => parseMentionSegments(text, knownBadges), [text, knownBadges]);
   // Keys are text offsets: stable for a sent message and unique per segment.
   let offset = 0;
   const children: ReactNode[] = segments.map((segment) => {
