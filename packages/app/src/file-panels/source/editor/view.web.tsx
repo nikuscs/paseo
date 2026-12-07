@@ -6,6 +6,7 @@ import { getLanguageForFile } from "@getpaseo/highlight";
 import { getCM, vim } from "@replit/codemirror-vim";
 import type { WorkspaceFileLocation } from "@/workspace/file-open";
 import type { FileEditorModel } from "./model";
+import { sourceWrapsLines } from "../wrapping";
 import { editorBaseExtensions, editorTheme, type EditorVisualTheme } from "./extensions.web";
 
 interface FileEditorViewProps {
@@ -14,6 +15,8 @@ interface FileEditorViewProps {
   location: WorkspaceFileLocation;
   navigationRevision: number;
   vimEnabled: boolean;
+  /** Long lines wrap; Markdown wraps either way. */
+  wrapLines: boolean;
   theme: EditorVisualTheme;
   onCursorChange(position: { line: number; column: number }): void;
   onVimModeChange(mode: string | null): void;
@@ -26,12 +29,8 @@ const wrappingCompartment = new Compartment();
 const themeCompartment = new Compartment();
 const vimCompartment = new Compartment();
 
-/** Markdown is prose, so its paragraphs wrap; code keeps its lines. */
-const WRAPPED_EXTENSIONS = new Set(["md", "markdown"]);
-
-function wrappingForFile(filename: string) {
-  const extension = filename.split(".").pop()?.toLowerCase() ?? "";
-  return WRAPPED_EXTENSIONS.has(extension) ? EditorView.lineWrapping : [];
+function wrappingFor(input: { filename: string; wrapLines: boolean }) {
+  return sourceWrapsLines(input) ? EditorView.lineWrapping : [];
 }
 
 export function FileEditorView({
@@ -40,6 +39,7 @@ export function FileEditorView({
   location,
   navigationRevision,
   vimEnabled,
+  wrapLines,
   theme,
   onCursorChange,
   onVimModeChange,
@@ -54,6 +54,7 @@ export function FileEditorView({
     model,
     theme,
     vimEnabled,
+    wrapLines,
     content: snapshot.content,
     onReady,
   });
@@ -72,7 +73,9 @@ export function FileEditorView({
           find.extension,
           ...editorBaseExtensions(() => void values.model.save()),
           languageCompartment.of(getLanguageForFile(values.filename)?.extension ?? []),
-          wrappingCompartment.of(wrappingForFile(values.filename)),
+          wrappingCompartment.of(
+            wrappingFor({ filename: values.filename, wrapLines: values.wrapLines }),
+          ),
           themeCompartment.of(editorTheme(values.theme)),
           EditorView.updateListener.of((update) => {
             if (
@@ -128,12 +131,15 @@ export function FileEditorView({
 
   useEffect(() => {
     viewRef.current?.dispatch({
-      effects: [
-        languageCompartment.reconfigure(getLanguageForFile(filename)?.extension ?? []),
-        wrappingCompartment.reconfigure(wrappingForFile(filename)),
-      ],
+      effects: languageCompartment.reconfigure(getLanguageForFile(filename)?.extension ?? []),
     });
   }, [filename]);
+
+  useEffect(() => {
+    viewRef.current?.dispatch({
+      effects: wrappingCompartment.reconfigure(wrappingFor({ filename, wrapLines })),
+    });
+  }, [filename, wrapLines]);
 
   useEffect(() => {
     viewRef.current?.dispatch({ effects: themeCompartment.reconfigure(editorTheme(theme)) });

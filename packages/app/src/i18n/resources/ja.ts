@@ -2560,6 +2560,8 @@ export const ja: TranslationResources = {
       editor: {
         preview: "プレビュー",
         source: "ソース",
+        scrollLongLines: "長い行をスクロール",
+        wrapLongLines: "長い行を折り返す",
         fileSize: "ファイルサイズ {{size}}",
         lines: "{{count}} 行",
         editorStatus: "エディターの状態 {{status}}",

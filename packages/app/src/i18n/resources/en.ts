@@ -2572,6 +2572,8 @@ export const en = {
       editor: {
         preview: "Preview",
         source: "Source",
+        scrollLongLines: "Scroll long lines",
+        wrapLongLines: "Wrap long lines",
         fileSize: "File size {{size}}",
         lines: "{{count}} lines",
         editorStatus: "Editor status {{status}}",

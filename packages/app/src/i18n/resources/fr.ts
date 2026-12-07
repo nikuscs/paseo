@@ -2591,6 +2591,8 @@ export const fr: TranslationResources = {
       editor: {
         preview: "Aperçu",
         source: "Source",
+        scrollLongLines: "Faire défiler les longues lignes",
+        wrapLongLines: "Renvoyer les longues lignes à la ligne",
         fileSize: "Taille du fichier : {{size}}",
         lines: "{{count}} lignes",
         editorStatus: "État de l’éditeur : {{status}}",

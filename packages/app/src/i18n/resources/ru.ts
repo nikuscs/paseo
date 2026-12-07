@@ -2578,6 +2578,8 @@ export const ru: TranslationResources = {
       editor: {
         preview: "Предпросмотр",
         source: "Исходный текст",
+        scrollLongLines: "Прокручивать длинные строки",
+        wrapLongLines: "Перенос длинных строк",
         fileSize: "Размер файла {{size}}",
         lines: "Строк: {{count}}",
         editorStatus: "Состояние редактора: {{status}}",

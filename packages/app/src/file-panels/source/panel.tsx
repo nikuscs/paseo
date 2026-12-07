@@ -17,6 +17,7 @@ import { RetainedPanel } from "@/components/retained-panel";
 import { Button } from "@/components/ui/button";
 import { isWeb } from "@/constants/platform";
 import { useAppSettings } from "@/hooks/use-settings";
+import { useFileWrapLines } from "@/hooks/use-wrap-lines";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import { formatFileSize } from "@/utils/format-file-size";
 import type { Theme } from "@/styles/theme";
@@ -27,6 +28,7 @@ import { FileEditorView } from "./editor/view";
 import { selectSourcePresentation } from "./readonly/presentation";
 import { FileSourceView } from "./readonly/view";
 import { TextFileToolbar, type TextFileView } from "./toolbar";
+import { fileAlwaysWraps } from "./wrapping";
 
 // CodeMirror and native source rendering consume appearance as props. Subscribe at the
 // rendering leaf so theme updates reconfigure it without replacing the editor/model.
@@ -97,6 +99,11 @@ function useTextFileView(
   return [view, setView];
 }
 
+/** The Wrap lines toggle shows over the source of a file that does not always wrap. */
+function showWrapToggle(path: string, showPreview: boolean): boolean {
+  return !showPreview && !fileAlwaysWraps(path);
+}
+
 function TooLargeTextFile({ size }: { size: number }) {
   const { t } = useTranslation();
   return (
@@ -119,6 +126,7 @@ function ReadonlyTextFile({
   const text = useFileText(file);
   const { t } = useTranslation();
   const [view, setView] = useTextFileView(params, revision);
+  const { wrapLines, toggleWrapLines } = useFileWrapLines();
   const sourceLocation = useMemo(
     () => ({ path: params.path, lineStart: params.lineStart, lineEnd: params.lineEnd }),
     [params.lineEnd, params.lineStart, params.path],
@@ -139,6 +147,8 @@ function ReadonlyTextFile({
         lineCount={text.text.split("\n").length}
         view={Preview ? view : undefined}
         onViewChange={Preview ? setView : undefined}
+        wrapLines={showWrapToggle(params.path, showPreview) ? wrapLines : undefined}
+        onToggleWrapLines={toggleWrapLines}
       />
       {Preview ? (
         <RetainedPreview
@@ -157,6 +167,7 @@ function ReadonlyTextFile({
           location={sourceLocation}
           navigationRevision={revision}
           presentation={presentation}
+          wrapLines={wrapLines}
         />
       </RetainedView>
     </View>
@@ -173,6 +184,7 @@ function EditableTextFile({
   preview: Preview,
 }: TextFilePanelProps) {
   const { settings } = useAppSettings();
+  const { wrapLines, toggleWrapLines } = useFileWrapLines();
   const { t } = useTranslation();
   const [model] = useState(() => new FileEditorModel({ file }));
   const [view, setView] = useTextFileView(params, revision);
@@ -244,6 +256,8 @@ function EditableTextFile({
         editorStatus={snapshot.status}
         cursor={showPreview ? undefined : cursor}
         vimMode={showPreview ? null : vimMode}
+        wrapLines={showWrapToggle(params.path, showPreview) ? wrapLines : undefined}
+        onToggleWrapLines={toggleWrapLines}
         conflict={conflict}
       />
       {Preview ? (
@@ -263,6 +277,7 @@ function EditableTextFile({
           location={editorLocation}
           navigationRevision={revision}
           vimEnabled={settings.vimKeybindings}
+          wrapLines={wrapLines}
           onCursorChange={setCursor}
           onVimModeChange={setVimMode}
         />

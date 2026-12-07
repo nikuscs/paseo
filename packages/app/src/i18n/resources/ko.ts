@@ -2564,6 +2564,8 @@ export const ko: TranslationResources = {
       editor: {
         preview: "미리보기",
         source: "소스",
+        scrollLongLines: "긴 줄 스크롤",
+        wrapLongLines: "긴 줄 줄바꿈",
         fileSize: "파일 크기 {{size}}",
         lines: "{{count}}줄",
         editorStatus: "편집기 상태 {{status}}",

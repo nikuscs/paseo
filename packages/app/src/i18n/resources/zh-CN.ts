@@ -2507,6 +2507,8 @@ export const zhCN: TranslationResources = {
       editor: {
         preview: "预览",
         source: "源代码",
+        scrollLongLines: "滚动长行",
+        wrapLongLines: "自动换行长行",
         fileSize: "文件大小 {{size}}",
         lines: "{{count}} 行",
         editorStatus: "编辑器状态 {{status}}",

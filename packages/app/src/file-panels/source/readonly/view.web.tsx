@@ -7,6 +7,7 @@ import type { WorkspaceFileLocation } from "@/workspace/file-open";
 import type { EditorVisualTheme } from "../editor/extensions.web";
 import { editorTheme } from "../editor/extensions.web";
 import { FilePanelLoading } from "../../loading";
+import { sourceWrapsLines } from "../wrapping";
 import type { SourcePresentation } from "./presentation";
 
 interface FileSourceViewProps {
@@ -15,11 +16,14 @@ interface FileSourceViewProps {
   location: WorkspaceFileLocation;
   navigationRevision: number;
   presentation: Exclude<SourcePresentation, "unsupported">;
+  /** Long lines wrap; Markdown wraps either way. */
+  wrapLines: boolean;
   theme: EditorVisualTheme;
 }
 
 const languageCompartment = new Compartment();
 const themeCompartment = new Compartment();
+const wrappingCompartment = new Compartment();
 
 /** A read-only source view for files Source does not edit. Shows Loading until the editor exists. */
 export function FileSourceView({
@@ -28,13 +32,14 @@ export function FileSourceView({
   location,
   navigationRevision,
   presentation,
+  wrapLines,
   theme,
 }: FileSourceViewProps) {
   const [find] = useState(() => new FileFindModel());
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
   const [ready, setReady] = useState(false);
-  const initial = useRef({ content, filename, presentation, theme });
+  const initial = useRef({ content, filename, presentation, wrapLines, theme });
 
   useEffect(() => {
     if (!hostRef.current) return;
@@ -55,6 +60,9 @@ export function FileSourceView({
             languageFor({ filename: values.filename, presentation: values.presentation }),
           ),
           themeCompartment.of(editorTheme(values.theme)),
+          wrappingCompartment.of(
+            wrappingFor({ filename: values.filename, wrapLines: values.wrapLines }),
+          ),
         ],
       }),
     });
@@ -82,6 +90,12 @@ export function FileSourceView({
   }, [filename, presentation, theme]);
 
   useEffect(() => {
+    viewRef.current?.dispatch({
+      effects: wrappingCompartment.reconfigure(wrappingFor({ filename, wrapLines })),
+    });
+  }, [filename, wrapLines]);
+
+  useEffect(() => {
     const view = viewRef.current;
     if (!view || !location.lineStart) return;
     const line = Math.min(location.lineStart, view.state.doc.lines);
@@ -96,6 +110,10 @@ export function FileSourceView({
       {ready ? null : <FilePanelLoading />}
     </div>
   );
+}
+
+function wrappingFor(input: { filename: string; wrapLines: boolean }) {
+  return sourceWrapsLines(input) ? EditorView.lineWrapping : [];
 }
 
 function languageFor(input: {

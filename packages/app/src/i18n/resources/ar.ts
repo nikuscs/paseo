@@ -2538,6 +2538,8 @@ export const ar: TranslationResources = {
       editor: {
         preview: "معاينة",
         source: "المصدر",
+        scrollLongLines: "قم بتمرير الخطوط الطويلة",
+        wrapLongLines: "لف الخطوط الطويلة",
         fileSize: "حجم الملف {{size}}",
         lines: "{{count}} سطر",
         editorStatus: "حالة المحرر {{status}}",

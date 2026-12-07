@@ -2577,6 +2577,8 @@ export const ptBR: TranslationResources = {
       editor: {
         preview: "Prévia",
         source: "Fonte",
+        scrollLongLines: "Rolar linhas longas",
+        wrapLongLines: "Quebrar linhas longas",
         fileSize: "Tamanho {{size}}",
         lines: "{{count}} linhas",
         editorStatus: "Status do editor: {{status}}",

@@ -1,9 +1,16 @@
 import { Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
+import WrapText from "lucide-react-native/icons/text-wrap";
+import { extraMutedIconColorMapping } from "@/components/ui/icon-button-chrome";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
-import { PaneContentToolbar } from "@/components/ui/pane-content-toolbar";
+import {
+  PaneContentToolbar,
+  ToolbarButton,
+  paneContentToolbarIconSize,
+} from "@/components/ui/pane-content-toolbar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { useIsCompactFormFactor } from "@/constants/layout";
 import type { Theme } from "@/styles/theme";
 import { formatFileSize } from "@/utils/format-file-size";
 import { FileConflictAlert, type FileConflictAlertState } from "./conflict-alert";
@@ -11,12 +18,14 @@ import type { FileEditorStatus } from "./editor/model";
 
 const ThemedSpinner = withUnistyles(LoadingSpinner);
 const spinnerMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
+const ThemedWrapText = withUnistyles(WrapText);
 
 export type TextFileView = "preview" | "source";
 
 /**
  * The text file panel's toolbar: the file's size and lines, the save state, the vim mode and the
- * cursor, the Preview|Source control when the panel has a preview, and a conflict under it.
+ * cursor, the Wrap lines toggle over the source, the Preview|Source control when the panel has a
+ * preview, and a conflict under it.
  */
 export function TextFileToolbar({
   size,
@@ -26,6 +35,8 @@ export function TextFileToolbar({
   editorStatus,
   cursor,
   vimMode,
+  wrapLines,
+  onToggleWrapLines,
   conflict,
 }: {
   size: number;
@@ -35,9 +46,13 @@ export function TextFileToolbar({
   editorStatus?: FileEditorStatus;
   cursor?: { line: number; column: number };
   vimMode?: string | null;
+  /** Shows the Wrap lines toggle when set. */
+  wrapLines?: boolean;
+  onToggleWrapLines?(): void;
   conflict?: FileConflictAlertState | null;
 }) {
   const { t } = useTranslation();
+  const compact = useIsCompactFormFactor();
   const views = [
     {
       value: "preview" as const,
@@ -106,6 +121,24 @@ export function TextFileToolbar({
               </Text>
             ) : null}
           </View>
+          {wrapLines !== undefined && onToggleWrapLines ? (
+            <ToolbarButton
+              compact={compact}
+              label={
+                wrapLines
+                  ? t("panels.file.editor.scrollLongLines")
+                  : t("panels.file.editor.wrapLongLines")
+              }
+              selected={wrapLines}
+              testID="file-toggle-wrap-lines"
+              onPress={onToggleWrapLines}
+            >
+              <ThemedWrapText
+                size={paneContentToolbarIconSize(compact)}
+                uniProps={extraMutedIconColorMapping}
+              />
+            </ToolbarButton>
+          ) : null}
           {view && onViewChange ? (
             <SegmentedControl
               size="sm"
