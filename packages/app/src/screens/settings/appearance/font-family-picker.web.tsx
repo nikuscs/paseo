@@ -38,11 +38,10 @@ const DEFAULT_FONT_VALUE = "__default__";
 const ROW_HEIGHT = 32;
 const LIST_VERTICAL_PADDING = 4;
 const MAX_LIST_HEIGHT = 288;
-const EMPTY_LIST_HEIGHT = 72;
 const HEADER_ESTIMATED_HEIGHT = 86;
 const POPOVER_MIN_WIDTH = 280;
 const NO_OPTIONS: ComboboxOption[] = [];
-const PICKER_KEYS = ["ArrowDown", "ArrowUp", "Enter", "Home", "End"] as const;
+const PICKER_KEYS = ["ArrowDown", "ArrowUp", "Enter"] as const;
 
 const SCROLLER_STYLE: CSSProperties = {
   flex: 1,
@@ -202,6 +201,15 @@ function buildFilteredFontItems(input: {
   return [...prefixMatches, ...substringMatches];
 }
 
+function normalizeSelectedFamily(raw: string, families: readonly string[]): string {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return "";
+  if (families.includes(trimmed)) return trimmed;
+  const unquoted = trimmed.replace(/^(['"])(.*)\1$/, "$2").trim();
+  if (unquoted.length > 0 && families.includes(unquoted)) return unquoted;
+  return trimmed;
+}
+
 export function FontFamilyPicker({
   title,
   accessibilityLabel,
@@ -221,25 +229,36 @@ export function FontFamilyPicker({
   const listboxId = useId();
   const optionIdPrefix = useId();
 
-  const [open, setOpen] = useState(initialOpen);
+  // Always mount closed so anchorRef is attached before resolving placement and opening.
+  const [open, setOpen] = useState(false);
   const [desktopPlacement, setDesktopPlacement] = useState<ComboboxDesktopPlacement>("bottom-end");
   const [query, setQuery] = useState("");
   const [searchResetKey, bumpSearchResetKey] = useReducer((key: number) => key + 1, 0);
 
-  const trimmedSelected = selectedFamily.trim();
-  const selectedValue = trimmedSelected.length === 0 ? DEFAULT_FONT_VALUE : trimmedSelected;
-  const displayLabel = trimmedSelected.length === 0 ? defaultFamily : trimmedSelected;
+  const normalizedSelected = normalizeSelectedFamily(selectedFamily, families);
+  const selectedValue = normalizedSelected.length === 0 ? DEFAULT_FONT_VALUE : normalizedSelected;
+  const displayLabel = normalizedSelected.length === 0 ? defaultFamily : normalizedSelected;
 
   const items = useMemo(
     () =>
       buildFilteredFontItems({
         families,
         defaultFamily,
-        selectedFamily: trimmedSelected,
+        selectedFamily: normalizedSelected,
         query,
       }),
-    [defaultFamily, families, query, trimmedSelected],
+    [defaultFamily, families, normalizedSelected, query],
   );
+
+  // Keep height stable while open (sized to the unfiltered list) so top-end popovers never
+  // detach from their trigger when filtering and reopen placement is never stale.
+  const unfilteredCount =
+    1 +
+    families.length +
+    (normalizedSelected.length > 0 && !families.includes(normalizedSelected) ? 1 : 0);
+  const popoverHeight =
+    HEADER_ESTIMATED_HEIGHT +
+    Math.min(unfilteredCount * ROW_HEIGHT + LIST_VERTICAL_PADDING * 2, MAX_LIST_HEIGHT);
 
   const [activeIndex, setActiveIndex] = useState(() => {
     const idx = items.indexOf(selectedValue);
@@ -273,23 +292,24 @@ export function FontFamilyPicker({
     overscan: 8,
   });
 
-  // Scroll the selected font into view when opening the picker.
+  // On open (empty query), scroll the selected font into view; while searching, keep the top
+  // match at offset 0 instead of pulling the list down to an already-selected lower match.
   useEffect(() => {
     if (!open || items.length === 0) return;
-    const selectedIdx = items.indexOf(selectedValue);
-    if (selectedIdx > 0) {
-      const frame = requestAnimationFrame(() => {
-        virtualizer.scrollToIndex(selectedIdx, { align: "center" });
-      });
-      return () => cancelAnimationFrame(frame);
+    if (query.trim().length > 0) {
+      virtualizer.scrollToOffset(0);
+      return;
     }
-  }, [items, open, selectedValue, virtualizer]);
-
-  const listHeight =
-    items.length === 0
-      ? EMPTY_LIST_HEIGHT
-      : Math.min(items.length * ROW_HEIGHT + LIST_VERTICAL_PADDING * 2, MAX_LIST_HEIGHT);
-  const popoverHeight = HEADER_ESTIMATED_HEIGHT + listHeight;
+    const selectedIdx = items.indexOf(selectedValue);
+    const frame = requestAnimationFrame(() => {
+      if (selectedIdx > 0) {
+        virtualizer.scrollToIndex(selectedIdx, { align: "center" });
+      } else {
+        virtualizer.scrollToOffset(0);
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [items, open, query, selectedValue, virtualizer]);
 
   const handleOpenChange = useCallback(
     (nextOpen: boolean) => {
@@ -297,11 +317,20 @@ export function FontFamilyPicker({
         setDesktopPlacement(resolvePopoverPlacement(anchorRef.current, popoverHeight));
         setQuery("");
         bumpSearchResetKey();
+      } else {
+        setQuery("");
       }
       setOpen(nextOpen);
     },
     [popoverHeight],
   );
+
+  const initialOpenRef = useRef(initialOpen);
+  useEffect(() => {
+    if (!initialOpenRef.current) return;
+    initialOpenRef.current = false;
+    handleOpenChange(true);
+  }, [handleOpenChange]);
 
   const handleToggle = useCallback(() => {
     handleOpenChange(!open);
@@ -338,19 +367,6 @@ export function FontFamilyPicker({
         const next = activeIndex > 0 ? activeIndex - 1 : items.length - 1;
         setActiveIndex(next);
         virtualizer.scrollToIndex(next, { align: "auto" });
-        return true;
-      }
-      if (event.key === "Home") {
-        event.preventDefault();
-        setActiveIndex(0);
-        virtualizer.scrollToIndex(0, { align: "start" });
-        return true;
-      }
-      if (event.key === "End") {
-        event.preventDefault();
-        const last = items.length - 1;
-        setActiveIndex(last);
-        virtualizer.scrollToIndex(last, { align: "end" });
         return true;
       }
       if (event.key === "Enter") {

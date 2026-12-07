@@ -6,7 +6,14 @@ import { CoreRegistriesProvider } from "@/core-actions/testing";
 import { ToastProvider } from "@/contexts/toast-context";
 import { FontFamilyPicker } from "./font-family-picker.web";
 
-const SAMPLE_FAMILIES = ["Fira Code", "Georgia", "JetBrains Mono", "Menlo", "sans-serif"];
+const SAMPLE_FAMILIES = [
+  "Fira Code",
+  "Foo (Bar)",
+  "Georgia",
+  "JetBrains Mono",
+  "Menlo",
+  "sans-serif",
+];
 
 function PickerHarness({
   defaultFamily = "Fira Code",
@@ -141,5 +148,48 @@ describe("FontFamilyPicker (web)", () => {
 
     expect(onSelectSpy).toHaveBeenCalledWith("");
     expect(getByRole("button", { name: "Code font family: Fira Code" })).toBeTruthy();
+  });
+
+  it("matches a quoted selectedFamily against the unquoted list entry without duplicating it", async () => {
+    const { getByRole } = render(<PickerHarness initialSelected='"Foo (Bar)"' />);
+
+    await userEvent.click(getByRole("button", { name: "Code font family: Foo (Bar)" }));
+    await nextFrame();
+    await nextFrame();
+
+    const matchingOptions = Array.from(
+      document.querySelectorAll<HTMLElement>('[role="option"]'),
+    ).filter((node) => node.textContent === "Foo (Bar)");
+    expect(matchingOptions).toHaveLength(1);
+    expect(matchingOptions[0]?.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("keeps popover height stable while filtering and leaves Home/End to the search input", async () => {
+    const { getByRole } = render(<PickerHarness />);
+
+    await userEvent.click(getByRole("button", { name: "Code font family: Fira Code" }));
+    await nextFrame();
+    await nextFrame();
+
+    const popup = document.querySelector<HTMLElement>(
+      '[data-testid="combobox-desktop-container"]',
+    )!;
+    const initialHeight = popup.getBoundingClientRect().height;
+
+    const searchInput = document.querySelector<HTMLInputElement>(
+      '[data-testid="combobox-desktop-container"] input',
+    )!;
+    await userEvent.fill(searchInput, "zzz-no-match");
+    await nextFrame();
+
+    expect(popup.getBoundingClientRect().height).toBeCloseTo(initialHeight, 0);
+
+    await userEvent.fill(searchInput, "o");
+    await nextFrame();
+
+    const activeBeforeEnd = searchInput.getAttribute("aria-activedescendant");
+    await userEvent.keyboard("{End}");
+    await nextFrame();
+    expect(searchInput.getAttribute("aria-activedescendant")).toBe(activeBeforeEnd);
   });
 });

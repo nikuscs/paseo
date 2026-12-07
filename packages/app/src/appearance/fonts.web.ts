@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { DEFAULT_MONO_FONT_STACK, DEFAULT_UI_FONT_STACK } from "@/styles/theme";
+import { DEFAULT_UI_FONT_STACK } from "@/styles/theme";
 
 export interface InstalledFontFamiliesResult {
   readonly families: readonly string[];
@@ -35,6 +35,8 @@ export function formatCssFontFamilies(input: string): string | null {
   return families.length > 0 ? families.join(", ") : null;
 }
 
+const SF_MONO_PREVIEW_STACK = '"SF Mono", SFMono-Regular, Menlo, monospace';
+
 // Synthetic Apple labels (e.g. "SF Pro", "SF Mono") are not always exposed as
 // named CSS families on macOS, so route them through the platform stacks.
 export function displayFontFamily(family: string): string {
@@ -44,7 +46,7 @@ export function displayFontFamily(family: string): string {
     .trim()
     .toLowerCase();
   if (label === "sf pro") return DEFAULT_UI_FONT_STACK;
-  if (label === "sf mono") return DEFAULT_MONO_FONT_STACK;
+  if (label === "sf mono") return SF_MONO_PREVIEW_STACK;
   return formatCssFontFamilies(family) ?? "";
 }
 

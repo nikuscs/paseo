@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_MONO_FONT_STACK, DEFAULT_UI_FONT_STACK } from "@/styles/theme";
+import { DEFAULT_UI_FONT_STACK } from "@/styles/theme";
 import {
   displayFontFamily,
   formatCssFontFamilies,
@@ -33,9 +33,10 @@ describe("appearance fonts (web)", () => {
     expect(formatCssFontFamilies("Fira Code, Menlo")).toBe('"Fira Code", Menlo');
   });
 
-  it("routes synthetic Apple labels to the platform default stacks", () => {
+  it("routes synthetic Apple labels to their own preview stacks", () => {
     expect(displayFontFamily("SF Pro")).toBe(DEFAULT_UI_FONT_STACK);
-    expect(displayFontFamily("SF Mono")).toBe(DEFAULT_MONO_FONT_STACK);
+    expect(displayFontFamily("SF Mono")).toContain('"SF Mono"');
+    expect(displayFontFamily("SF Mono")).not.toContain("Fira Code");
     expect(displayFontFamily("Fira Code")).toBe('"Fira Code"');
   });
 
