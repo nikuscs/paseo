@@ -237,6 +237,59 @@ const FOOTER_ICON_TEST_IDS = [
   "sidebar-settings",
 ];
 
+export async function setSidebarNavCompact(page: Page, compact: boolean): Promise<void> {
+  const toggle = page.getByTestId("sidebar-nav-compact-toggle");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-checked", String(compact));
+}
+
+/**
+ * The compact nav: Search with or without its label at the left, then one icon button per key in
+ * order, every one on Search's line and inside the sidebar.
+ */
+export async function expectCompactSidebarNav(
+  page: Page,
+  expected: { icons: SidebarNavKey[]; searchLabel: boolean; minSize: number },
+): Promise<void> {
+  const keys: SidebarNavKey[] = ["search", ...expected.icons];
+  const testIDs = keys.map((key) => SHELL_ROW_TEST_IDS[key]);
+  await expect
+    .poll(
+      async () => {
+        const boxes = await page
+          .locator(testIDs.map((testID) => `[data-testid="${testID}"]:visible`).join(","))
+          .evaluateAll((elements) =>
+            elements.map((element) => {
+              const { x, y, width, height } = element.getBoundingClientRect();
+              const sidebar = element.closest('[data-testid="sidebar-nav-scroll"]');
+              const right = sidebar ? sidebar.getBoundingClientRect().right : 0;
+              return { testID: element.getAttribute("data-testid"), x, y, width, height, right };
+            }),
+          );
+        const [search, ...icons] = boxes;
+        if (!search) return "no search";
+        const centre = search.y + search.height / 2;
+        return {
+          order: [...boxes].sort((a, b) => a.x - b.x).map((box) => box.testID),
+          oneLine: icons.every((box) => Math.abs(box.y + box.height / 2 - centre) < 2),
+          inside: boxes.every((box) => box.x + box.width <= box.right + 0.5),
+          touchSized: icons.every(
+            (box) => box.width >= expected.minSize && box.height >= expected.minSize,
+          ),
+        };
+      },
+      { message: "Expected the compact sidebar nav row", timeout: 15_000 },
+    )
+    .toEqual({ order: testIDs, oneLine: true, inside: true, touchSized: true });
+  const label = page
+    .locator('[data-testid="sidebar-search"]:visible')
+    .getByText("Search", { exact: true });
+  await expect(label).toHaveCount(expected.searchLabel ? 1 : 0);
+  for (const key of expected.icons) {
+    await expect(shellRow(page, key)).toHaveAccessibleName(itemLabel(key));
+  }
+}
+
 // Browser layout boxes include floating-point rounding, even for whole-pixel styles.
 const FOOTER_GEOMETRY_TOLERANCE = 0.01;
 

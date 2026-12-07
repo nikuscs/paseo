@@ -3189,6 +3189,8 @@ export const ko: TranslationResources = {
         header: {
           title: "헤더",
           description: "사이드바 상단에 표시할 항목과 순서를 선택하세요",
+          compact: "간결한 행",
+          compactHint: "검색이 행을 채우고 나머지 항목은 이 순서대로 아이콘으로 표시됩니다",
         },
         footer: {
           title: "푸터",

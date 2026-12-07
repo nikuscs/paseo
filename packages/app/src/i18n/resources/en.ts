@@ -3329,6 +3329,8 @@ export const en = {
         header: {
           title: "Header",
           description: "Choose which items appear at the top of the sidebar and in what order",
+          compact: "Compact row",
+          compactHint: "Search fills the row and the other items show as icons, in this order",
         },
         footer: {
           title: "Footer",

@@ -130,6 +130,8 @@ export interface AppSettings {
   sidebarPluginRowBadgeItems: Record<string, boolean>;
   /** Top-level sidebar rows in display order; empty means the default order, all visible. */
   sidebarNavItems: SidebarNavPreference[];
+  /** The top-level items as one row: Search, then the others as icons. */
+  sidebarNavCompact: boolean;
   /** Sidebar footer items in display order; empty means the default order, all visible. */
   sidebarFooterItems: SidebarNavPreference[];
   /** The footer's bottom row of icons in display order; empty means the default, all visible. */
@@ -196,6 +198,7 @@ export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   sidebarRecentlyDoneWindowMinutes: DEFAULT_SIDEBAR_RECENTLY_DONE_WINDOW,
   sidebarPluginRowBadgeItems: {},
   sidebarNavItems: [],
+  sidebarNavCompact: false,
   sidebarFooterItems: [],
   sidebarFooterIcons: [],
   usage: DEFAULT_USAGE_PREFERENCES,
@@ -303,6 +306,7 @@ const StoredAppSettingsSchema = z
       .catch(DEFAULT_SIDEBAR_RECENTLY_DONE_WINDOW),
     sidebarPluginRowBadgeItems: z.record(z.string(), z.boolean()).catch({}),
     sidebarNavItems: z.array(z.object({ key: z.string(), visible: z.boolean() })).catch([]),
+    sidebarNavCompact: z.boolean().catch(false),
     sidebarFooterItems: z.array(z.object({ key: z.string(), visible: z.boolean() })).catch([]),
     sidebarFooterIcons: z.array(z.object({ key: z.string(), visible: z.boolean() })).catch([]),
     usage: UsagePreferencesSchema,

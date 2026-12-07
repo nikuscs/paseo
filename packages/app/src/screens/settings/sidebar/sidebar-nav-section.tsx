@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { CONTROL_HEIGHTS } from "@/components/ui/control-geometry";
 import { Shortcut } from "@/components/ui/shortcut";
 import { Switch } from "@/components/ui/switch";
+import { useAppSettings } from "@/hooks/use-settings";
 import { useShortcutKeys } from "@/keyboard";
 import { SettingsSection } from "@/components/settings/headings/settings-section";
 import {
@@ -209,6 +210,7 @@ function SidebarItemsCard({ section }: { section: SidebarSection }): ReactElemen
       info={t(SECTION_COPY[section].info)}
       testID={`sidebar-nav-section-${section}`}
     >
+      {section === "header" ? <SidebarNavCompactCard /> : null}
       <View style={settingsStyles.card}>
         {rows.map((item, index) => (
           <SidebarNavRow
@@ -222,6 +224,38 @@ function SidebarItemsCard({ section }: { section: SidebarSection }): ReactElemen
         ))}
       </View>
     </SettingsSection>
+  );
+}
+
+/** Draws the header items as one row: Search, then the others as icons in the list's order. */
+function SidebarNavCompactCard(): ReactElement {
+  const { t } = useTranslation();
+  const { settings, updateSettings } = useAppSettings();
+  const handleChange = useCallback(
+    (sidebarNavCompact: boolean) => {
+      void updateSettings({ sidebarNavCompact });
+    },
+    [updateSettings],
+  );
+  return (
+    <View style={[settingsStyles.card, styles.compactCard]}>
+      <View style={settingsStyles.row}>
+        <View style={settingsStyles.rowContent}>
+          <Text style={settingsStyles.rowTitle}>
+            {t("settings.appearance.sidebar.header.compact")}
+          </Text>
+          <Text style={settingsStyles.rowHint}>
+            {t("settings.appearance.sidebar.header.compactHint")}
+          </Text>
+        </View>
+        <Switch
+          value={settings.sidebarNavCompact}
+          onValueChange={handleChange}
+          accessibilityLabel={t("settings.appearance.sidebar.header.compact")}
+          testID="sidebar-nav-compact-toggle"
+        />
+      </View>
+    </View>
   );
 }
 
@@ -301,6 +335,9 @@ export function SidebarNavSection(): ReactElement {
 }
 
 const styles = StyleSheet.create((theme) => ({
+  compactCard: {
+    marginBottom: theme.spacing[3],
+  },
   row: {
     gap: theme.spacing[2],
   },

@@ -3134,6 +3134,8 @@ export const zhCN: TranslationResources = {
         header: {
           title: "顶部",
           description: "选择侧边栏顶部显示的项目及其顺序",
+          compact: "紧凑行",
+          compactHint: "搜索占满整行，其他项目按此顺序显示为图标",
         },
         footer: {
           title: "底部",

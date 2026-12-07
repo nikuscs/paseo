@@ -3198,6 +3198,8 @@ export const ja: TranslationResources = {
         header: {
           title: "ヘッダー",
           description: "サイドバー上部に表示する項目とその順序を選択します",
+          compact: "コンパクトな行",
+          compactHint: "検索が行を占め、ほかの項目はこの順序でアイコン表示されます",
         },
         footer: {
           title: "フッター",

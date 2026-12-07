@@ -3220,6 +3220,8 @@ export const ptBR: TranslationResources = {
         header: {
           title: "Cabeçalho",
           description: "Escolha quais itens aparecem no topo da barra lateral e em que ordem",
+          compact: "Linha compacta",
+          compactHint: "A busca ocupa a linha e os outros itens aparecem como ícones, nesta ordem",
         },
         footer: {
           title: "Rodapé",

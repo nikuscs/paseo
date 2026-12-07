@@ -3241,6 +3241,9 @@ export const fr: TranslationResources = {
           title: "En-tête",
           description:
             "Choisissez les éléments affichés en haut de la barre latérale et leur ordre",
+          compact: "Ligne compacte",
+          compactHint:
+            "La recherche occupe la ligne et les autres éléments s'affichent en icônes, dans cet ordre",
         },
         footer: {
           title: "Pied de page",

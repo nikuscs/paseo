@@ -9,6 +9,7 @@ import {
   resolveSidebarNavItems,
   setSidebarNavItemVisible,
   sidebarFooterIconShortcutAction,
+  splitCompactSidebarNav,
   type SidebarNavPreference,
 } from "./model";
 
@@ -491,5 +492,61 @@ describe("footer icons", () => {
   it("keeps Add project's shortcut badge in Settings", () => {
     expect(sidebarFooterIconShortcutAction("add-project")).toBe("paseo/project.open");
     expect(sidebarFooterIconShortcutAction("hosts")).toBeNull();
+  });
+});
+
+describe("splitCompactSidebarNav", () => {
+  const legacy: PluginSidebarGroup = {
+    kind: "legacy",
+    key: "kanban/legacy",
+    pluginId: "kanban",
+    contributionId: "legacy",
+    title: "Legacy",
+    icon: "Blocks",
+    targets: [],
+  };
+
+  it("draws Search apart, icon items in the user's order, and icon-less plugin items as rows", () => {
+    const items = resolveSidebarNavItems({
+      section: "header",
+      pluginGroups: [kanban, legacy],
+      preferences: [
+        { key: "schedules", visible: true },
+        { key: pluginSidebarNavKey(legacy), visible: true },
+        { key: "search", visible: true },
+        { key: kanbanKey, visible: true },
+        { key: "new-workspace", visible: true },
+        { key: "history", visible: false },
+      ],
+    }).filter((item) => item.visible);
+
+    const nav = splitCompactSidebarNav(items);
+
+    expect(nav.search).toBe(true);
+    expect(nav.icons.map((item) => item.key)).toEqual([
+      "schedules",
+      pluginSidebarNavKey(legacy),
+      "new-workspace",
+      "new-agent",
+    ]);
+    expect(nav.rows.map((item) => item.key)).toEqual([kanbanKey]);
+  });
+
+  it("leaves Search out when it is hidden", () => {
+    const items = resolveSidebarNavItems({
+      section: "header",
+      pluginGroups: [],
+      preferences: [{ key: "search", visible: false }],
+    }).filter((item) => item.visible);
+
+    const nav = splitCompactSidebarNav(items);
+
+    expect(nav.search).toBe(false);
+    expect(nav.icons.map((item) => item.key)).toEqual([
+      "new-workspace",
+      "new-agent",
+      "history",
+      "schedules",
+    ]);
   });
 });

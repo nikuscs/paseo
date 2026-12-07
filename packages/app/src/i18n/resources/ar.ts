@@ -3209,6 +3209,8 @@ export const ar: TranslationResources = {
         header: {
           title: "الرأس",
           description: "اختر العناصر التي تظهر أعلى الشريط الجانبي وترتيبها",
+          compact: "صف مضغوط",
+          compactHint: "يملأ البحث الصف وتظهر العناصر الأخرى كأيقونات بهذا الترتيب",
         },
         footer: {
           title: "التذييل",

@@ -14,7 +14,9 @@ import {
   approveSidebarPluginsInUi,
   installSidebarPlugins,
 } from "../support/helpers/plugin-sidebar-items";
+import { seedDockedSidebarWidth } from "../support/helpers/sidebar-footer-overflow";
 import {
+  expectCompactSidebarNav,
   expectFooterIconRow,
   expectFooterSeparator,
   hoverFooterAddProject,
@@ -34,6 +36,7 @@ import {
   seedSidebarFooterPreferences,
   seedSidebarNavPreferences,
   setFooterItemVisible,
+  setSidebarNavCompact,
   setSidebarNavItemVisible,
 } from "../support/helpers/sidebar-nav-settings";
 
@@ -50,6 +53,14 @@ async function showDeveloperToast(page: Page): Promise<void> {
     toast.attachShadow({ mode: "open" }).appendChild(button);
     document.body.appendChild(toast);
   });
+}
+
+/** The same screenshot in the light and the dark theme; the app follows the system scheme. */
+async function themedScreenshots(page: Page, name: string): Promise<void> {
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await footerScreenshot(page, `${name}-${colorScheme}`);
+  }
 }
 
 test("developer toasts leave concurrent sidebar layout checks uninterrupted", async ({ page }) => {
@@ -204,6 +215,66 @@ test.describe("Sidebar items in Appearance settings", () => {
     await expect(page.locator('[data-testid="sidebar-nav-drag-strip"]:visible')).toHaveCount(0);
     await expect(page.locator('[data-testid="sidebar-nav-separator"]:visible')).toHaveCount(0);
   });
+});
+
+test("compact nav draws Search, then the other items as icons in the user's order", async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  await seedSidebarNavPreferences(page, [
+    { key: "schedules", visible: true },
+    { key: "search", visible: true },
+    { key: "new-workspace", visible: true },
+    { key: "history", visible: false },
+  ]);
+  await seedDockedSidebarWidth(page, 320);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await gotoAppShell(page);
+  await expectSidebarOrder(page, ["schedules", "search", "new-workspace"]);
+  await themedScreenshots(page, "nav-before-desktop");
+
+  await openSidebarNavSettings(page);
+  await setSidebarNavCompact(page, true);
+  await leaveSettings(page);
+
+  await expectCompactSidebarNav(page, {
+    icons: ["schedules", "new-workspace"],
+    searchLabel: true,
+    minSize: 28,
+  });
+  await expectSidebarItemHidden(page, "history");
+  await expect(page.locator('[data-testid="sidebar-nav-separator"]:visible')).toHaveCount(1);
+  await page.locator('[data-testid="sidebar-schedules"]:visible').hover();
+  await expect(page.getByTestId("sidebar-schedules-tooltip")).toContainText("Schedules");
+  await themedScreenshots(page, "nav-compact-desktop");
+
+  await page.locator('[data-testid="sidebar-search"]:visible').click();
+  await expect(page.getByTestId("command-center-panel")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("command-center-panel")).toBeHidden();
+
+  // The narrowest sidebar: Search gives up its label and the icons keep their line.
+  const handle = (await page.getByTestId("left-sidebar-resize-handle").boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(0, handle.y + handle.height / 2, { steps: 10 });
+  await page.mouse.up();
+  await expectCompactSidebarNav(page, {
+    icons: ["schedules", "new-workspace"],
+    searchLabel: false,
+    minSize: 28,
+  });
+  await themedScreenshots(page, "nav-compact-desktop-narrowest");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openCompactSidebar(page);
+  await expectCompactSidebarOpen(page);
+  await expectCompactSidebarNav(page, {
+    icons: ["schedules", "new-workspace"],
+    searchLabel: true,
+    minSize: 44,
+  });
+  await themedScreenshots(page, "nav-compact-phone");
 });
 
 test.describe("Sidebar footer rows in Appearance settings", () => {

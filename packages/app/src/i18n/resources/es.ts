@@ -3239,6 +3239,9 @@ export const es: TranslationResources = {
           title: "Encabezado",
           description:
             "Elige qué elementos aparecen en la parte superior de la barra lateral y en qué orden",
+          compact: "Fila compacta",
+          compactHint:
+            "La búsqueda ocupa la fila y los demás elementos se muestran como iconos, en este orden",
         },
         footer: {
           title: "Pie",
