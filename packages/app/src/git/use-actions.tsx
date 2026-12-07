@@ -86,7 +86,7 @@ function useForgeBranchUrl(forge: Forge, gitStatus: PushedBranchStatus | null): 
   const pushed = resolvePushedBranch(gitStatus);
   const remoteUrl = pushed?.remoteUrl;
   const branch = pushed?.branch;
-  const forgeWeb = gitStatus?.forgeWeb;
+  const forgeWeb = pushed?.forgeWeb;
   return useMemo(
     () =>
       remoteUrl && branch

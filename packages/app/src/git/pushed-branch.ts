@@ -15,10 +15,17 @@ export interface PushedBranchStatus {
  * that predate pushRemoteUrl only report origin's URL, so the link is offered only when the
  * branch pushes to origin.
  */
-export function resolvePushedBranch(
-  status: PushedBranchStatus | null,
-): { remoteUrl: string; branch: string } | null {
-  if (!status) return null;
+export interface PushedBranch {
+  remoteUrl: string;
+  branch: string;
+  /** Origin's forge web settings, offered only for a branch pushed to origin. */
+  forgeWeb: ForgeBranchTreeUrlInput["forgeWeb"];
+}
+
+export function resolvePushedBranch(status: PushedBranchStatus | null): PushedBranch | null {
+  // Null means the branch has nowhere to push, so there is no page to open.
+  if (!status || status.pushRemote === null) return null;
+  // COMPAT(pushRemote): daemons that predate it omit the field and push only to origin.
   const pushRemote = status.pushRemote ?? "origin";
   const remoteUrl =
     status.pushRemoteUrl ?? (pushRemote === "origin" ? (status.remoteUrl ?? null) : null);
@@ -28,5 +35,7 @@ export function resolvePushedBranch(
   const branch = upstream?.startsWith(prefix)
     ? upstream.slice(prefix.length)
     : status.currentBranch;
-  return remoteUrl && branch ? { remoteUrl, branch } : null;
+  if (!remoteUrl || !branch) return null;
+  const forgeWeb = pushRemote === "origin" ? status.forgeWeb : undefined;
+  return { remoteUrl, branch, forgeWeb };
 }
