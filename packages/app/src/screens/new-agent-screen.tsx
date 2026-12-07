@@ -139,6 +139,12 @@ export function NewAgentScreen(): ReactElement {
     selectedWorkspaceId = lastWorkspace.workspaceId;
   }
   const selectedWorkspace = workspaces.find((summary) => summary.id === selectedWorkspaceId);
+  // The field names the workspace by its branch; a title that says something else follows it.
+  const workspaceTitleDetail =
+    selectedWorkspace?.branch &&
+    selectedWorkspace.name.toLowerCase() !== selectedWorkspace.branch.toLowerCase()
+      ? selectedWorkspace.name
+      : undefined;
 
   const { setIsOpen: setProjectOpen } = project;
   const handleSelectProject = useCallback(
@@ -260,7 +266,12 @@ export function NewAgentScreen(): ReactElement {
       label={t("newAgent.workspace")}
       tooltip={t("newAgent.workspaceTooltip")}
       icon={existingWorktreeIcon}
-      value={selectedWorkspace?.name ?? t("newAgent.workspaceTooltip")}
+      value={
+        selectedWorkspace
+          ? (selectedWorkspace.branch ?? selectedWorkspace.name)
+          : t("newAgent.workspaceTooltip")
+      }
+      detail={workspaceTitleDetail}
       onPress={workspace.open}
       disabled={!selectedProject}
       testID="new-agent-workspace-picker-trigger"

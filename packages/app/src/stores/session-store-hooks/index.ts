@@ -54,6 +54,8 @@ export function useWorkspaceFields<T>(
 export interface WorkspaceSummary {
   id: string;
   name: string;
+  /** The checked-out branch; null outside git or on a detached HEAD. */
+  branch: string | null;
   directory: string;
 }
 
@@ -68,10 +70,12 @@ export function useWorkspaceSummaries(
       workspaceIds.flatMap((workspaceId) => {
         const workspace = selectWorkspace(state, serverId, workspaceId);
         if (!workspace || workspace.archivingAt) return [];
+        const branch = workspace.gitRuntime?.currentBranch?.trim();
         return [
           {
             id: workspace.id,
             name: workspace.title ?? workspace.name,
+            branch: branch && branch !== "HEAD" ? branch : null,
             directory: workspace.workspaceDirectory,
           },
         ];
