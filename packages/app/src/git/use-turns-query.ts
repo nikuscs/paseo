@@ -3,7 +3,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { CheckoutTurn } from "@getpaseo/protocol/messages";
 import { useRetainedPanelActive } from "@/components/retained-panel";
 import { useFetchQuery } from "@/data/query";
+import { useDaemonConfig } from "@/hooks/use-daemon-config";
 import { checkoutTurnsQueryKey } from "@/git/query-keys";
+import { useHostFeature } from "@/runtime/host-features";
 import { useHostRuntimeClient, useHostRuntimeIsConnected } from "@/runtime/host-runtime";
 import { useSessionStore, type SessionState } from "@/stores/session-store";
 import { normalizeWorkspacePath } from "@/utils/workspace-identity";
@@ -42,9 +44,10 @@ export function useCheckoutTurnsQuery({
   const isConnected = useHostRuntimeIsConnected(serverId);
   // COMPAT(checkoutTurns): added after v0.20.1, remove gate after 2027-06-07.
   // Single capability-detection site; downstream reads a clean load-state union.
-  const capabilityPresent = useSessionStore(
-    (state) => state.sessions[serverId]?.serverInfo?.features?.checkoutTurns === true,
-  );
+  // A host with turn snapshots switched off records none, so it reads as unsupported too.
+  const featurePresent = useHostFeature(serverId, "checkoutTurns");
+  const { config } = useDaemonConfig(serverId);
+  const capabilityPresent = featurePresent && config?.turnCheckpoints !== false;
   const canFetch = Boolean(cwd) && Boolean(client) && isConnected;
   const queryEnabled = queryEnabledByCaller && capabilityPresent && canFetch;
   const queryKey = useMemo(() => checkoutTurnsQueryKey(serverId, cwd), [serverId, cwd]);

@@ -75,6 +75,9 @@ export interface CheckoutTurnStore {
   prune(input: { repoRoot: string; keep: number }): PrunedTurn[];
   /** A turn left running by a stopped daemon never ends; close it where it stood. */
   closeRunning(endedAt: string): void;
+  /** Every git common dir holding recorded checkpoints. */
+  listCommonDirs(): string[];
+  deleteCommonDir(gitCommonDir: string): void;
 }
 
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
@@ -169,6 +172,18 @@ export function createCheckoutTurnStore(database: DaemonDatabase): CheckoutTurnS
     closeRunning(endedAt) {
       database.write((sql) =>
         sql.run("UPDATE checkout_turns SET ended_at = ? WHERE ended_at IS NULL", endedAt),
+      );
+    },
+    listCommonDirs() {
+      return database
+        .read((sql) =>
+          sql.all<{ git_common_dir: string }>("SELECT DISTINCT git_common_dir FROM checkout_turns"),
+        )
+        .map((row) => row.git_common_dir);
+    },
+    deleteCommonDir(gitCommonDir) {
+      database.write((sql) =>
+        sql.run("DELETE FROM checkout_turns WHERE git_common_dir = ?", gitCommonDir),
       );
     },
   };

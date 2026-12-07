@@ -3586,6 +3586,11 @@ export const ptBR: TranslationResources = {
           hint: "Libera memória após uma hora de inatividade.",
           info: "Encerra o processo do agente e mantém a conversa. Envie uma mensagem para retomar.\n\nTrabalho ativo, notificações pendentes e verificações de segurança do provedor impedem a limpeza.",
         },
+        turnCheckpoints: {
+          title: "Snapshots de turnos",
+          hint: "Registra o que cada turno do agente altera para a aba Alterações. Desativar exclui os snapshots salvos.",
+          info: "Captura o checkout quando cada turno do agente começa e termina, para que a aba Alterações mostre Último turno e Turno….\n\nDesativar interrompe o registro e exclui todos os snapshots de turnos salvos neste host.",
+        },
       },
       workspaces: {
         unavailable: "Conecte-se a este host para gerenciar workspaces",

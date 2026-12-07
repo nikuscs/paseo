@@ -1487,6 +1487,34 @@ describe("DaemonConfigStore", () => {
     });
   });
 
+  test("patch persists the turn checkpoints opt-out, which defaults to on", async () => {
+    const paseoHome = mkdtempSync(path.join(tmpdir(), "paseo-daemon-config-store-"));
+    tempDirs.push(paseoHome);
+    expect(loadConfig(paseoHome, { env: {} }).turnCheckpoints).toBe(true);
+    const store = new DaemonConfigStore(
+      paseoHome,
+      {
+        mcp: { injectIntoAgents: false },
+        browserTools: { enabled: false },
+        providers: {},
+        autoArchiveAfterMerge: false,
+        enableTerminalAgentHooks: false,
+        turnCheckpoints: true,
+        appendSystemPrompt: "",
+        metadataGeneration: { providers: [] },
+      },
+      undefined,
+    );
+    const changes: unknown[] = [];
+    store.onFieldChange("turnCheckpoints", (value) => changes.push(value));
+
+    expect((await store.patch({ turnCheckpoints: false })).turnCheckpoints).toBe(false);
+
+    expect(changes).toEqual([false]);
+    expect(loadPersistedConfig(paseoHome).agents).toEqual({ turnCheckpoints: false });
+    expect(loadConfig(paseoHome, { env: {} }).turnCheckpoints).toBe(false);
+  });
+
   test("patch persists custom ACP provider overrides into config.json", async () => {
     const paseoHome = mkdtempSync(path.join(tmpdir(), "paseo-daemon-config-store-"));
     tempDirs.push(paseoHome);

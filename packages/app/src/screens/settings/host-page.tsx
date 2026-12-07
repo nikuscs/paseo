@@ -65,6 +65,7 @@ import { useProviderIcon } from "@/components/provider-icons";
 import { HostAgentToolsRow } from "./agent-tools-row";
 import { RestartRecoveryRow } from "./restart-recovery-card";
 import { IdleRuntimeCleanupRow } from "./idle-runtime-cleanup-card";
+import { TurnCheckpointsRow } from "./turn-checkpoints-card";
 import { restartDaemonFromSettings, updateDaemonFromSettings } from "./daemon-lifecycle";
 
 const ThemedRestart = withUnistyles(RotateCw);
@@ -392,9 +393,14 @@ function HostAgentRuntimeSection({ serverId }: { serverId: string }) {
   const isConnected = useHostRuntimeIsConnected(serverId);
   const supportsResume = useHostFeature(serverId, "resumeOnStartupSetting");
   const supportsIdleCleanup = useHostFeature(serverId, "idleRuntimeCleanupSetting");
+  const supportsTurnCheckpoints = useHostFeature(serverId, "checkoutTurns");
   const { config } = useDaemonConfig(serverId);
 
-  if (!isConnected || !config || (!supportsResume && !supportsIdleCleanup)) {
+  if (
+    !isConnected ||
+    !config ||
+    (!supportsResume && !supportsIdleCleanup && !supportsTurnCheckpoints)
+  ) {
     return null;
   }
 
@@ -403,6 +409,7 @@ function HostAgentRuntimeSection({ serverId }: { serverId: string }) {
       <SettingsCard>
         {supportsResume ? <RestartRecoveryRow serverId={serverId} /> : null}
         {supportsIdleCleanup ? <IdleRuntimeCleanupRow serverId={serverId} /> : null}
+        {supportsTurnCheckpoints ? <TurnCheckpointsRow serverId={serverId} /> : null}
       </SettingsCard>
     </SettingsSection>
   );

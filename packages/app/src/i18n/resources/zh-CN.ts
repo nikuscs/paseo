@@ -3493,6 +3493,11 @@ export const zhCN: TranslationResources = {
           hint: "空闲一小时后释放内存。",
           info: "停止 Agent 进程，但保留对话。发送消息即可继续。\n\n进行中的工作、待处理的通知和 Provider 安全检查会阻止清理。",
         },
+        turnCheckpoints: {
+          title: "轮次快照",
+          hint: "为“更改”标签页记录每轮智能体所做的更改。关闭后会删除已保存的快照。",
+          info: "在每轮智能体开始和结束时记录检出状态，以便“更改”标签页显示最近一轮和轮次…。\n\n关闭后将停止记录，并删除此主机上所有已保存的轮次快照。",
+        },
       },
       workspaces: {
         unavailable: "连接到这个 Host 以管理 Workspace",

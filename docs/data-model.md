@@ -245,6 +245,10 @@ end checkpoint commits; the commits themselves live in the repository under
 - **Pruning.** Each checkout keeps its newest 50 turns; older rows go with their refs. Scratch
   indexes idle for 14 days are deleted. Rows of a removed worktree stay until that root records a
   turn again.
+- **Setting.** `agents.turnCheckpoints: false` in `config.json` (Host settings → Turn snapshots)
+  stops captures and empties the turn list. Switching it off deletes every recorded turn with its
+  refs and scratch indexes in the background, one repository at a time; a repository that fails
+  keeps its rows, and the next daemon start retries while the setting stays off.
 - **Restart.** A turn still running when the daemon stopped is closed at startup without an end
   checkpoint, and the app diffs it against the worktree.
 - Concurrent agents in one worktree are not separated: each turn's diff includes the other's edits.

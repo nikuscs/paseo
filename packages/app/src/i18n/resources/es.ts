@@ -3605,6 +3605,11 @@ export const es: TranslationResources = {
           hint: "Libera memoria tras una hora de inactividad.",
           info: "Detiene el proceso del agente y conserva la conversación. Envía un mensaje para reanudarla.\n\nEl trabajo activo, las notificaciones pendientes y las comprobaciones de seguridad del proveedor impiden la limpieza.",
         },
+        turnCheckpoints: {
+          title: "Instantáneas de turnos",
+          hint: "Registra lo que cambia cada turno del agente para la pestaña Cambios. Desactivarlo elimina las instantáneas guardadas.",
+          info: "Captura el checkout cuando cada turno del agente empieza y termina, para que la pestaña Cambios pueda mostrar Último turno y Turno….\n\nDesactivarlo detiene el registro y elimina todas las instantáneas de turnos guardadas en este host.",
+        },
       },
       workspaces: {
         unavailable: "Connect to this host to manage workspaces",

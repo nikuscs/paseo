@@ -422,6 +422,7 @@ export interface PaseoDaemonConfig {
   downloadTokenTtlMs?: number;
   agentProviderSettings?: AgentProviderRuntimeSettingsMap;
   idleRuntimeCleanup?: boolean;
+  turnCheckpoints?: boolean;
   resumeOnStartup?: boolean;
   resumePrompt?: string;
   providerCatalogRefreshTimeoutMs?: number;
@@ -584,6 +585,7 @@ function createInitialMutableDaemonConfig(config: ResolvedDaemonSettings): Mutab
     autoArchiveAfterMerge: config.autoArchiveAfterMerge ?? false,
     enableTerminalAgentHooks: config.enableTerminalAgentHooks ?? false,
     idleRuntimeCleanup: config.idleRuntimeCleanup !== false,
+    turnCheckpoints: config.turnCheckpoints !== false,
     resumeOnStartup: config.resumeOnStartup === true,
     resumePrompt: config.resumePrompt ?? "Resume working.",
     appendSystemPrompt: config.appendSystemPrompt ?? "",
@@ -1109,8 +1111,15 @@ async function assemblePaseoDaemon({
     store: createCheckoutTurnStore(database),
     agents: agentManager,
     resolveTitle: async (agentId) => (await agentStorage.get(agentId))?.title ?? null,
+    isEnabled: () => daemonConfigStore.get().turnCheckpoints !== false,
     logger: logger.child({ module: "checkout-turns" }),
   });
+  const unsubscribeTurnCheckpointsConfig = daemonConfigStore.onFieldChange(
+    "turnCheckpoints",
+    (value) => {
+      if (value === false) void checkoutTurns.purge();
+    },
+  );
   const syncPluginProviders = () => {
     agentManager.updateProviderRegistry(
       providerSnapshotManager.replacePluginProviders(pluginRuntime.getProviderRegistrations()),
@@ -2211,6 +2220,7 @@ async function assemblePaseoDaemon({
       workspaceReconciliation.dispose();
       scriptHealthMonitor.stop();
       unsubscribeIdleRuntimeCleanup();
+      unsubscribeTurnCheckpointsConfig();
       checkoutTurns.dispose();
       await idleRuntimeCleanup.close();
       // Freeze both ingress and registration before taking the agent closure snapshot.

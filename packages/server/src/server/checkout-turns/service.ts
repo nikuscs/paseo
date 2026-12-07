@@ -1,3 +1,4 @@
+import { access } from "node:fs/promises";
 import type pino from "pino";
 import type { CheckoutTurn } from "@getpaseo/protocol/messages";
 import type { AgentManager, AgentManagerEvent, ManagedAgent } from "../agent/agent-manager.js";
@@ -6,6 +7,7 @@ import {
   captureCheckpoint,
   deleteCheckpointRefs,
   landBranchSwitches,
+  removeAllCheckpoints,
   resolveCheckpointRepository,
   type CheckpointRepository,
 } from "./capture.js";
@@ -20,6 +22,11 @@ export interface CheckoutTurns {
   list(cwd: string, limit?: number): Promise<CheckoutTurn[]>;
   /** Resolves once every capture queued so far has finished. */
   settled(): Promise<void>;
+  /**
+   * Deletes every recorded turn with its refs and scratch indexes, repository by repository,
+   * while the setting stays off. A repository that fails keeps its rows for the next purge.
+   */
+  purge(): Promise<void>;
   dispose(): void;
 }
 
@@ -32,6 +39,8 @@ export interface CheckoutTurnsOptions {
   store: CheckoutTurnStore;
   agents: TurnAgentSource;
   resolveTitle(agentId: string): Promise<string | null>;
+  /** The host setting; off skips captures and hides recorded turns without deleting them. */
+  isEnabled(): boolean;
   logger: pino.Logger;
   keepPerCheckout?: number;
 }
@@ -66,7 +75,7 @@ function promptSnippet(text: string): string {
  * failure is logged and the turn goes unrecorded, never failing the turn itself.
  */
 export function createCheckoutTurns(options: CheckoutTurnsOptions): CheckoutTurns {
-  const { store, agents, resolveTitle, logger } = options;
+  const { store, agents, resolveTitle, isEnabled, logger } = options;
   const keep = options.keepPerCheckout ?? DEFAULT_KEEP_PER_CHECKOUT;
   const active = new Map<string, ActiveTurn>();
   const queues = new Map<string, Promise<void>>();
@@ -100,7 +109,7 @@ export function createCheckoutTurns(options: CheckoutTurnsOptions): CheckoutTurn
 
   function startTurn(agentId: string, turnId: string, timestamp: string | undefined): void {
     const agent = agents.getAgent(agentId);
-    if (!agent || agent.internal) return;
+    if (!agent || agent.internal || !isEnabled()) return;
     const turn: ActiveTurn = {
       turnId,
       prompt: null,
@@ -136,7 +145,8 @@ export function createCheckoutTurns(options: CheckoutTurnsOptions): CheckoutTurn
     enqueue(agentId, async () => {
       if (!turn.start) return;
       const startRepo = turn.start.repo;
-      const repo = await resolveCheckpointRepository(startRepo.root);
+      // Switched off mid-turn: close the turn without capturing its end.
+      const repo = isEnabled() ? await resolveCheckpointRepository(startRepo.root) : null;
       const endCommit = repo
         ? await captureCheckpoint({
             repo,
@@ -190,16 +200,48 @@ export function createCheckoutTurns(options: CheckoutTurnsOptions): CheckoutTurn
     }
   }
 
+  async function settled(): Promise<void> {
+    while (queues.size > 0) await Promise.all(queues.values());
+  }
+
+  let purging: Promise<void> | null = null;
+
+  function purge(): Promise<void> {
+    purging ??= purgeRepositories().finally(() => {
+      purging = null;
+    });
+    return purging;
+  }
+
+  async function purgeRepositories(): Promise<void> {
+    await settled();
+    for (const commonDir of store.listCommonDirs()) {
+      if (isEnabled()) return;
+      try {
+        const exists = await access(commonDir).then(
+          () => true,
+          () => false,
+        );
+        // A deleted repository took its refs with it; only the rows remain.
+        if (exists) await removeAllCheckpoints(commonDir);
+        store.deleteCommonDir(commonDir);
+      } catch (err) {
+        logger.warn({ err, commonDir }, "Could not delete turn checkpoints");
+      }
+    }
+  }
+
   const unsubscribe = agents.subscribe(observe, { replayState: false });
+  // A purge cut short by a restart finishes here.
+  if (!isEnabled()) void purge();
 
   return {
     async list(cwd, limit = DEFAULT_LIST_LIMIT) {
-      const repo = await resolveCheckpointRepository(cwd);
+      const repo = isEnabled() ? await resolveCheckpointRepository(cwd) : null;
       return repo ? store.list({ repoRoot: repo.root, limit }) : [];
     },
-    async settled() {
-      while (queues.size > 0) await Promise.all(queues.values());
-    },
+    settled,
+    purge,
     dispose: unsubscribe,
   };
 }

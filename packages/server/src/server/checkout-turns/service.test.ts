@@ -1,5 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -41,6 +48,7 @@ function makeRepo(): string {
 
 interface Harness {
   turns: CheckoutTurns;
+  setEnabled(enabled: boolean): void;
   emit(event: AgentManagerEvent): void;
   startTurn(agentId: string, turnId: string, prompt?: string): void;
   endTurn(agentId: string, turnId: string): void;
@@ -50,6 +58,7 @@ function createHarness(input: {
   agents: Record<string, string>;
   keepPerCheckout?: number;
   database?: DaemonDatabase;
+  enabled?: boolean;
 }): Harness {
   const database =
     input.database ??
@@ -60,6 +69,7 @@ function createHarness(input: {
     });
   if (!input.database) cleanups.push(() => database.close());
   const subscribers = new Set<AgentSubscriber>();
+  let enabled = input.enabled ?? true;
   const turns = createCheckoutTurns({
     store: createCheckoutTurnStore(database),
     agents: {
@@ -73,6 +83,7 @@ function createHarness(input: {
       },
     },
     resolveTitle: async (agentId) => `Title of ${agentId}`,
+    isEnabled: () => enabled,
     logger: createTestLogger(),
     keepPerCheckout: input.keepPerCheckout,
   });
@@ -82,6 +93,9 @@ function createHarness(input: {
   }
   return {
     turns,
+    setEnabled(next) {
+      enabled = next;
+    },
     emit,
     startTurn(agentId, turnId, prompt) {
       emit({
@@ -215,6 +229,77 @@ describe("checkout turns", () => {
       "refs/paseo/checkpoints/a1/t3/end",
       "refs/paseo/checkpoints/a1/t3/start",
     ]);
+  });
+
+  it("switched off, captures nothing and purges checkpoints without touching the user's git state", async () => {
+    const repo = makeRepo();
+    git(repo, "branch", "feature");
+    writeFileSync(join(repo, "tracked.txt"), "stashed\n");
+    git(repo, "stash");
+    writeFileSync(join(repo, "staged.txt"), "staged\n");
+    git(repo, "add", "staged.txt");
+    const harness = createHarness({ agents: { a1: repo } });
+    harness.startTurn("a1", "t1");
+    harness.endTurn("a1", "t1");
+    await harness.turns.settled();
+    const scratch = join(repo, ".git", "paseo-checkpoint-indexes");
+    expect(existsSync(scratch)).toBe(true);
+    const branches = git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/");
+    const stash = git(repo, "stash", "list", "--format=%H");
+    const index = readFileSync(join(repo, ".git", "index"));
+
+    harness.setEnabled(false);
+    harness.startTurn("a1", "t2");
+    harness.endTurn("a1", "t2");
+    await harness.turns.purge();
+
+    expect(git(repo, "for-each-ref", "refs/paseo/")).toBe("");
+    expect(existsSync(scratch)).toBe(false);
+    expect(git(repo, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads/")).toBe(
+      branches,
+    );
+    expect(git(repo, "stash", "list", "--format=%H")).toBe(stash);
+    expect(readFileSync(join(repo, ".git", "index")).equals(index)).toBe(true);
+    harness.setEnabled(true);
+    expect(await harness.turns.list(repo)).toEqual([]);
+  });
+
+  it("finishes the purge at startup while switched off", async () => {
+    const repo = makeRepo();
+    const database = openDaemonDatabase({
+      path: join(tempDir("checkout-turns-home-"), "paseo.db"),
+      modules: [checkoutTurnsSchema],
+      logger: createTestLogger(),
+    });
+    cleanups.push(() => database.close());
+    const first = createHarness({ agents: { a1: repo }, database });
+    first.startTurn("a1", "t1");
+    first.endTurn("a1", "t1");
+    await first.turns.settled();
+    first.turns.dispose();
+
+    const second = createHarness({ agents: { a1: repo }, database, enabled: false });
+    await second.turns.purge();
+    second.setEnabled(true);
+
+    expect(await second.turns.list(repo)).toEqual([]);
+    expect(git(repo, "for-each-ref", "refs/paseo/")).toBe("");
+  });
+
+  it("closes a turn switched off mid-turn without capturing its end", async () => {
+    const repo = makeRepo();
+    const harness = createHarness({ agents: { a1: repo } });
+    harness.startTurn("a1", "t1");
+    await harness.turns.settled();
+    harness.setEnabled(false);
+    harness.endTurn("a1", "t1");
+    await harness.turns.settled();
+    harness.setEnabled(true);
+
+    const [turn] = await harness.turns.list(repo);
+
+    expect(turn!.endedAt).not.toBeNull();
+    expect(turn!.endRev).toBeNull();
   });
 
   it("closes a turn a stopped daemon left running", async () => {

@@ -3692,6 +3692,11 @@ export const en = {
           hint: "Free up memory after an hour of inactivity.",
           info: "Stops the agent's process while keeping its conversation. Send a message to resume.\n\nActive work, pending notifications, and provider safety checks prevent cleanup.",
         },
+        turnCheckpoints: {
+          title: "Turn snapshots",
+          hint: "Records what each agent turn changes for the Changes tab. Turning it off deletes saved snapshots.",
+          info: "Snapshots the checkout when each agent turn starts and ends, so the Changes tab can show Last turn and Turn….\n\nTurning this off stops recording and deletes every saved turn snapshot on this host.",
+        },
       },
       workspaces: {
         unavailable: "Connect to this host to manage workspaces",

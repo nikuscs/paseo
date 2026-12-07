@@ -349,6 +349,16 @@ export async function landBranchSwitches(input: {
   }
 }
 
+/** Deletes every checkpoint ref and scratch index of the repository at `commonDir`. */
+export async function removeAllCheckpoints(commonDir: string): Promise<void> {
+  const refs = await runGitCommand(
+    ["--git-dir", commonDir, "for-each-ref", "--format=%(refname)", "refs/paseo/checkpoints/"],
+    { cwd: commonDir, envOverlay: BASE_ENV },
+  );
+  await deleteCheckpointRefs(commonDir, refs.stdout.split("\n").filter(Boolean));
+  await rm(join(commonDir, SCRATCH_DIRECTORY), { recursive: true, force: true });
+}
+
 /** Deletes checkpoint refs through the common dir, which outlives a removed worktree. */
 export async function deleteCheckpointRefs(commonDir: string, refs: string[]): Promise<void> {
   if (refs.length === 0) return;

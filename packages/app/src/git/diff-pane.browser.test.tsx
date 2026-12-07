@@ -11,6 +11,7 @@ import type { ToastApi } from "@/components/toast-host";
 import { ToastApiProvider } from "@/contexts/toast-context";
 import { DiffDocumentWorkspaceCacheProvider } from "@/git/diff-document/workspace-cache";
 import { ChangesSurface } from "@/git/diff-pane";
+import { daemonConfigQueryKey } from "@/data/daemon-config";
 import {
   checkoutCommitFileDiffQueryKey,
   checkoutCommitsQueryKey,
@@ -690,6 +691,18 @@ describe("diff mode menu", () => {
 
     act(() => byTestId("changes-diff-status-trigger")?.click());
     await expect.poll(() => byTestId("changes-diff-mode-last-commit") !== null).toBe(true);
+    expect(byTestId("changes-diff-mode-last-turn")).toBeNull();
+    expect(byTestId("changes-diff-mode-turn")).toBeNull();
+  });
+  it("hides the turn modes when the host has turn snapshots off", async () => {
+    const queryClient = seedWorkingDiffQueryClient();
+    seedTurnChoices(queryClient);
+    queryClient.setQueryData(daemonConfigQueryKey("srv-1"), { turnCheckpoints: false });
+    renderChangesSurface(queryClient);
+    await expect.poll(() => byTestId("changes-diff-status-trigger") !== null).toBe(true);
+
+    act(() => byTestId("changes-diff-status-trigger")?.click());
+    await expect.poll(() => byTestId("changes-diff-mode-uncommitted") !== null).toBe(true);
     expect(byTestId("changes-diff-mode-last-turn")).toBeNull();
     expect(byTestId("changes-diff-mode-turn")).toBeNull();
   });
