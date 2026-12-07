@@ -21,6 +21,7 @@ import { runGitCommand } from "../../utils/run-git-command.js";
  */
 const SCRATCH_DIRECTORY = "paseo-checkpoint-indexes";
 const SCRATCH_IDLE_MS = 14 * 24 * 60 * 60 * 1000;
+const REFLOG_SCAN_LIMIT = 50;
 
 // The scratch index must never share state with the real one: no fsmonitor daemon answers, no
 // split index whose shared file another writer could expire, no sparse index, and no
@@ -256,6 +257,92 @@ export async function captureCheckpoint(input: {
     const meta: ScratchMeta = { head: repo.head, fingerprint, tree };
     await writeFile(join(directory, "meta.json"), JSON.stringify(meta));
     await pruneIdleScratch(directory);
+    return commit;
+  } finally {
+    await rm(index, { force: true });
+  }
+}
+
+interface HeadMove {
+  to: string;
+  at: number;
+  reason: string;
+}
+
+interface HeadSwitch {
+  from: string;
+  to: string;
+}
+
+async function readHeadMoves(repo: CheckpointRepository): Promise<HeadMove[]> {
+  const log = await git(
+    [
+      "-c",
+      "log.showSignature=false",
+      "log",
+      "--walk-reflogs",
+      `-n${REFLOG_SCAN_LIMIT}`,
+      "--date=unix",
+      "--format=%H %gd %gs",
+      "HEAD",
+      "--",
+    ],
+    repo.root,
+  );
+  return log.stdout.split("\n").flatMap((line) => {
+    const match = /^([0-9a-f]+) HEAD@\{(\d+)\} (.*)$/.exec(line);
+    return match ? [{ to: match[1]!, at: Number(match[2]), reason: match[3]! }] : [];
+  });
+}
+
+/**
+ * Switching branches rewrites files the agent never wrote. When HEAD's reflog shows a checkout
+ * since the turn started, commits the start checkpoint with each switch's file changes applied,
+ * parented on the commit the switch landed on, so the turn's diff shows only the agent's edits.
+ * Returns that commit, or null when no switch happened.
+ */
+export async function landBranchSwitches(input: {
+  repo: CheckpointRepository;
+  startCommit: string;
+  startHead: string | null;
+  startedAt: Date;
+  ref: string;
+}): Promise<string | null> {
+  const { repo, startCommit, startHead, ref } = input;
+  if (!repo.head || repo.head === startHead) return null;
+  const since = Math.floor(input.startedAt.getTime() / 1000);
+  const moves = await readHeadMoves(repo);
+  const switches: HeadSwitch[] = [];
+  for (const [index, move] of moves.entries()) {
+    const from = moves[index + 1]?.to;
+    if (move.at < since || !move.reason.startsWith("checkout: moving from ")) continue;
+    if (from && from !== move.to) switches.unshift({ from, to: move.to });
+  }
+  const landedOn = switches.at(-1)?.to;
+  if (!landedOn) return null;
+
+  const index = join(repo.commonDir, `paseo-checkpoint-switch-${randomUUID()}`);
+  try {
+    await git([...INDEX_CONFIG, "read-tree", startCommit], repo.root, { index });
+    for (const { from, to } of switches) {
+      const changes = await git(["diff-tree", "-z", "-r", "--no-renames", from, to], repo.root);
+      const fields = changes.stdout.split("\0");
+      const entries: string[] = [];
+      for (let field = 0; field + 1 < fields.length; field += 2) {
+        const [oldMode, newMode = "", , newOid = ""] = fields[field]!.slice(1).split(" ");
+        // A switch leaves a submodule's own checkout where it was.
+        if (oldMode === "160000" || newMode === "160000") continue;
+        entries.push(`${newMode} ${newOid}\t${fields[field + 1]}\0`);
+      }
+      if (entries.length === 0) continue;
+      await git([...INDEX_CONFIG, "update-index", "-z", "--index-info"], repo.root, {
+        index,
+        input: entries.join(""),
+      });
+    }
+    const tree = await git([...INDEX_CONFIG, "write-tree"], repo.root, { index });
+    const commit = await commitTree(repo, tree.stdout.trim(), [landedOn, startCommit]);
+    await git(["update-ref", ref, commit], repo.root);
     return commit;
   } finally {
     await rm(index, { force: true });

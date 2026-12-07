@@ -240,6 +240,8 @@ end checkpoint commits; the commits themselves live in the repository under
   `.gitignore` rebuilds or resets it.
 - **Failure.** Captures run after the turn starts and ends, one at a time per agent, and never
   block or fail the turn. A failed capture is logged and the turn goes unrecorded.
+- **Branch switches.** When HEAD's reflog shows a checkout during the turn, the start checkpoint is
+  rewritten with the switch applied, so the turn's diff shows only the agent's edits.
 - **Pruning.** Each checkout keeps its newest 50 turns; older rows go with their refs. Scratch
   indexes idle for 14 days are deleted. Rows of a removed worktree stay until that root records a
   turn again.

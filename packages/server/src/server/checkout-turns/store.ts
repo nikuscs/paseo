@@ -56,6 +56,8 @@ export interface EndedTurn {
   agentTitle: string | null;
   prompt: string | null;
   endedAt: string;
+  /** Replaces the start checkpoint when a branch switch was folded into it. */
+  startCommit: string;
   endCommit: string | null;
 }
 
@@ -118,11 +120,12 @@ export function createCheckoutTurnStore(database: DaemonDatabase): CheckoutTurnS
       database.write((sql) =>
         sql.run(
           "UPDATE checkout_turns SET agent_title = COALESCE(?, agent_title), " +
-            "prompt = COALESCE(?, prompt), ended_at = ?, end_commit = ? " +
+            "prompt = COALESCE(?, prompt), ended_at = ?, start_commit = ?, end_commit = ? " +
             "WHERE agent_id = ? AND turn_id = ?",
           cleanText(turn.agentTitle),
           cleanText(turn.prompt),
           turn.endedAt,
+          turn.startCommit,
           turn.endCommit,
           turn.agentId,
           turn.turnId,

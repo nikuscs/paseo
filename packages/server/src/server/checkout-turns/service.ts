@@ -5,6 +5,7 @@ import { getAgentStreamEventTurnId } from "../agent/agent-sdk-types.js";
 import {
   captureCheckpoint,
   deleteCheckpointRefs,
+  landBranchSwitches,
   resolveCheckpointRepository,
   type CheckpointRepository,
 } from "./capture.js";
@@ -134,12 +135,22 @@ export function createCheckoutTurns(options: CheckoutTurnsOptions): CheckoutTurn
     const endedAt = timestamp ?? new Date().toISOString();
     enqueue(agentId, async () => {
       if (!turn.start) return;
-      const repo = await resolveCheckpointRepository(turn.start.repo.root);
+      const startRepo = turn.start.repo;
+      const repo = await resolveCheckpointRepository(startRepo.root);
       const endCommit = repo
         ? await captureCheckpoint({
             repo,
             scope: agentId,
             ref: checkpointRef({ agentId, turnId, side: "end" }),
+          })
+        : null;
+      const landed = repo
+        ? await landBranchSwitches({
+            repo,
+            startCommit: turn.start.commit,
+            startHead: startRepo.head,
+            startedAt: turn.startedAt,
+            ref: checkpointRef({ agentId, turnId, side: "start" }),
           })
         : null;
       store.end({
@@ -148,6 +159,7 @@ export function createCheckoutTurns(options: CheckoutTurnsOptions): CheckoutTurn
         agentTitle: await resolveTitle(agentId),
         prompt: turn.prompt,
         endedAt,
+        startCommit: landed ?? turn.start.commit,
         endCommit,
       });
     });

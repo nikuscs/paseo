@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   captureCheckpoint,
+  landBranchSwitches,
   resolveCheckpointRepository,
   scratchDirectory,
   type CheckpointRepository,
@@ -116,6 +117,65 @@ describe("turn checkpoint capture", () => {
       );
     }
     expect(existsSync(join(directory, "index"))).toBe(true);
+  });
+
+  it("folds a branch switch during the turn into its start checkpoint", async () => {
+    const repo = makeRepo();
+    git(repo, "checkout", "-q", "-b", "other");
+    writeFileSync(join(repo, "other.txt"), "from the other branch\n");
+    git(repo, "add", ".");
+    git(repo, "-c", "commit.gpgsign=false", "commit", "-m", "other work");
+    git(repo, "checkout", "-q", "main");
+    const startRepo = await repoAt(repo);
+    const startedAt = new Date(Date.now() - 1000);
+    const start = await captureCheckpoint({
+      repo: startRepo,
+      scope: "a",
+      ref: "refs/paseo/t/start",
+    });
+
+    writeFileSync(join(repo, "agent.txt"), "agent edit\n");
+    git(repo, "checkout", "-q", "other");
+    const endRepo = await repoAt(repo);
+    const end = await captureCheckpoint({ repo: endRepo, scope: "a", ref: "refs/paseo/t/end" });
+    const landed = await landBranchSwitches({
+      repo: endRepo,
+      startCommit: start,
+      startHead: startRepo.head,
+      startedAt,
+      ref: "refs/paseo/t/start",
+    });
+
+    expect(git(repo, "diff", "--name-only", start, end).split("\n")).toEqual([
+      "agent.txt",
+      "other.txt",
+    ]);
+    expect(landed).not.toBeNull();
+    expect(git(repo, "diff", "--name-only", landed!, end)).toBe("agent.txt");
+    expect(git(repo, "rev-parse", "refs/paseo/t/start")).toBe(landed);
+  });
+
+  it("returns no switch when the turn only committed", async () => {
+    const repo = makeRepo();
+    const startRepo = await repoAt(repo);
+    const start = await captureCheckpoint({
+      repo: startRepo,
+      scope: "a",
+      ref: "refs/paseo/c/start",
+    });
+    writeFileSync(join(repo, "agent.txt"), "agent edit\n");
+    git(repo, "add", ".");
+    git(repo, "-c", "commit.gpgsign=false", "commit", "-m", "agent commit");
+
+    const landed = await landBranchSwitches({
+      repo: await repoAt(repo),
+      startCommit: start,
+      startHead: startRepo.head,
+      startedAt: new Date(Date.now() - 1000),
+      ref: "refs/paseo/c/start",
+    });
+
+    expect(landed).toBeNull();
   });
 
   it("captures a checkout with a submodule as its gitlink", async () => {
