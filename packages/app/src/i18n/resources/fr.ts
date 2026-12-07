@@ -990,6 +990,7 @@ export const fr: TranslationResources = {
           success: "Pull et push effectués",
         },
         viewPr: "Voir la PR",
+        viewBranch: "Voir la branche",
         createPr: {
           label: "Créer une PR",
           pending: "Création de la PR…",

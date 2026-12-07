@@ -981,6 +981,7 @@ export const ko: TranslationResources = {
           success: "가져온 뒤 푸시됨",
         },
         viewPr: "PR 보기",
+        viewBranch: "브랜치 보기",
         viewPr_mr: "MR 보기",
         createPr: {
           label: "PR 생성",

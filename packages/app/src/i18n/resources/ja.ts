@@ -985,6 +985,7 @@ export const ja: TranslationResources = {
           success: "プルしてプッシュしました",
         },
         viewPr: "PRを表示",
+        viewBranch: "ブランチを表示",
         createPr: {
           label: "PRを作成",
           pending: "PRを作成中...",

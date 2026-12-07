@@ -989,6 +989,7 @@ export const es: TranslationResources = {
           success: "Tirado y empujado",
         },
         viewPr: "VerPR",
+        viewBranch: "Ver rama",
         createPr: {
           label: "CrearPR",
           pending: "CreandoPR...",

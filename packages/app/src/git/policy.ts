@@ -25,6 +25,7 @@ export type GitActionId =
   | "disable-pr-auto-merge"
   | "merge-branch"
   | "merge-from-base"
+  | "view-branch"
   | "archive-workspace";
 
 export interface GitAction {
@@ -189,6 +190,8 @@ export interface BuildGitActionsInput extends SyncRemotes {
   behindOfOrigin: number | null;
   shouldPromoteArchive: boolean;
   shipDefault: "merge" | "pr";
+  /** The branch's page on the forge, or null when the forge has no web URLs for it. */
+  branchUrl: string | null;
   runtime: Record<GitActionId, GitActionRuntimeState>;
 }
 
@@ -394,6 +397,18 @@ export function buildGitActions(input: BuildGitActionsInput): GitActions {
     handler: input.runtime["merge-from-base"].handler,
   });
 
+  allActions.set("view-branch", {
+    id: "view-branch",
+    label: i18n.t("workspace.git.actions.viewBranch"),
+    pendingLabel: i18n.t("workspace.git.actions.viewBranch"),
+    successLabel: i18n.t("workspace.git.actions.viewBranch"),
+    disabled: input.runtime["view-branch"].disabled,
+    status: input.runtime["view-branch"].status,
+    icon: input.runtime["view-branch"].icon,
+    startsGroup: false,
+    handler: input.runtime["view-branch"].handler,
+  });
+
   allActions.set("archive-workspace", {
     id: "archive-workspace",
     label: i18n.t("workspace.git.actions.archive.label"),
@@ -412,6 +427,10 @@ export function buildGitActions(input: BuildGitActionsInput): GitActions {
   const secondaryIds = [...REMOTE_ACTION_IDS];
   if (!input.isOnBaseBranch) {
     secondaryIds.push(...getFeatureActionIds(input));
+  }
+  // Only a pushed branch has a page on the forge.
+  if (input.branchUrl && input.upstream === "tracked") {
+    secondaryIds.push("view-branch");
   }
   secondaryIds.push("archive-workspace");
 

@@ -978,6 +978,7 @@ export const en = {
           success: "Pulled and pushed",
         },
         viewPr: "View PR",
+        viewBranch: "View branch",
         viewPr_mr: "View MR",
         createPr: {
           label: "Create PR",

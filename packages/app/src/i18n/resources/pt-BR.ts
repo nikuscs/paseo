@@ -985,6 +985,7 @@ export const ptBR: TranslationResources = {
           success: "Pull e push concluídos",
         },
         viewPr: "Ver PR",
+        viewBranch: "Ver branch",
         createPr: {
           label: "Criar PR",
           pending: "Criando PR...",

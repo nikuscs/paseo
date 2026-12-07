@@ -990,6 +990,7 @@ export const ru: TranslationResources = {
           success: "Изменения получены и отправлены",
         },
         viewPr: "Посмотреть PR",
+        viewBranch: "Посмотреть ветку",
         createPr: {
           label: "Создать PR",
           pending: "Создание PR...",

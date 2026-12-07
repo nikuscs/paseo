@@ -981,6 +981,7 @@ export const ar: TranslationResources = {
           success: "سحبت ودفعت",
         },
         viewPr: "عرض PR",
+        viewBranch: "عرض الفرع",
         createPr: {
           label: "إنشاء PR",
           pending: "إنشاء PR...",

@@ -93,6 +93,7 @@ function createInput(
     behindOfOrigin: 0,
     shouldPromoteArchive: false,
     shipDefault: "pr",
+    branchUrl: null,
     runtime: {
       commit: {
         disabled: false,
@@ -164,6 +165,11 @@ function createInput(
         status: "idle",
         handler: () => undefined,
       },
+      "view-branch": {
+        disabled: false,
+        status: "idle",
+        handler: () => undefined,
+      },
       "archive-workspace": {
         disabled: false,
         status: "idle",
@@ -183,6 +189,34 @@ function pullAndPushActionOf(actions: ReturnType<typeof buildGitActions>) {
 }
 
 describe("git-actions-policy", () => {
+  it("offers View branch before Archive once the branch is pushed", () => {
+    const actions = buildGitActions(
+      createInput({
+        hasRemote: true,
+        isOnBaseBranch: false,
+        branchUrl: "https://github.com/acme/app/tree/feature",
+      }),
+    );
+    const ids = actions.secondary.map((action) => action.id);
+
+    expect(ids.slice(-2)).toEqual(["view-branch", "archive-workspace"]);
+    expect(actions.secondary.find((action) => action.id === "view-branch")?.label).toBe(
+      "View branch",
+    );
+  });
+
+  it("hides View branch for an unpushed branch or a forge without web URLs", () => {
+    const branchUrl = "https://github.com/acme/app/tree/feature";
+    const ids = (overrides: Parameters<typeof createInput>[0]) =>
+      buildGitActions(createInput({ hasRemote: true, ...overrides })).secondary.map(
+        (action) => action.id,
+      );
+
+    expect(ids({ branchUrl, upstream: "none" })).not.toContain("view-branch");
+    expect(ids({ branchUrl, upstream: "gone" })).not.toContain("view-branch");
+    expect(ids({ branchUrl: null })).not.toContain("view-branch");
+  });
+
   afterEach(async () => {
     await i18n.changeLanguage("en");
   });

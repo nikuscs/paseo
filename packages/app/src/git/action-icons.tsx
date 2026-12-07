@@ -2,6 +2,7 @@ import { withUnistyles } from "react-native-unistyles";
 import Archive from "lucide-react-native/icons/archive";
 import ArrowDownUp from "lucide-react-native/icons/arrow-down-up";
 import Download from "lucide-react-native/icons/download";
+import GitBranch from "lucide-react-native/icons/git-branch";
 import GitCommitHorizontal from "lucide-react-native/icons/git-commit-horizontal";
 import GitMerge from "lucide-react-native/icons/git-merge";
 import RefreshCcw from "lucide-react-native/icons/refresh-ccw";
@@ -15,6 +16,7 @@ const ThemedArrowDownUp = withUnistyles(ArrowDownUp);
 const ThemedGitMerge = withUnistyles(GitMerge);
 const ThemedRefreshCcw = withUnistyles(RefreshCcw);
 const ThemedArchive = withUnistyles(Archive);
+const ThemedGitBranch = withUnistyles(GitBranch);
 
 const mutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
 
@@ -26,4 +28,5 @@ export const GIT_ACTION_ICONS = {
   merge: <ThemedGitMerge size={16} uniProps={mutedColorMapping} />,
   mergeFromBase: <ThemedRefreshCcw size={16} uniProps={mutedColorMapping} />,
   archive: <ThemedArchive size={16} uniProps={mutedColorMapping} />,
+  viewBranch: <ThemedGitBranch size={16} uniProps={mutedColorMapping} />,
 };

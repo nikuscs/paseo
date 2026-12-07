@@ -6,6 +6,7 @@ import { z } from "zod";
 import { useTranslation } from "react-i18next";
 import type { Theme } from "@/styles/theme";
 import { getForgePresentation, type Forge } from "@/git/forge";
+import type { ForgeBranchTreeUrlInput } from "@/git/forge-url";
 import { ForgeBrandIcon, getForgeBrandColorMapping } from "@/git/forge-icon";
 import { type CheckoutGitActionStatus, useCheckoutGitActionsStore } from "@/git/actions-store";
 import { type CheckoutStatusPayload, useCheckoutStatusQuery } from "@/git/use-status-query";
@@ -78,6 +79,24 @@ function renderForgePrIcon(forge: Forge): ReactElement {
 
 function forgeVocabulary(forge: Forge): { context: "mr" | undefined } {
   return { context: getForgePresentation(forge).changeRequestContext };
+}
+
+/** The checked-out branch's page on the forge, or null when the forge has no web URLs. */
+function useForgeBranchUrl(
+  forge: Forge,
+  gitStatus: {
+    remoteUrl?: string | null;
+    forgeWeb?: ForgeBranchTreeUrlInput["forgeWeb"];
+    currentBranch?: string | null;
+  } | null,
+): string | null {
+  const remoteUrl = gitStatus?.remoteUrl;
+  const forgeWeb = gitStatus?.forgeWeb;
+  const branch = gitStatus?.currentBranch;
+  return useMemo(
+    () => getForgePresentation(forge).buildBranchTreeUrl?.({ remoteUrl, forgeWeb, branch }) ?? null,
+    [forge, remoteUrl, forgeWeb, branch],
+  );
 }
 
 function openURLInNewTab(url: string): void {
@@ -206,6 +225,7 @@ interface UseGitActionsInput {
     merge: ReactElement;
     mergeFromBase: ReactElement;
     archive: ReactElement;
+    viewBranch: ReactElement;
   };
 }
 
@@ -324,6 +344,10 @@ export function useGitActions({
     enabled: isGit,
   });
   const prIcon = useMemo(() => renderForgePrIcon(forge), [forge]);
+  const branchUrl = useForgeBranchUrl(forge, gitStatus);
+  const handleViewBranch = useCallback(() => {
+    if (branchUrl) openURLInNewTab(branchUrl);
+  }, [branchUrl]);
   const baseRefLabel = useMemo(
     () => formatBaseRefLabel(baseRef, t("workspace.git.diff.base")),
     [baseRef, t],
@@ -696,6 +720,7 @@ export function useGitActions({
       behindOfOrigin,
       shouldPromoteArchive,
       shipDefault,
+      branchUrl,
       runtime: {
         commit: {
           disabled: isActionDisabled(actionsDisabled, commitStatus),
@@ -781,6 +806,12 @@ export function useGitActions({
           icon: icons.mergeFromBase,
           handler: handleMergeFromBase,
         },
+        "view-branch": {
+          disabled: !branchUrl,
+          status: "idle",
+          icon: icons.viewBranch,
+          handler: handleViewBranch,
+        },
         "archive-workspace": {
           disabled: !archiveController.canArchive || archiveController.isArchiving,
           status: archiveController.showArchiveIndicator ? "pending" : "idle",
@@ -816,6 +847,8 @@ export function useGitActions({
     shipDefault,
     baseRefLabel,
     shouldPromoteArchive,
+    branchUrl,
+    handleViewBranch,
     actionsDisabled,
     commitStatus,
     pullStatus,
@@ -1014,6 +1047,12 @@ function getTranslatedGitActionLabels(
         label: t("workspace.git.actions.mergeFromBase.label", { baseRef: baseRefLabel }),
         pendingLabel: t("workspace.git.actions.mergeFromBase.pending"),
         successLabel: t("workspace.git.actions.mergeFromBase.success"),
+      };
+    case "view-branch":
+      return {
+        label: t("workspace.git.actions.viewBranch"),
+        pendingLabel: t("workspace.git.actions.viewBranch"),
+        successLabel: t("workspace.git.actions.viewBranch"),
       };
     case "archive-workspace":
       return {

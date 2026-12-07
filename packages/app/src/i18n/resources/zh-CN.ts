@@ -977,6 +977,7 @@ export const zhCN: TranslationResources = {
           success: "已 pull 并 push",
         },
         viewPr: "查看 PR",
+        viewBranch: "查看分支",
         createPr: {
           label: "创建 PR",
           pending: "正在创建 PR...",
