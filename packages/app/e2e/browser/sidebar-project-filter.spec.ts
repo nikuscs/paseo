@@ -5,6 +5,7 @@ import { seedWorkspace } from "../support/helpers/seed-client";
 import { getServerId } from "../support/helpers/server-id";
 import {
   closeSidebarDisplayPreferences,
+  openSidebarDisplayPage,
   openSidebarProjectFilter,
   pinWorkspaceFromSidebar,
   selectAllProjectsFilter,
@@ -34,9 +35,13 @@ test.describe("Sidebar project filter", () => {
         /^Grouping/,
         /^Sort/,
         /^Title/,
+        /^Density/,
+        "Row dividers",
         "Show",
         "Project",
         "Show background",
+        "Collapse all",
+        "Expand all",
       ]);
       await closeSidebarDisplayPreferences(page);
 
@@ -112,6 +117,65 @@ test.describe("Sidebar project filter", () => {
       await expect(
         page.getByTestId(`sidebar-workspace-row-${serverId}:${beta.workspaceId}`),
       ).toBeVisible({ timeout: 15_000 });
+    } finally {
+      await beta.cleanup();
+      await alpha.cleanup();
+    }
+  });
+
+  test("draws a soft divider between the rows of one list once Row dividers is on", async ({
+    page,
+  }) => {
+    const alpha = await seedWorkspace({ repoPrefix: "row-divider-alpha-", title: "Alpha work" });
+    const beta = await seedWorkspace({ repoPrefix: "row-divider-beta-", title: "Beta work" });
+    const serverId = getServerId();
+    const alphaRow = page.getByTestId(`sidebar-workspace-row-${serverId}:${alpha.workspaceId}`);
+    const betaRow = page.getByTestId(`sidebar-workspace-row-${serverId}:${beta.workspaceId}`);
+    const dividers = page.getByTestId("sidebar-row-divider");
+
+    try {
+      await gotoAppShell(page);
+      await expect(alphaRow).toBeVisible({ timeout: 30_000 });
+      await expect(betaRow).toBeVisible({ timeout: 30_000 });
+
+      // One status group holds both rows, so the second follows the first.
+      await selectSidebarStatusGrouping(page);
+      await closeSidebarDisplayPreferences(page);
+      await expect(alphaRow).toBeVisible({ timeout: 15_000 });
+      await expect(dividers).toHaveCount(0);
+
+      await page.getByTestId("sidebar-display-preferences-menu").click();
+      await page.getByTestId("sidebar-display-row-dividers").click();
+      await closeSidebarDisplayPreferences(page);
+      await expect(dividers).toHaveCount(1);
+
+      // The line sits in the gap between the two rows, clear of both fills, and fades at its ends.
+      const [line, alphaBox, betaBox] = await Promise.all([
+        dividers.boundingBox(),
+        alphaRow.boundingBox(),
+        betaRow.boundingBox(),
+      ]);
+      const [upper, lower] = [alphaBox!, betaBox!].sort((a, b) => a.y - b.y);
+      expect(line!.height).toBe(1);
+      expect(line!.y).toBeGreaterThanOrEqual(upper.y + upper.height);
+      expect(line!.y + line!.height).toBeLessThanOrEqual(lower.y);
+      // It starts under the title, as an iOS list insets its separators.
+      const title = await page
+        .getByTestId(`sidebar-workspace-title-${serverId}:${beta.workspaceId}`)
+        .boundingBox();
+      expect(line!.x).toBe(title!.x);
+      await expect(dividers).toHaveCSS("background-image", /linear-gradient/);
+      await expect(dividers).toHaveCSS("opacity", "0.22");
+
+      // A project's only row follows nothing; the setting survives a cold load.
+      await page.reload();
+      await expect(alphaRow).toBeVisible({ timeout: 30_000 });
+      await expect(dividers).toHaveCount(1);
+      await openSidebarDisplayPage(page, "sidebar-display-grouping");
+      await page.getByTestId("sidebar-grouping-project").click();
+      await closeSidebarDisplayPreferences(page);
+      await expect(alphaRow).toBeVisible({ timeout: 15_000 });
+      await expect(dividers).toHaveCount(0);
     } finally {
       await beta.cleanup();
       await alpha.cleanup();

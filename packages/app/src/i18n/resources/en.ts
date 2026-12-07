@@ -1359,6 +1359,7 @@ export const en = {
     },
     display: {
       showBackground: "Show background",
+      rowDividers: "Row dividers",
       collapseAll: "Collapse all",
       expandAll: "Expand all",
       trigger: "Display preferences",

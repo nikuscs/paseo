@@ -1369,6 +1369,7 @@ export const ru: TranslationResources = {
     },
     display: {
       showBackground: "Показать фоновые пространства",
+      rowDividers: "Разделители строк",
       collapseAll: "Свернуть все",
       expandAll: "Развернуть все",
       trigger: "Настройки отображения",

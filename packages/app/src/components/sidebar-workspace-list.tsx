@@ -36,6 +36,7 @@ import { density, densityIconBox, densityIconProps } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
 import type { SidebarSurfaceBackdrop } from "@/styles/surface-backdrop";
 import type { SidebarRowDensity } from "@/components/sidebar/display-preferences/row-density";
+import { SidebarDividedRow } from "@/components/sidebar/sidebar-row-divider";
 import { sidebarRowMetrics } from "@/components/sidebar/sidebar-row-metrics";
 import { getSidebarRowBackdrop } from "@/components/sidebar/sidebar-row-backdrop";
 import { type GestureType } from "react-native-gesture-handler";
@@ -1731,20 +1732,26 @@ function ProjectBlock({
     ],
   );
 
+  const hasLeadingWorkspace = leadingWorkspace !== null;
   const renderWorkspace = useCallback(
     ({
       item,
+      index,
       drag: workspaceDrag,
       isActive,
       dragHandleProps: workspaceDragHandleProps,
     }: DraggableRenderItemInfo<SidebarWorkspacePlacement>) => {
-      return renderWorkspaceRow(item, {
-        drag: workspaceDrag,
-        isDragging: isActive,
-        dragHandleProps: workspaceDragHandleProps,
-      });
+      return (
+        <SidebarDividedRow follows={!isActive && (index > 0 || hasLeadingWorkspace)}>
+          {renderWorkspaceRow(item, {
+            drag: workspaceDrag,
+            isDragging: isActive,
+            dragHandleProps: workspaceDragHandleProps,
+          })}
+        </SidebarDividedRow>
+      );
     },
-    [renderWorkspaceRow],
+    [hasLeadingWorkspace, renderWorkspaceRow],
   );
 
   const handleWorkspaceDragEnd = useCallback(
@@ -1848,7 +1855,14 @@ function ProjectBlock({
               style={styles.workspaceListContainer}
             >
               {leadingWorkspaceRow}
-              {visibleWorkspaces.map((item) => renderWorkspaceRow(item))}
+              {visibleWorkspaces.map((item, index) => (
+                <SidebarDividedRow
+                  key={item.workspaceKey}
+                  follows={index > 0 || hasLeadingWorkspace}
+                >
+                  {renderWorkspaceRow(item)}
+                </SidebarDividedRow>
+              ))}
             </View>
           )}
           {canToggleWorkspaces ? (
@@ -2583,20 +2597,26 @@ function ProjectModeList({
     ],
   );
 
+  const hasLeadingPinnedChat = leadingPinnedChat !== null;
   const renderPinnedChat = useCallback(
     ({
       item: workspace,
+      index,
       drag,
       isActive,
       dragHandleProps,
     }: DraggableRenderItemInfo<SidebarWorkspacePlacement>) => {
-      return renderPinnedChatRow(workspace, {
-        drag,
-        isDragging: isActive,
-        dragHandleProps,
-      });
+      return (
+        <SidebarDividedRow follows={!isActive && (index > 0 || hasLeadingPinnedChat)}>
+          {renderPinnedChatRow(workspace, {
+            drag,
+            isDragging: isActive,
+            dragHandleProps,
+          })}
+        </SidebarDividedRow>
+      );
     },
-    [renderPinnedChatRow],
+    [hasLeadingPinnedChat, renderPinnedChatRow],
   );
 
   const projectBody =

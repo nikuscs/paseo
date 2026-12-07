@@ -43,6 +43,8 @@ export interface SidebarDisplayPreferences {
   setChecksDisplay: (display: SidebarChecksDisplay) => void;
   rowDensity: SidebarRowDensity;
   setRowDensity: (density: SidebarRowDensity) => void;
+  rowDividers: boolean;
+  toggleRowDividers: () => void;
   recentlyDoneWindowMinutes: SidebarRecentlyDoneWindowMinutes;
   setRecentlyDoneWindowMinutes: (minutes: SidebarRecentlyDoneWindowMinutes) => void;
   trailing: SidebarWorkspaceTrailing;
@@ -92,6 +94,7 @@ export function useSidebarDisplayPreferences(): SidebarDisplayPreferences {
       sidebarRowItems,
       sidebarChecksDisplay,
       sidebarRowDensity,
+      sidebarRowDividers,
       sidebarRecentlyDoneWindowMinutes,
       sidebarPluginRowBadgeItems,
     },
@@ -148,6 +151,10 @@ export function useSidebarDisplayPreferences(): SidebarDisplayPreferences {
     [updateSettings],
   );
 
+  const toggleRowDividers = useCallback(() => {
+    void updateSettings({ sidebarRowDividers: !sidebarRowDividers });
+  }, [updateSettings, sidebarRowDividers]);
+
   const setRecentlyDoneWindowMinutes = useCallback(
     (minutes: SidebarRecentlyDoneWindowMinutes) => {
       void updateSettings({ sidebarRecentlyDoneWindowMinutes: minutes });
@@ -183,6 +190,8 @@ export function useSidebarDisplayPreferences(): SidebarDisplayPreferences {
       setChecksDisplay,
       rowDensity: sidebarRowDensity,
       setRowDensity,
+      rowDividers: sidebarRowDividers,
+      toggleRowDividers,
       recentlyDoneWindowMinutes: sidebarRecentlyDoneWindowMinutes,
       setRecentlyDoneWindowMinutes,
       trailing: sidebarWorkspaceTrailing,
@@ -215,6 +224,8 @@ export function useSidebarDisplayPreferences(): SidebarDisplayPreferences {
       setChecksDisplay,
       sidebarRowDensity,
       setRowDensity,
+      sidebarRowDividers,
+      toggleRowDividers,
       sidebarRecentlyDoneWindowMinutes,
       setRecentlyDoneWindowMinutes,
       sidebarWorkspaceTrailing,

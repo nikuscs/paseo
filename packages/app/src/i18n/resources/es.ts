@@ -1386,6 +1386,7 @@ export const es: TranslationResources = {
     },
     display: {
       showBackground: "Mostrar espacios en segundo plano",
+      rowDividers: "Divisores de filas",
       collapseAll: "Contraer todo",
       expandAll: "Expandir todo",
       trigger: "Preferencias de visualización",

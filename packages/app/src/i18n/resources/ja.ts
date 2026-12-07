@@ -1362,6 +1362,7 @@ export const ja: TranslationResources = {
     },
     display: {
       showBackground: "バックグラウンドを表示",
+      rowDividers: "行の区切り線",
       collapseAll: "すべて折りたたむ",
       expandAll: "すべて展開",
       trigger: "表示設定",
