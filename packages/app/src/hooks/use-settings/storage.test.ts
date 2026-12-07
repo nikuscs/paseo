@@ -927,6 +927,27 @@ describe("appearance settings", () => {
     expect((await loadAppSettingsFromStorage(deps)).sidebarRowDensity).toBe(density);
   });
 
+  it("keeps sidebar row dividers off until they are turned on, and round-trips them", async () => {
+    const deps = makeDeps();
+    const queryClient = new QueryClient();
+
+    expect((await loadAppSettingsFromStorage(deps)).sidebarRowDividers).toBe(false);
+
+    await saveAppSettings({ queryClient, updates: { sidebarRowDividers: true }, deps });
+
+    expect((await loadAppSettingsFromStorage(deps)).sidebarRowDividers).toBe(true);
+  });
+
+  it("turns sidebar row dividers off when the stored value is not a boolean", async () => {
+    const deps = makeDeps({
+      storage: createInMemoryKeyValueStorage({
+        [APP_SETTINGS_KEY]: JSON.stringify({ sidebarRowDividers: "yes" }),
+      }),
+    });
+
+    expect((await loadAppSettingsFromStorage(deps)).sidebarRowDividers).toBe(false);
+  });
+
   it("clears a stored row density that is not one of the known ones", async () => {
     const deps = makeDeps({
       storage: createInMemoryKeyValueStorage({

@@ -72,6 +72,7 @@ import {
 import { SidebarSectionHeader } from "@/components/sidebar/sidebar-section-header";
 import { useSidebarRowDensity } from "@/components/sidebar/display-preferences/model";
 import type { SidebarRowDensity } from "@/components/sidebar/display-preferences/row-density";
+import { SidebarDividedRow } from "@/components/sidebar/sidebar-row-divider";
 import { sidebarRowMetrics } from "@/components/sidebar/sidebar-row-metrics";
 import { SidebarGroupToggleRow } from "@/components/sidebar/sidebar-group-toggle-row";
 import { selectSidebarGroupVisibility } from "@/components/sidebar/sidebar-group-visibility";
@@ -277,19 +278,24 @@ export function SidebarStatusWorkspaceList({
       supportsPinningByServerId,
     ],
   );
+  const hasLeadingPinnedWorkspace = leadingPinnedWorkspace !== null;
   const renderPinnedWorkspace = useCallback(
     ({
       item: workspace,
+      index,
       drag,
       isActive,
       dragHandleProps,
-    }: DraggableRenderItemInfo<SidebarWorkspaceEntry>) =>
-      renderPinnedWorkspaceRow(workspace, {
-        drag,
-        isDragging: isActive,
-        dragHandleProps,
-      }),
-    [renderPinnedWorkspaceRow],
+    }: DraggableRenderItemInfo<SidebarWorkspaceEntry>) => (
+      <SidebarDividedRow follows={!isActive && (index > 0 || hasLeadingPinnedWorkspace)}>
+        {renderPinnedWorkspaceRow(workspace, {
+          drag,
+          isDragging: isActive,
+          dragHandleProps,
+        })}
+      </SidebarDividedRow>
+    ),
+    [hasLeadingPinnedWorkspace, renderPinnedWorkspaceRow],
   );
   const content = (
     <>
@@ -496,7 +502,15 @@ function StatusGroupRows({
           testID={`sidebar-status-group-rows-${group.key}`}
         >
           {leadingWorkspace ? renderWorkspaceRow(leadingWorkspace) : null}
-          {visibleWorkspaces.map(renderWorkspaceRow)}
+          {visibleWorkspaces.map((workspace, index) => (
+            <SidebarDividedRow
+              key={workspace.workspaceKey}
+              follows={index > 0 || leadingWorkspace !== null}
+              indented
+            >
+              {renderWorkspaceRow(workspace)}
+            </SidebarDividedRow>
+          ))}
           {canToggleWorkspaces ? (
             <SidebarGroupToggleRow
               expanded={workspacesExpanded}

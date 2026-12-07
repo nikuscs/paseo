@@ -1355,6 +1355,7 @@ export const ko: TranslationResources = {
     },
     display: {
       showBackground: "백그라운드 표시",
+      rowDividers: "행 구분선",
       collapseAll: "모두 축소",
       expandAll: "모두 확장",
       trigger: "표시 설정",

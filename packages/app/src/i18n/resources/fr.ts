@@ -1378,6 +1378,7 @@ export const fr: TranslationResources = {
     },
     display: {
       showBackground: "Afficher les espaces en arrière-plan",
+      rowDividers: "Séparateurs de lignes",
       collapseAll: "Tout replier",
       expandAll: "Tout déplier",
       trigger: "Préférences d’affichage",

@@ -456,6 +456,14 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
           >
             {t("sidebar.display.density.label")}
           </MenuSubTrigger>
+          <MenuItem
+            selected={preferences.rowDividers}
+            closeOnSelect={false}
+            onSelect={preferences.toggleRowDividers}
+            testID="sidebar-display-row-dividers"
+          >
+            {t("sidebar.display.rowDividers")}
+          </MenuItem>
           <MenuSubTrigger id="show" testID="sidebar-display-show">
             {t("sidebar.display.show.label")}
           </MenuSubTrigger>

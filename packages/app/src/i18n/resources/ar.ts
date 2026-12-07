@@ -1352,6 +1352,7 @@ export const ar: TranslationResources = {
     },
     display: {
       showBackground: "إظهار مساحات العمل في الخلفية",
+      rowDividers: "فواصل الصفوف",
       collapseAll: "طي الكل",
       expandAll: "توسيع الكل",
       trigger: "تفضيلات العرض",
