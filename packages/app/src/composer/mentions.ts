@@ -66,48 +66,15 @@ export interface TriggerMentionRange {
   query: string;
 }
 
-const INVALID_QUERY_CHARS = /[\s"'<>#$]/;
+const INVALID_QUERY_CHARS = /[\r\n"'<>#$]/;
 const STARTS_WITH_LETTER = /^\p{L}/u;
-
-/**
- * Finds a `<trigger>query` token that ends at the cursor, such as `$paseo`.
- * The trigger must start a word and be followed by a letter, so `$5` and `a$b` never open a menu. The query ends at the first space. `allowEmptyQuery`
- * also opens on the bare trigger, for menus worth browsing before typing.
- */
-function findActiveTriggerMention(input: {
-  text: string;
-  cursorIndex: number;
-  trigger: string;
-  allowEmptyQuery?: boolean;
-}): TriggerMentionRange | null {
-  const clampedCursor = Math.max(0, Math.min(input.cursorIndex, input.text.length));
-  const beforeCursor = input.text.slice(0, clampedCursor);
-
-  for (
-    let index = beforeCursor.lastIndexOf(input.trigger);
-    index >= 0;
-    index = index === 0 ? -1 : beforeCursor.lastIndexOf(input.trigger, index - 1)
-  ) {
-    const previousCharacter = index > 0 ? input.text[index - 1] : "";
-    if (previousCharacter && !/\s/.test(previousCharacter)) continue;
-
-    const query = beforeCursor.slice(index + input.trigger.length);
-    const isBareTrigger = query.length === 0 && input.allowEmptyQuery === true;
-    if (!isBareTrigger && !STARTS_WITH_LETTER.test(query)) continue;
-    if (INVALID_QUERY_CHARS.test(query)) continue;
-
-    return { start: index, end: clampedCursor, query };
-  }
-
-  return null;
-}
 
 function compactSearchText(value: string): string {
   return value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
 /**
- * The query ends at the first space, so `opus5.5med` has to reach "Opus 5.5 Medium": compare
+ * A query typed without spaces, `opus5.5med`, has to reach "Opus 5.5 Medium": compare
  * with spaces and punctuation dropped. Only fields that contain the whole compacted query
  * count; a letter-by-letter match across a long title is noise.
  */
@@ -411,13 +378,25 @@ export interface MentionableProject {
   projectRootPath: string;
 }
 
-/** Finds an active `$agent` or `$project` trigger at the cursor. */
+/**
+ * Finds the `$query` token that ends at the cursor, such as `$paseo` or `$fix login`.
+ * The `$` must start a word and be followed by a letter, so `$5` and `a$b` never open a menu.
+ * The query runs on across spaces to the cursor, never across a line; the menu decides whether
+ * anything still matches. A bare `$` opens too, to list the latest agents and every project.
+ */
 export function findActiveAgentMention(input: {
   text: string;
   cursorIndex: number;
 }): TriggerMentionRange | null {
-  // A bare `$` lists the latest agents and every project.
-  return findActiveTriggerMention({ ...input, trigger: "$", allowEmptyQuery: true });
+  const end = Math.max(0, Math.min(input.cursorIndex, input.text.length));
+  const beforeCursor = input.text.slice(0, end);
+  const start = beforeCursor.lastIndexOf("$");
+  if (start < 0) return null;
+  if (start > 0 && !/\s/.test(input.text[start - 1])) return null;
+  const query = beforeCursor.slice(start + 1);
+  if (query.length > 0 && !STARTS_WITH_LETTER.test(query)) return null;
+  if (INVALID_QUERY_CHARS.test(query)) return null;
+  return { start, end, query };
 }
 
 function projectName(project: MentionableProject): string {
@@ -670,6 +649,21 @@ function detailFieldsOf(entry: AgentMentionEntry): string[] {
   return fields.filter((field): field is string => Boolean(field));
 }
 
+/** A multi-word query reads like the name does: its words appear in it in that order. */
+function wordsInOrder(query: string, fields: string[]): boolean {
+  const words = query.split(/\s+/).filter(Boolean).map(compactSearchText);
+  if (words.length < 2) return true;
+  return fields.some((field) => {
+    const name = compactSearchText(field);
+    let from = 0;
+    return words.every((word) => {
+      const at = name.indexOf(word, from);
+      from = at + word.length;
+      return at >= 0;
+    });
+  });
+}
+
 /**
  * Name matches rank above matches that only hit the second line: `$b` should find `blog`
  * before agents whose workspace happens to be called "Bot".
@@ -681,7 +675,8 @@ function rankByQuery(
 ): AgentMentionEntry[] {
   const scored: Array<{ entry: AgentMentionEntry; tier: number; score: MatchScore }> = [];
   for (const entry of entries) {
-    const labelScore = scoreFields(query, nameFieldsOf(entry));
+    const nameFields = nameFieldsOf(entry);
+    const labelScore = wordsInOrder(query, nameFields) ? scoreFields(query, nameFields) : null;
     if (labelScore) {
       scored.push({ entry, tier: 0, score: labelScore });
       continue;
@@ -779,5 +774,6 @@ function rankAgentMentionEntries(
     return [...agents, ...projects, ...profiles];
   }
   // Workspaces match on their own name only: every "main" lists its project in the description.
-  return rankByQuery(entries, normalizedQuery, detailFieldsOf);
+  // Past the first space only names count, so prose like `$paseo is great` lists nothing.
+  return rankByQuery(entries, normalizedQuery, /\s/.test(query) ? () => [] : detailFieldsOf);
 }

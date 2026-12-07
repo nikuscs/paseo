@@ -668,6 +668,50 @@ test.describe("Composer autocomplete", () => {
     }
   });
 
+  test("continues a $ search across spaces and lets go of it once nothing matches", async ({
+    page,
+  }) => {
+    await installListCommandsStub(page, () => ({
+      commands: [
+        { name: "review", description: "Review changes", argumentHint: "", kind: "skill" },
+      ],
+      error: null,
+    }));
+    const { alpha, beta } = await seedDollarMenuWorkspaces();
+    try {
+      await openAgentRoute(page, alpha);
+      await expectComposerVisible(page);
+      const input = composerLocator(page);
+      const popover = page.getByTestId("composer-autocomplete-popover");
+
+      await fillComposerDraft(page, "$Alpha hel");
+      await expect(popover.getByText("Alpha helper", { exact: true })).toBeVisible({
+        timeout: 30_000,
+      });
+      expect(await dollarMenuLayout(page)).toEqual(["Agents", "Alpha helper"]);
+      await input.press("Enter");
+      await expect(page.getByTestId("composer-badge-agent")).toContainText("Alpha helper");
+      await expect(popover).toHaveCount(0);
+
+      // Nothing matches the whole query: the text is plain again, and the next trigger opens.
+      await fillComposerDraft(page, "$alpha zzz");
+      await page.waitForTimeout(500);
+      await expect(popover).toHaveCount(0);
+      await input.press("Enter");
+      await expectComposerDraft(page, "");
+
+      await fillComposerDraft(page, "$alpha zzz");
+      await page.waitForTimeout(500);
+      await input.pressSequentially(" /");
+      await expect(popover.getByText("/review", { exact: true }).first()).toBeVisible({
+        timeout: 30_000,
+      });
+    } finally {
+      await beta.cleanup();
+      await alpha.cleanup();
+    }
+  });
+
   test("lists profiles and models in the $ menu, and # opens nothing", async ({ page }) => {
     const profiles = await seedAgentProfiles([
       {

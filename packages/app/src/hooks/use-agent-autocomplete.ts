@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import type { ProviderSnapshotEntry } from "@getpaseo/protocol/agent-types";
 import type { AutocompleteOption, AutocompleteStatus } from "@/components/ui/autocomplete";
 import { findHighlightRanges } from "@/components/ui/highlighted-text-segments";
 import { useAgentProfiles } from "@/agent-profiles";
@@ -13,6 +12,7 @@ import {
   applyTriggerMentionReplacement,
   buildProfileAndModelEntries,
   buildAgentMentionEntries,
+  filterAndRankAgentMentionEntries,
   findActiveAgentMention,
   opensProjectWorkspaces,
   type AgentMentionEntry,
@@ -487,22 +487,20 @@ function useCommandSourceNames(input: {
   draftConfig: DraftCommandConfig | undefined;
   cwd: string;
   isCommandMenuOpen: boolean;
-  isAgentMenuOpen: boolean;
   commandsState: CommandsState;
   pluginCommandCount: number;
 }): {
   providerLabel: string | null;
-  providerEntries: ProviderSnapshotEntry[] | undefined;
   pluginNames: ReadonlyMap<string, string>;
 } {
   const agentProvider = useSessionStore(
     (state) => state.sessions[input.serverId]?.agents?.get(input.agentId)?.provider,
   );
   const provider = input.draftConfig?.provider ?? agentProvider;
-  // Load provider snapshot for the `$` menu's models or command loading/error labels.
+  // Load provider snapshot for command loading/error labels.
   const { entries: providerEntries } = useProvidersSnapshot(input.serverId, {
     cwd: input.cwd,
-    enabled: input.isAgentMenuOpen || (input.isCommandMenuOpen && input.commandsState !== "ready"),
+    enabled: input.isCommandMenuOpen && input.commandsState !== "ready",
   });
   const pluginList = usePluginList(input.serverId, {
     enabled: input.isCommandMenuOpen && input.pluginCommandCount > 0,
@@ -513,7 +511,6 @@ function useCommandSourceNames(input: {
   );
   return {
     providerLabel: provider ? resolveProviderLabel(provider, providerEntries) : null,
-    providerEntries,
     pluginNames,
   };
 }
@@ -880,7 +877,7 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
   const {
     slashCommand: activeSlashCommand,
     fileMention: activeFileMention,
-    agentMention: activeAgentMention,
+    agentMention: agentMentionAtCursor,
   } = useMemo(
     () =>
       resolveActiveTriggers({
@@ -892,7 +889,6 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
   );
   const commandFilterQuery = activeSlashCommand?.query ?? "";
   const fileFilterQuery = activeFileMention?.query ?? "";
-  const agentFilterQuery = activeAgentMention?.query ?? "";
   const [debouncedFileFilterQuery, setDebouncedFileFilterQuery] = useState(fileFilterQuery);
 
   useEffect(() => {
@@ -919,6 +915,43 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
   const client = useHostRuntimeClient(serverId);
   const isConnected = useHostRuntimeIsConnected(serverId);
 
+  // A `$…` token at the cursor is a mention only while some row still matches it. Its entries
+  // are read once when it opens, so deciding that on every keystroke never rebuilds them.
+  const isAgentMenuOpen =
+    agentMentionAtCursor !== null && activeFileMention === null && Boolean(serverId);
+  const agentMentionEntries = useAgentMentionEntries({
+    enabled: isAgentMenuOpen,
+    serverId,
+    agentId,
+    untitledAgentLabel: t("agentAutocomplete.untitledAgent"),
+  });
+  // Profiles and models usually come from cache. Arriving late, they add their sections and
+  // leave the rows already listed where they are.
+  const { entries: providerEntries } = useProvidersSnapshot(serverId, {
+    cwd: autocompleteCwd,
+    enabled: isAgentMenuOpen,
+  });
+  const { profiles } = useAgentProfiles(isAgentMenuOpen ? serverId : null);
+  const mentionEntries = useMemo(
+    () =>
+      isAgentMenuOpen
+        ? [
+            ...agentMentionEntries,
+            ...buildProfileAndModelEntries({ snapshotEntries: providerEntries, profiles }),
+          ]
+        : [],
+    [agentMentionEntries, isAgentMenuOpen, profiles, providerEntries],
+  );
+  const agentMentionQuery = agentMentionAtCursor?.query ?? "";
+  const activeAgentMention = useMemo(
+    () =>
+      agentMentionAtCursor &&
+      filterAndRankAgentMentionEntries(mentionEntries, agentMentionQuery).length > 0
+        ? agentMentionAtCursor
+        : null,
+    [agentMentionAtCursor, agentMentionQuery, mentionEntries],
+  );
+
   const mode = resolveAutocompleteMode({
     showFileAutocomplete: activeFileMention !== null,
     showAgentAutocomplete: activeAgentMention !== null,
@@ -943,39 +976,16 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
     isError: commandsQuery.isError,
   });
   const isCommandMenuOpen = mode === "command" && canShowAutocomplete;
-  const isAgentMenuOpen = mode === "agent" && canShowAutocomplete;
-  const agentMentionEntries = useAgentMentionEntries({
-    enabled: isAgentMenuOpen,
-    serverId,
-    agentId,
-    untitledAgentLabel: t("agentAutocomplete.untitledAgent"),
-  });
   const isLoadingRevealed = useLoadingRevealed(isCommandMenuOpen);
-  const { providerLabel, providerEntries, pluginNames } = useCommandSourceNames({
+  const { providerLabel, pluginNames } = useCommandSourceNames({
     serverId,
     agentId,
     draftConfig: queryDraftConfig,
     cwd: autocompleteCwd,
     isCommandMenuOpen,
-    isAgentMenuOpen,
     commandsState,
     pluginCommandCount: pluginClientSlashCommands.length,
   });
-  // Profiles and models usually come from cache. Arriving late, they add their sections and
-  // leave the rows already listed where they are.
-  const { profiles } = useAgentProfiles(isAgentMenuOpen ? serverId : null);
-  const profileAndModelEntries = useMemo(
-    () =>
-      isAgentMenuOpen
-        ? buildProfileAndModelEntries({ snapshotEntries: providerEntries, profiles })
-        : [],
-    [isAgentMenuOpen, profiles, providerEntries],
-  );
-  const mentionEntries = useMemo(
-    () => [...agentMentionEntries, ...profileAndModelEntries],
-    [agentMentionEntries, profileAndModelEntries],
-  );
-
   const baseIsVisible =
     canShowAutocomplete &&
     !(isCommandMenuOpen && commandsState === "loading" && !isLoadingRevealed);
@@ -1172,7 +1182,7 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
 
   const activeQuery = resolveActiveQuery(mode, {
     command: commandFilterQuery,
-    agent: agentFilterQuery,
+    agent: agentMentionQuery,
     file: fileFilterQuery,
   });
 

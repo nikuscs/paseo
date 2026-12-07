@@ -269,7 +269,30 @@ describe("agent-mention-autocomplete", () => {
     });
     expect(findActiveAgentMention({ text: "costs $5", cursorIndex: 8 })).toBeNull();
     expect(findActiveAgentMention({ text: "a$b", cursorIndex: 3 })).toBeNull();
-    expect(findActiveAgentMention({ text: "$rev done", cursorIndex: 9 })).toBeNull();
+    expect(findActiveAgentMention({ text: "$rev done", cursorIndex: 9 })).toEqual({
+      start: 0,
+      end: 9,
+      query: "rev done",
+    });
+  });
+
+  it("continues a query across spaces, but not across lines or into a number", () => {
+    expect(findActiveAgentMention({ text: "ask $fix login", cursorIndex: 14 })).toEqual({
+      start: 4,
+      end: 14,
+      query: "fix login",
+    });
+    // A later trigger starts its own token, so a stale `$word more words` never blocks it.
+    expect(findActiveAgentMention({ text: "$old words $fi", cursorIndex: 14 })).toEqual({
+      start: 11,
+      end: 14,
+      query: "fi",
+    });
+    expect(findActiveAgentMention({ text: "$old words $5", cursorIndex: 13 })).toBeNull();
+    expect(findActiveAgentMention({ text: "$fix\nlogin", cursorIndex: 10 })).toBeNull();
+    expect(findActiveAgentMention({ text: "$5 a day", cursorIndex: 8 })).toBeNull();
+    expect(findActiveAgentMention({ text: "$ fix", cursorIndex: 5 })).toBeNull();
+    expect(findActiveAgentMention({ text: 'say "$fix it"', cursorIndex: 11 })).toBeNull();
   });
 
   it("formats references with a readable name and the id or folder", () => {
@@ -581,6 +604,55 @@ describe("agent-mention-autocomplete", () => {
     expect(ids.filter((id) => id.startsWith("agent:"))).toHaveLength(8);
     expect(ids[0]).toBe("agent:a11");
     expect(ids.slice(-2)).toEqual(["project:p-paseo", "project:p-blog"]);
+  });
+
+  describe("multi-word queries", () => {
+    const entries = buildAgentMentionEntries({
+      agents: [
+        agent({
+          id: "a1",
+          title: "Fix login bug",
+          workspaceId: "w-feat",
+          lastActivityAt: new Date(2),
+        }),
+        agent({ id: "a2", title: "Review", workspaceId: "w-feat", lastActivityAt: new Date(1) }),
+      ],
+      workspaces: new Map([
+        ...workspaces,
+        [
+          "w-spaced",
+          {
+            id: "w-spaced",
+            name: "login page",
+            projectId: "p-paseo",
+            workspaceDirectory: "/worktrees/login-page",
+          },
+        ],
+      ]),
+      projects,
+      currentAgentId: "me",
+      untitledAgentLabel: "Untitled agent",
+    });
+    const idsFor = (query: string) =>
+      filterAndRankAgentMentionEntries(entries, query).map((entry) => entry.id);
+
+    it("matches the name across spaces, words in order", () => {
+      expect(idsFor("fix login")).toEqual(["agent:a1"]);
+      expect(idsFor("login fix")).toEqual([]);
+      expect(idsFor("fix login bug")).toEqual(["agent:a1"]);
+    });
+
+    it("matches names only after the first space, not details, provider or path", () => {
+      // The details line holds `feat/composer · Paseo`; one word still finds it there.
+      expect(idsFor("composer")).toContain("agent:a1");
+      expect(idsFor("composer paseo")).toEqual([]);
+      expect(idsFor("review paseo")).toEqual([]);
+    });
+
+    it("finds a workspace with spaces in its name under its project", () => {
+      expect(idsFor("paseo/login pa")).toEqual(["workspace:w-spaced", "project:p-paseo"]);
+      expect(idsFor("paseo/login zzz")).toEqual(["project:p-paseo"]);
+    });
   });
 
   it("ranks name matches above matches on the second line", () => {
