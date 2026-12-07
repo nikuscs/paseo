@@ -35,6 +35,7 @@ export function WorkspaceArchivedToast({
         onPress={onUndo}
         testID="workspace-archived-toast-undo"
         trailing={undoShortcut}
+        style={styles.undo}
       >
         {t("sidebar.workspace.toasts.undoArchive")}
       </Button>
@@ -47,7 +48,11 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
-    gap: theme.spacing[3],
+    columnGap: theme.spacing[3],
+  },
+  // In a narrow sidebar Undo wraps under the message; it keeps the toast's trailing edge there.
+  undo: {
+    marginLeft: "auto",
   },
   // Cancels the badge's own inset, which would otherwise add to the button's gap.
   shortcut: {
@@ -55,6 +60,8 @@ const styles = StyleSheet.create((theme) => ({
   },
   message: {
     flexShrink: 1,
+    // As tall as Undo, so a message on a line of its own sits as far from the edge as Undo does.
+    paddingVertical: theme.spacing[1],
     color: theme.colors.foreground,
     fontSize: theme.fontSize.base,
     fontWeight: theme.fontWeight.normal,
