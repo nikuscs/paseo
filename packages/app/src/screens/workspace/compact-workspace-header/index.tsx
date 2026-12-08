@@ -15,6 +15,7 @@ export { MobileWorkspaceTabSwitcher } from "./tab-switcher";
 
 interface CompactWorkspaceHeaderProps {
   serverId: string;
+  workspaceId?: string;
   isLoading: boolean;
   title: string;
   subtitle: string;
@@ -40,6 +41,7 @@ export function CompactWorkspaceHeader({
   tabSwitcher,
   inDesktopTitlebar,
   serverId,
+  workspaceId,
   headerVariant,
   isRouteFocused,
   isCompact,
@@ -51,9 +53,10 @@ export function CompactWorkspaceHeader({
         subtitle={subtitle}
         isSubtitleDistinct={isSubtitleDistinct}
         serverId={serverId}
+        workspaceId={workspaceId}
       />
     ),
-    [subtitle, isSubtitleDistinct, serverId],
+    [subtitle, isSubtitleDistinct, serverId, workspaceId],
   );
   const symbols = {
     "tab-count": tabSwitcher,

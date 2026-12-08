@@ -3242,6 +3242,8 @@ export const zhCN: TranslationResources = {
         separatorLines: "分隔线",
         separatorLinesHint:
           "标题栏和标签页下方、窗格之间、侧边栏各分区之间以及资源管理器各栏之间的线条",
+        workspaceHeaderProjectIcon: "工作区标题栏项目图标",
+        workspaceHeaderProjectIconHint: "在工作区标题栏的项目名称旁显示项目图标",
       },
       syntax: {
         title: "语法",

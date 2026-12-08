@@ -3355,6 +3355,9 @@ export const fr: TranslationResources = {
         separatorLines: "Lignes de séparation",
         separatorLinesHint:
           "Lignes sous l'en-tête et les onglets, entre les volets, entre les sections de la barre latérale et entre les barres de l'explorateur",
+        workspaceHeaderProjectIcon: "Icône du projet dans l'en-tête",
+        workspaceHeaderProjectIconHint:
+          "Affiche l'icône du projet à côté du nom du projet dans l'en-tête de l'espace de travail",
       },
       syntax: {
         title: "Syntaxe",

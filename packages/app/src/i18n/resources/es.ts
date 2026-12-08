@@ -3353,6 +3353,9 @@ export const es: TranslationResources = {
         separatorLines: "Líneas separadoras",
         separatorLinesHint:
           "Líneas bajo el encabezado y las pestañas, entre paneles, entre las secciones de la barra lateral y entre las barras del explorador",
+        workspaceHeaderProjectIcon: "Icono de proyecto en el encabezado",
+        workspaceHeaderProjectIconHint:
+          "Muestra el icono del proyecto junto al nombre del proyecto en el encabezado del espacio de trabajo",
       },
       syntax: {
         title: "Sintaxis",

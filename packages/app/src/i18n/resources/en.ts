@@ -3440,6 +3440,9 @@ export const en = {
         separatorLines: "Separator lines",
         separatorLinesHint:
           "Lines under the header and tabs, between panes, between sidebar sections, and between the Explorer sidebar's bars",
+        workspaceHeaderProjectIcon: "Workspace header project icon",
+        workspaceHeaderProjectIconHint:
+          "Show the project icon beside the project name in the workspace header",
       },
       syntax: {
         title: "Syntax",

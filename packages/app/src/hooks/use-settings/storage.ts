@@ -124,6 +124,8 @@ export interface AppSettings {
   syntaxTheme: SyntaxThemeId; // default "one"
   /** The app frame's separator lines: headers, tab rows, panes, sidebar sections, explorer bars. */
   separatorLines: boolean;
+  /** Show the project icon beside the project name in the workspace header. */
+  workspaceHeaderProjectIcon: boolean;
   workspaceTitleSource: WorkspaceTitleSource;
   sidebarWorkspaceTrailing: SidebarWorkspaceTrailing;
   sidebarRowItems: SidebarRowItems;
@@ -202,6 +204,7 @@ export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   contentWidth: "default",
   syntaxTheme: "one",
   separatorLines: true,
+  workspaceHeaderProjectIcon: false,
   workspaceTitleSource: "title",
   sidebarWorkspaceTrailing: "timestamp",
   sidebarRowItems: DEFAULT_SIDEBAR_ROW_ITEMS,
@@ -314,6 +317,7 @@ const StoredAppSettingsSchema = z
     contentMaxWidth: legacyContentMaxWidthSchema.nullish().catch(undefined),
     syntaxTheme: z.string().refine(isSyntaxThemeId).catch("one"),
     separatorLines: z.boolean().catch(true),
+    workspaceHeaderProjectIcon: z.boolean().catch(false),
     workspaceTitleSource: z.enum(["title", "branch"]).catch("title"),
     sidebarWorkspaceTrailing: z.enum(["diff", "timestamp", "none"]).catch("timestamp"),
     sidebarRowItems: SidebarRowItemsSchema,

@@ -491,6 +491,7 @@ function WorkspaceHeaderTitleBar({
             subtitle={subtitle}
             isSubtitleDistinct={isSubtitleDistinct}
             serverId={normalizedServerId}
+            workspaceId={normalizedWorkspaceId}
           />
         </View>
       )}
@@ -3115,6 +3116,7 @@ function WorkspaceScreenContent({
           subtitle={workspaceHeaderSubtitle}
           isSubtitleDistinct={isWorkspaceHeaderSubtitleDistinct}
           serverId={normalizedServerId}
+          workspaceId={normalizedWorkspaceId}
         >
           <WorkspaceHeaderMenuMobile
             pane={paneTabs?.actions.pane}

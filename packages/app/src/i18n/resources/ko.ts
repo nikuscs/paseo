@@ -3358,6 +3358,9 @@ export const ko: TranslationResources = {
         contentWidthCustom: "사용자 지정 너비 · {{width}} px",
         separatorLines: "구분선",
         separatorLinesHint: "헤더와 탭 아래, 창 사이, 사이드바 섹션 사이, 탐색기 막대 사이의 선",
+        workspaceHeaderProjectIcon: "워크스페이스 헤더 프로젝트 아이콘",
+        workspaceHeaderProjectIconHint:
+          "워크스페이스 헤더의 프로젝트 이름 옆에 프로젝트 아이콘 표시",
       },
       syntax: {
         title: "구문",

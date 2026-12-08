@@ -392,6 +392,13 @@ export function AppearanceSection() {
     [updateSettings],
   );
 
+  const handleWorkspaceHeaderProjectIconChange = useCallback(
+    (workspaceHeaderProjectIcon: boolean) => {
+      void updateSettings({ workspaceHeaderProjectIcon });
+    },
+    [updateSettings],
+  );
+
   const handleSyntaxThemeChange = useCallback(
     (syntaxTheme: SyntaxThemeId) => {
       void updateSettings({ syntaxTheme });
@@ -618,6 +625,22 @@ export function AppearanceSection() {
               onValueChange={handleSeparatorLinesChange}
               accessibilityLabel={t("settings.appearance.layout.separatorLines")}
               testID="separator-lines-toggle"
+            />
+          </View>
+          <View style={[settingsStyles.row, settingsStyles.rowBorder]}>
+            <View style={settingsStyles.rowContent}>
+              <Text style={settingsStyles.rowTitle}>
+                {t("settings.appearance.layout.workspaceHeaderProjectIcon")}
+              </Text>
+              <Text style={settingsStyles.rowHint}>
+                {t("settings.appearance.layout.workspaceHeaderProjectIconHint")}
+              </Text>
+            </View>
+            <Switch
+              value={settings.workspaceHeaderProjectIcon}
+              onValueChange={handleWorkspaceHeaderProjectIconChange}
+              accessibilityLabel={t("settings.appearance.layout.workspaceHeaderProjectIcon")}
+              testID="workspace-header-project-icon-toggle"
             />
           </View>
         </View>

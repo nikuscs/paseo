@@ -3319,6 +3319,8 @@ export const ar: TranslationResources = {
         separatorLines: "خطوط الفصل",
         separatorLinesHint:
           "الخطوط أسفل الرأس وعلامات التبويب، وبين الألواح، وبين أقسام الشريط الجانبي، وبين أشرطة المستكشف",
+        workspaceHeaderProjectIcon: "أيقونة المشروع في رأس مساحة العمل",
+        workspaceHeaderProjectIconHint: "إظهار أيقونة المشروع بجانب اسم المشروع في رأس مساحة العمل",
       },
       syntax: {
         title: "بناء الجملة",

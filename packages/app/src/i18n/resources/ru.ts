@@ -3339,6 +3339,9 @@ export const ru: TranslationResources = {
         separatorLines: "Разделительные линии",
         separatorLinesHint:
           "Линии под заголовком и вкладками, между панелями, между разделами боковой панели и между панелями проводника",
+        workspaceHeaderProjectIcon: "Значок проекта в заголовке рабочего пространства",
+        workspaceHeaderProjectIconHint:
+          "Показывать значок проекта рядом с названием проекта в заголовке рабочего пространства",
       },
       syntax: {
         title: "Синтаксис",

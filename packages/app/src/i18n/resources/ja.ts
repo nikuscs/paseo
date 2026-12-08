@@ -3310,6 +3310,9 @@ export const ja: TranslationResources = {
         separatorLines: "区切り線",
         separatorLinesHint:
           "ヘッダーとタブの下、ペインの間、サイドバーのセクション間、エクスプローラーのバー間の線",
+        workspaceHeaderProjectIcon: "ワークスペースヘッダーのプロジェクトアイコン",
+        workspaceHeaderProjectIconHint:
+          "ワークスペースヘッダーのプロジェクト名の横にプロジェクトアイコンを表示します",
       },
       syntax: {
         title: "構文ハイライト",
