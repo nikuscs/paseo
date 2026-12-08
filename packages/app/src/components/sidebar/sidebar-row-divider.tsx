@@ -16,13 +16,10 @@ import { sidebarRowMetrics } from "@/components/sidebar/sidebar-row-metrics";
  */
 export function SidebarDividedRow({
   follows,
-  indented = false,
   children,
 }: {
   /** The row comes after another row of the same list. Never true for a dragged row. */
   follows: boolean;
-  /** The row sits on a status group's label rail, a step in from a project's rows. */
-  indented?: boolean;
   children: ReactNode;
 }) {
   const {
@@ -36,7 +33,7 @@ export function SidebarDividedRow({
         <View
           pointerEvents="none"
           accessibilityRole="none"
-          style={[styles.divider, styles.dividerDensity(rowDensity, indented)]}
+          style={[styles.divider, styles.dividerDensity(rowDensity)]}
           testID="sidebar-row-divider"
         />
       ) : null}
@@ -60,13 +57,11 @@ const styles = StyleSheet.create((theme, rt) => {
       experimental_backgroundImage: fade,
       _web: { backgroundImage: fade },
     },
-    // The row's left padding (one step more under a status header, kept in step with
-    // `rowIndented` in sidebar-workspace-row-content.tsx), its leading icon box and the gap
-    // before its title.
-    dividerDensity: (rowDensity: SidebarRowDensity, indented: boolean) => ({
+    // The row's left padding, its leading icon box and the gap before its title. Every row sits
+    // on the same left edge, under a group header or not.
+    dividerDensity: (rowDensity: SidebarRowDensity) => ({
       left:
         theme.spacing[2] +
-        (indented ? theme.spacing[2] : 0) +
         densityIconSize(rt, "md") +
         sidebarRowMetrics(theme, rowDensity).leadingGap,
     }),
