@@ -24,6 +24,7 @@ import {
 import {
   inboxWorkspaceGroups,
   isSidebarWorkspaceGroupCollapsed,
+  SIDEBAR_SETTLED_PROJECTS_GROUP_KEY,
   orderSidebarWorkspaceGroups,
   statusWorkspaceGroups,
   type SidebarWorkspaceGroup,
@@ -47,6 +48,20 @@ export interface SidebarProjection {
   shortcutModel: SidebarShortcutModel;
 }
 
+/**
+ * A project settles when none of its workspaces has an open agent. Unknown (agents still
+ * loading, or no entry yet) reads as open, as in the inbox, so a cold start settles nothing;
+ * a project with no workspaces has nothing open.
+ */
+export function isSidebarProjectSettled(
+  project: SidebarProjectEntry,
+  workspaceEntriesByKey: ReadonlyMap<string, SidebarWorkspaceEntry>,
+): boolean {
+  return project.workspaces.every(
+    (workspace) => workspaceEntriesByKey.get(workspace.workspaceKey)?.hasOpenAgents === false,
+  );
+}
+
 export interface SidebarProjectionInput {
   projects: SidebarProjectEntry[];
   pinnedKeys: PinnedSidebarKeys;
@@ -54,6 +69,8 @@ export interface SidebarProjectionInput {
   workspaceEntriesByKey: ReadonlyMap<string, SidebarWorkspaceEntry>;
   projectNamesByViewKey: Map<string, string>;
   groupMode: SidebarGroupMode;
+  /** Project mode docks projects with no open agents under Settled. */
+  settleIdleProjects: boolean;
   workspaceSort: SidebarSort;
   /** False when a host predates the Created and Last prompt times. */
   workspaceSortSupported: boolean;
@@ -101,16 +118,42 @@ export function buildSidebarProjection(input: SidebarProjectionInput): SidebarPr
   };
 }
 
+/** The unpinned projects split as project mode draws them: the main list, then Settled. */
+export function splitSettledProjects(
+  projects: readonly SidebarProjectEntry[],
+  workspaceEntriesByKey: ReadonlyMap<string, SidebarWorkspaceEntry>,
+  settleIdleProjects: boolean,
+): { main: SidebarProjectEntry[]; settled: SidebarProjectEntry[] } {
+  if (!settleIdleProjects) return { main: [...projects], settled: [] };
+  const main: SidebarProjectEntry[] = [];
+  const settled: SidebarProjectEntry[] = [];
+  for (const project of projects) {
+    (isSidebarProjectSettled(project, workspaceEntriesByKey) ? settled : main).push(project);
+  }
+  return { main, settled };
+}
+
 function workspaceSections(
   input: SidebarProjectionInput,
   pinnedGroups: SidebarProjection["pinnedGroups"],
   workspaceGroups: SidebarWorkspaceGroup[],
 ): SidebarShortcutSection[] {
   if (input.groupMode === "project") {
-    return pinnedGroups.unpinnedProjects.map((project) => ({
+    const toSection = (project: SidebarProjectEntry) => ({
       workspaces: project.workspaces,
       collapsed: input.collapsedProjectKeys.has(project.viewKey),
-    }));
+    });
+    const { main, settled } = splitSettledProjects(
+      pinnedGroups.unpinnedProjects,
+      input.workspaceEntriesByKey,
+      input.settleIdleProjects,
+    );
+    // Draw order: the main list, then the docked Settled section, which is skipped while folded.
+    const settledCollapsed = isSidebarWorkspaceGroupCollapsed(
+      { key: SIDEBAR_SETTLED_PROJECTS_GROUP_KEY, docked: true, header: { kind: "minimal" } },
+      input.collapsedWorkspaceGroupKeys,
+    );
+    return [...main.map(toSection), ...(settledCollapsed ? [] : settled.map(toSection))];
   }
   return workspaceGroups.map((group) => ({
     workspaces: group.rows,

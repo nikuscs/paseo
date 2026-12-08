@@ -1334,6 +1334,7 @@ export const zhCN: TranslationResources = {
     display: {
       showBackground: "显示后台工作区",
       rowDividers: "行分隔线",
+      settleIdleProjects: "收起空闲项目",
       collapseAll: "全部折叠",
       expandAll: "全部展开",
       viewArchived: "查看已归档",

@@ -162,6 +162,12 @@ const EMPTY_SHORTCUT_INDEX = new Map<string, number>();
  */
 const QuietGroupRowsContext = createContext(false);
 
+/** The fade a quiet group's rows wear; project mode's Settled projects wear the same. */
+export const QUIET_FADE_STYLE = {
+  opacity: 0.6,
+  _web: { filter: "grayscale(1)" },
+} as const;
+
 function statusWorkspaceKeyExtractor(workspace: SidebarWorkspaceEntry): string {
   return workspace.workspaceKey;
 }
@@ -1021,16 +1027,19 @@ function buildStatusRowProjectPresentation({
  * A status group's icon and label, or for groups that ask nothing of you (`minimal`) a muted
  * label with its count on the right.
  */
-function StatusGroupHeader({
+export function StatusGroupHeader({
   group,
   header,
   collapsed,
   onExpand,
+  count = group.rows.length,
 }: {
   group: SidebarWorkspaceGroup;
   header: Exclude<SidebarWorkspaceGroupHeader, { kind: "none" }>;
   collapsed: boolean;
   onExpand: () => void;
+  /** What a minimal header counts; rows by default, projects in project mode's Settled. */
+  count?: number;
 }) {
   const { t } = useTranslation();
   const [isHovered, setIsHovered] = useState(false);
@@ -1074,9 +1083,7 @@ function StatusGroupHeader({
         <Text style={sidebarGroupStyles.name} numberOfLines={1}>
           {group.label}
         </Text>
-        {header.kind === "minimal" ? (
-          <Text style={styles.minimalGroupCount}>{group.rows.length}</Text>
-        ) : null}
+        {header.kind === "minimal" ? <Text style={styles.minimalGroupCount}>{count}</Text> : null}
         <SidebarGroupChevron collapsed={collapsed} hidden={collapsed && !isHovered} />
       </Pressable>
     </View>
@@ -1739,10 +1746,7 @@ const styles = StyleSheet.create((theme) => ({
     position: "relative",
   },
   // Gray only where a filter is reliable; native rows fade.
-  workspaceRowQuiet: {
-    opacity: 0.6,
-    _web: { filter: "grayscale(1)" },
-  },
+  workspaceRowQuiet: QUIET_FADE_STYLE,
   workspaceRow: {
     minHeight: density.rowHeight,
     marginBottom: theme.spacing[0.5],

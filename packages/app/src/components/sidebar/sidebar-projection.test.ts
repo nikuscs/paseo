@@ -6,6 +6,7 @@ import type {
   SidebarWorkspacePlacement,
 } from "@/hooks/use-sidebar-workspaces-list";
 import type { SidebarGroupMode } from "@/stores/sidebar-view-store";
+import { SIDEBAR_SETTLED_PROJECTS_GROUP_KEY } from "./sidebar-labels";
 import { buildSidebarProjection } from "./sidebar-projection";
 import type { SidebarSort } from "./sidebar-sort";
 
@@ -97,6 +98,7 @@ function projectionInput(options?: {
     ]),
     projectNamesByViewKey: new Map([["project", "Project"]]),
     groupMode: options?.groupMode ?? ("project" as const),
+    settleIdleProjects: false,
     workspaceSort: options?.workspaceSort ?? ("created" as const),
     workspaceSortSupported: true,
     pinnedCollapsed: options?.pinnedCollapsed ?? false,
@@ -161,6 +163,30 @@ describe("buildSidebarProjection", () => {
       expect([...renderedProjectViewKeys].filter((viewKey) => !covered.has(viewKey))).toEqual([]);
     });
   }
+
+  it("walks settled projects after the main list, and skips them while Settled is folded", () => {
+    // A docked group starts folded; its key in the set means the user opened it.
+    const base = twoProjectInput("project");
+    const [first, second] = [...base.workspaceEntriesByKey.values()];
+    const input = {
+      ...base,
+      settleIdleProjects: true,
+      collapsedWorkspaceGroupKeys: new Set([SIDEBAR_SETTLED_PROJECTS_GROUP_KEY]),
+      workspaceEntriesByKey: new Map([
+        [first!.workspaceKey, { ...first!, hasOpenAgents: false }],
+        [second!.workspaceKey, { ...second!, hasOpenAgents: true }],
+      ]),
+    };
+
+    expect(buildSidebarProjection(input).shortcutModel.shortcutTargets).toEqual([
+      { serverId: "srv", workspaceId: "second" },
+      { serverId: "srv", workspaceId: "first" },
+    ]);
+    expect(
+      buildSidebarProjection({ ...input, collapsedWorkspaceGroupKeys: new Set() }).shortcutModel
+        .shortcutTargets,
+    ).toEqual([{ serverId: "srv", workspaceId: "second" }]);
+  });
 
   it("uses one pin-aware projection for project rows and shortcut order", () => {
     const projection = buildSidebarProjection(projectionInput());

@@ -119,8 +119,18 @@ import {
 } from "@/utils/sidebar-reorder";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
-import { SidebarStatusWorkspaceList } from "@/components/sidebar/sidebar-status-list";
-import type { SidebarWorkspaceGroup } from "@/components/sidebar/sidebar-labels";
+import {
+  QUIET_FADE_STYLE,
+  SidebarStatusWorkspaceList,
+  StatusGroupHeader,
+} from "@/components/sidebar/sidebar-status-list";
+import {
+  isSidebarWorkspaceGroupCollapsed,
+  SIDEBAR_SETTLED_PROJECTS_GROUP_KEY,
+  type SidebarWorkspaceGroup,
+} from "@/components/sidebar/sidebar-labels";
+import { splitSettledProjects } from "@/components/sidebar/sidebar-projection";
+import { useAppSettings } from "@/hooks/use-settings";
 import {
   SidebarWorkspaceContextMenu,
   SidebarWorkspaceMenu,
@@ -2335,6 +2345,12 @@ function ProjectModeList({
   const workspacesCollapsed = useSidebarCollapsedSectionsStore(
     (state) => state.collapsedWorkspaces,
   );
+  const collapsedWorkspaceGroupKeys = useSidebarCollapsedSectionsStore(
+    (state) => state.collapsedWorkspaceGroupKeys,
+  );
+  const {
+    settings: { sidebarSettleIdleProjects },
+  } = useAppSettings();
 
   const manualSort = useSidebarViewStore((state) => state.workspaceSort === "manual");
   const getWorkspaceOrder = useSidebarOrderStore((state) => state.getWorkspaceOrder);
@@ -2348,7 +2364,17 @@ function ProjectModeList({
   );
   const selectionEnabled = isWorkspaceRoute;
   const activeWorkspaceSelection = useActiveWorkspaceSelection();
-  const { pinnedChats, unpinnedProjects } = pinnedGroups;
+  const { pinnedChats, unpinnedProjects: allUnpinnedProjects } = pinnedGroups;
+  // Settled projects leave the draggable main list for a docked section drawn after it.
+  const { main: unpinnedProjects, settled: settledProjects } = useMemo(
+    () =>
+      splitSettledProjects(allUnpinnedProjects, workspaceEntriesByKey, sidebarSettleIdleProjects),
+    [allUnpinnedProjects, workspaceEntriesByKey, sidebarSettleIdleProjects],
+  );
+  const settledCollapsed = isSidebarWorkspaceGroupCollapsed(
+    { key: SIDEBAR_SETTLED_PROJECTS_GROUP_KEY, docked: true, header: { kind: "minimal" } },
+    collapsedWorkspaceGroupKeys,
+  );
   const [pinnedChatsExpanded, setPinnedChatsExpanded] = useState(false);
   const togglePinnedChatsExpanded = useCallback(
     () => setPinnedChatsExpanded((current) => !current),
@@ -2379,11 +2405,11 @@ function ProjectModeList({
     () =>
       workspacesCollapsed
         ? selectCollapsedRow(
-            unpinnedProjects.flatMap((project) => project.workspaces),
+            allUnpinnedProjects.flatMap((project) => project.workspaces),
             selectionEnabled ? activeWorkspaceSelection : null,
           )
         : null,
-    [activeWorkspaceSelection, selectionEnabled, unpinnedProjects, workspacesCollapsed],
+    [activeWorkspaceSelection, selectionEnabled, allUnpinnedProjects, workspacesCollapsed],
   );
 
   const visibleOrderInputRef = useRef({
@@ -2392,6 +2418,8 @@ function ProjectModeList({
     leadingPinnedChat,
     visiblePinnedChats,
     unpinnedProjects,
+    settledProjects,
+    settledCollapsed,
     collapsedProjectKeys,
     expandedProjectKeys,
     selectionEnabled,
@@ -2404,6 +2432,8 @@ function ProjectModeList({
     leadingPinnedChat,
     visiblePinnedChats,
     unpinnedProjects,
+    settledProjects,
+    settledCollapsed,
     collapsedProjectKeys,
     expandedProjectKeys,
     selectionEnabled,
@@ -2428,7 +2458,11 @@ function ProjectModeList({
         current.workspaceEntriesByKey,
       );
       const selection = current.selectionEnabled ? current.activeWorkspaceSelection : null;
-      for (const project of current.unpinnedProjects) {
+      // Draw order: the main list, then Settled unless it is folded.
+      const drawnProjects = current.settledCollapsed
+        ? current.unpinnedProjects
+        : [...current.unpinnedProjects, ...current.settledProjects];
+      for (const project of drawnProjects) {
         const { leadingItem, visibleItems } = selectSidebarGroupVisibility({
           items: project.workspaces,
           selection,
@@ -2721,6 +2755,17 @@ function ProjectModeList({
     [hasLeadingPinnedChat, renderLabelledRow],
   );
 
+  const hasSettledProjects = settledProjects.length > 0;
+  const settledSection = (
+    <SettledProjectsSection
+      projects={settledProjects}
+      collapsed={settledCollapsed}
+      activeWorkspaceSelection={activeWorkspaceSelection}
+      selectionEnabled={selectionEnabled}
+      renderProjectBlock={renderProjectBlock}
+    />
+  );
+
   const projectBody =
     projects.length === 0 ? (
       <SidebarProjectEmptyState onAddProject={onAddProject} onImportSession={onImportSession} />
@@ -2742,14 +2787,24 @@ function ProjectModeList({
         containerStyle={styles.projectListContainer}
       />
     );
+  const dockedProjectBody = hasSettledProjects ? (
+    <View style={styles.dockingBody}>
+      {projectBody}
+      {/* Grows to push Settled to the bottom while everything fits. */}
+      <View style={styles.dockSpacer} />
+      {settledSection}
+    </View>
+  ) : (
+    projectBody
+  );
 
   // The header carries the display menu, which is the only way back out of a filter, so it
   // stays for as long as a filter is what emptied the list. It is absent only when the sidebar is
   // genuinely empty, where a section heading would sit over nothing. Every filter that can empty
   // this branch needs a term here: a project filter pinned to a project whose chats are all
-  // pinned leaves `unpinnedProjects` empty, and without its term the header would go with it,
+  // pinned leaves `allUnpinnedProjects` empty, and without its term the header would go with it,
   // taking the only route back to the filter page.
-  const workspacesBody = sidebarFilterEmpty ? <SidebarFilterEmptyState /> : projectBody;
+  const workspacesBody = sidebarFilterEmpty ? <SidebarFilterEmptyState /> : dockedProjectBody;
   const workspacesPeekBody = workspacesPeek ? (
     <SidebarSectionBody first="row" last="row">
       {renderLabelledRow(workspacesPeek)}
@@ -2758,10 +2813,12 @@ function ProjectModeList({
   const workspacesSectionBody = workspacesCollapsed ? (
     workspacesPeekBody
   ) : (
-    <SidebarSectionBody first="groupHeader">{workspacesBody}</SidebarSectionBody>
+    <SidebarSectionBody first="groupHeader" grow={hasSettledProjects}>
+      {workspacesBody}
+    </SidebarSectionBody>
   );
   const showWorkspacesHeader =
-    unpinnedProjects.length > 0 ||
+    allUnpinnedProjects.length > 0 ||
     hasActiveHostFilter ||
     hasActiveProjectFilter ||
     sidebarFilterEmpty;
@@ -2819,6 +2876,7 @@ function ProjectModeList({
         nativeScrollProps={nativeScrollGestureProps}
         testID="sidebar-project-workspace-list-scroll"
         scrollStyle={!separatorLines && hiddenSeparatorStyles.fadeBoth}
+        fillRows={hasSettledProjects}
       >
         {content}
       </SidebarListScroll>
@@ -2826,10 +2884,101 @@ function ProjectModeList({
   );
 }
 
+const SETTLED_MINIMAL_HEADER = { kind: "minimal" } as const;
+const noopDrag = () => {};
+
+/** Project mode's docked Settled section: a minimal header over faded project blocks. */
+function SettledProjectsSection({
+  projects,
+  collapsed,
+  activeWorkspaceSelection,
+  selectionEnabled,
+  renderProjectBlock,
+}: {
+  projects: SidebarProjectEntry[];
+  collapsed: boolean;
+  activeWorkspaceSelection: ActiveWorkspaceSelection | null;
+  selectionEnabled: boolean;
+  renderProjectBlock: (
+    project: SidebarProjectEntry,
+    dragState: { drag: () => void; isDragging: boolean },
+  ) => ReactNode;
+}) {
+  const { t } = useTranslation();
+  const groupReveal = useSidebarGroupReveal();
+  const headerGroup = useMemo<SidebarWorkspaceGroup>(
+    () => ({
+      key: SIDEBAR_SETTLED_PROJECTS_GROUP_KEY,
+      label: t("sidebar.statusBucket.settled"),
+      rows: [],
+      header: SETTLED_MINIMAL_HEADER,
+      docked: true,
+      quiet: true,
+    }),
+    [t],
+  );
+  if (projects.length === 0) return null;
+  return (
+    <View
+      ref={groupReveal.ref}
+      onLayout={groupReveal.onLayout}
+      collapsable={false}
+      testID="sidebar-settled-projects"
+    >
+      <StatusGroupHeader
+        group={headerGroup}
+        header={SETTLED_MINIMAL_HEADER}
+        collapsed={collapsed}
+        onExpand={groupReveal.expanding}
+        count={projects.length}
+      />
+      {collapsed
+        ? null
+        : projects.map((project) => (
+            <QuietProjectBlock
+              key={project.viewKey}
+              selected={isProjectSelectedByRoute({
+                selection: activeWorkspaceSelection,
+                project,
+                enabled: selectionEnabled,
+              })}
+            >
+              {renderProjectBlock(project, { drag: noopDrag, isDragging: false })}
+            </QuietProjectBlock>
+          ))}
+    </View>
+  );
+}
+
+/** A Settled project asks nothing of you, so it sits faded and gray until hovered or opened. */
+function QuietProjectBlock({ selected, children }: PropsWithChildren<{ selected: boolean }>) {
+  const [isHovered, setIsHovered] = useState(false);
+  const handleHoverIn = useCallback(() => setIsHovered(true), []);
+  const handleHoverOut = useCallback(() => setIsHovered(false), []);
+  return (
+    <View
+      onPointerEnter={handleHoverIn}
+      onPointerLeave={handleHoverOut}
+      style={!isHovered && !selected && styles.projectQuiet}
+    >
+      {children}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create((theme) => ({
   container: {
     flex: 1,
   },
+  // Lets the dock spacer push Settled to the bottom while everything fits.
+  dockingBody: {
+    flexGrow: 1,
+  },
+  dockSpacer: {
+    flexGrow: 1,
+    minHeight: theme.spacing[2],
+  },
+  projectQuiet: QUIET_FADE_STYLE,
   listArea: {
     flex: 1,
     minHeight: 0,

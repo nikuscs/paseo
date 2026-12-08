@@ -162,6 +162,7 @@ function inboxInput(input: {
     workspaceEntriesByKey: new Map(input.entries.map((entry) => [entry.workspaceKey, entry])),
     projectNamesByViewKey: new Map(input.projects.map((p) => [p.viewKey, p.projectName])),
     groupMode: "inbox",
+    settleIdleProjects: false,
     workspaceSort: input.sort,
     workspaceSortSupported: true,
     workspacesCollapsed: false,

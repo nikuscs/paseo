@@ -1353,6 +1353,7 @@ export const en = {
     display: {
       showBackground: "Show background",
       rowDividers: "Row dividers",
+      settleIdleProjects: "Settle idle projects",
       collapseAll: "Collapse all",
       expandAll: "Expand all",
       viewArchived: "View archived",

@@ -89,7 +89,7 @@ export function SidebarModelProvider({
 }) {
   const { t } = useTranslation();
   const {
-    settings: { workspaceTitleSource, sidebarRecentlyDoneWindowMinutes },
+    settings: { workspaceTitleSource, sidebarRecentlyDoneWindowMinutes, sidebarSettleIdleProjects },
   } = useAppSettings();
   const modelActive = active !== false || keyboardNavigationActive;
   const list = useSidebarWorkspacesList({ enabled: modelActive });
@@ -142,7 +142,10 @@ export function SidebarModelProvider({
   // for a filter that does not need it costs a retained-but-inactive sidebar real work.
   // Hardware keyboard navigation needs the same filtered targets while the sidebar is hidden.
   const needsWorkspaceEntries =
-    groupMode !== "project" || hasActiveLabelFilter || isSidebarModelSort(projectSort);
+    groupMode !== "project" ||
+    hasActiveLabelFilter ||
+    isSidebarModelSort(projectSort) ||
+    sidebarSettleIdleProjects;
   const workspaceEntriesByKey = useSidebarWorkspaceEntries(
     list.workspacePlacements,
     modelActive || needsWorkspaceEntries,
@@ -246,6 +249,7 @@ export function SidebarModelProvider({
       workspaceEntriesByKey: filteredWorkspaceEntriesByKey,
       projectNamesByViewKey: list.projectNamesByViewKey,
       groupMode,
+      settleIdleProjects: sidebarSettleIdleProjects,
       recentlyDoneSince,
       inboxSortKeys,
       workspaceSort,
@@ -260,6 +264,7 @@ export function SidebarModelProvider({
       collapsedProjectKeys,
       collapsedWorkspaceGroupKeys,
       groupMode,
+      sidebarSettleIdleProjects,
       inboxSortKeys,
       workspaceSort,
       list.workspaceSortSupported,

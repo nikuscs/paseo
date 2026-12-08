@@ -50,8 +50,15 @@ export function orderSidebarWorkspaceGroups(
   return [...groups.filter((group) => !group.docked), ...groups.filter((group) => group.docked)];
 }
 
+/** The docked Settled section of project grouping; it folds like an inbox group. */
+export const SIDEBAR_SETTLED_PROJECTS_GROUP_KEY = "projects:settled";
+
 /** Every group that starts folded, whether or not it has rows right now. */
-export const SIDEBAR_DOCKED_GROUP_KEYS: readonly string[] = ["inbox:running", "inbox:settled"];
+export const SIDEBAR_DOCKED_GROUP_KEYS: readonly string[] = [
+  "inbox:running",
+  "inbox:settled",
+  SIDEBAR_SETTLED_PROJECTS_GROUP_KEY,
+];
 
 /**
  * Only finished work settles by swipe, as in T3: a row that is working, waiting on you or failed

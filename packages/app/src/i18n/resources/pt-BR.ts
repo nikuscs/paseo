@@ -1369,6 +1369,7 @@ export const ptBR: TranslationResources = {
     display: {
       showBackground: "Mostrar espaços em segundo plano",
       rowDividers: "Divisores de linhas",
+      settleIdleProjects: "Aquietar projetos ociosos",
       collapseAll: "Recolher tudo",
       expandAll: "Expandir tudo",
       viewArchived: "Ver arquivados",

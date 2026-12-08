@@ -133,6 +133,8 @@ export interface AppSettings {
   sidebarRowDensity: SidebarRowDensity;
   /** A soft line between neighbouring sidebar rows. */
   sidebarRowDividers: boolean;
+  /** Project grouping docks projects with no open agents under a Settled section. */
+  sidebarSettleIdleProjects: boolean;
   /** Minutes a finished workspace keeps its own status group. 0 is off. */
   sidebarRecentlyDoneWindowMinutes: SidebarRecentlyDoneWindowMinutes;
   /** Plugin workspace row badge items by `<pluginId>/<itemId>`; a missing key shows. */
@@ -211,6 +213,7 @@ export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   sidebarChecksDisplay: DEFAULT_SIDEBAR_CHECKS_DISPLAY,
   sidebarRowDensity: DEFAULT_SIDEBAR_ROW_DENSITY,
   sidebarRowDividers: false,
+  sidebarSettleIdleProjects: false,
   sidebarRecentlyDoneWindowMinutes: DEFAULT_SIDEBAR_RECENTLY_DONE_WINDOW,
   sidebarPluginRowBadgeItems: {},
   sidebarNavItems: [],
@@ -327,6 +330,7 @@ const StoredAppSettingsSchema = z
       .catch(DEFAULT_SIDEBAR_CHECKS_DISPLAY),
     sidebarRowDensity: z.enum(SIDEBAR_ROW_DENSITIES).catch(DEFAULT_SIDEBAR_ROW_DENSITY),
     sidebarRowDividers: z.boolean().catch(false),
+    sidebarSettleIdleProjects: z.boolean().catch(false),
     sidebarRecentlyDoneWindowMinutes: z
       .literal(SIDEBAR_RECENTLY_DONE_WINDOWS)
       .catch(DEFAULT_SIDEBAR_RECENTLY_DONE_WINDOW),

@@ -1379,6 +1379,7 @@ export const es: TranslationResources = {
     display: {
       showBackground: "Mostrar espacios en segundo plano",
       rowDividers: "Divisores de filas",
+      settleIdleProjects: "Archivar proyectos inactivos",
       collapseAll: "Contraer todo",
       expandAll: "Expandir todo",
       viewArchived: "Ver archivados",

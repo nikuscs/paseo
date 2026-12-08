@@ -517,6 +517,16 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
           >
             {t("sidebar.display.rowDividers")}
           </MenuItem>
+          {preferences.grouping === "project" ? (
+            <MenuItem
+              selected={preferences.settleIdleProjects}
+              closeOnSelect={false}
+              onSelect={preferences.toggleSettleIdleProjects}
+              testID="sidebar-display-settle-idle-projects"
+            >
+              {t("sidebar.display.settleIdleProjects")}
+            </MenuItem>
+          ) : null}
           <MenuSubTrigger id="show" testID="sidebar-display-show">
             {t("sidebar.display.show.label")}
           </MenuSubTrigger>

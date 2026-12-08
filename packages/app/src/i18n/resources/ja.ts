@@ -1355,6 +1355,7 @@ export const ja: TranslationResources = {
     display: {
       showBackground: "バックグラウンドを表示",
       rowDividers: "行の区切り線",
+      settleIdleProjects: "待機中のプロジェクトを整理",
       collapseAll: "すべて折りたたむ",
       expandAll: "すべて展開",
       viewArchived: "アーカイブを表示",

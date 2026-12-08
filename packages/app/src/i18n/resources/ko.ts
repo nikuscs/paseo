@@ -1349,6 +1349,7 @@ export const ko: TranslationResources = {
     display: {
       showBackground: "백그라운드 표시",
       rowDividers: "행 구분선",
+      settleIdleProjects: "유휴 프로젝트 정리",
       collapseAll: "모두 축소",
       expandAll: "모두 확장",
       viewArchived: "보관함 보기",

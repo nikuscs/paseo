@@ -1361,6 +1361,7 @@ export const ru: TranslationResources = {
     display: {
       showBackground: "Показать фоновые пространства",
       rowDividers: "Разделители строк",
+      settleIdleProjects: "Убирать неактивные проекты",
       collapseAll: "Свернуть все",
       expandAll: "Развернуть все",
       viewArchived: "Показать архив",

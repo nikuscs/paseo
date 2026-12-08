@@ -45,6 +45,9 @@ export interface SidebarDisplayPreferences {
   setRowDensity: (density: SidebarRowDensity) => void;
   rowDividers: boolean;
   toggleRowDividers: () => void;
+  /** Project grouping only: dock projects with no open agents under Settled. */
+  settleIdleProjects: boolean;
+  toggleSettleIdleProjects: () => void;
   recentlyDoneWindowMinutes: SidebarRecentlyDoneWindowMinutes;
   setRecentlyDoneWindowMinutes: (minutes: SidebarRecentlyDoneWindowMinutes) => void;
   trailing: SidebarWorkspaceTrailing;
@@ -95,6 +98,7 @@ export function useSidebarDisplayPreferences(): SidebarDisplayPreferences {
       sidebarChecksDisplay,
       sidebarRowDensity,
       sidebarRowDividers,
+      sidebarSettleIdleProjects,
       sidebarRecentlyDoneWindowMinutes,
       sidebarPluginRowBadgeItems,
     },
@@ -155,6 +159,10 @@ export function useSidebarDisplayPreferences(): SidebarDisplayPreferences {
     void updateSettings({ sidebarRowDividers: !sidebarRowDividers });
   }, [updateSettings, sidebarRowDividers]);
 
+  const toggleSettleIdleProjects = useCallback(() => {
+    void updateSettings({ sidebarSettleIdleProjects: !sidebarSettleIdleProjects });
+  }, [updateSettings, sidebarSettleIdleProjects]);
+
   const setRecentlyDoneWindowMinutes = useCallback(
     (minutes: SidebarRecentlyDoneWindowMinutes) => {
       void updateSettings({ sidebarRecentlyDoneWindowMinutes: minutes });
@@ -192,6 +200,8 @@ export function useSidebarDisplayPreferences(): SidebarDisplayPreferences {
       setRowDensity,
       rowDividers: sidebarRowDividers,
       toggleRowDividers,
+      settleIdleProjects: sidebarSettleIdleProjects,
+      toggleSettleIdleProjects,
       recentlyDoneWindowMinutes: sidebarRecentlyDoneWindowMinutes,
       setRecentlyDoneWindowMinutes,
       trailing: sidebarWorkspaceTrailing,
@@ -226,6 +236,8 @@ export function useSidebarDisplayPreferences(): SidebarDisplayPreferences {
       setRowDensity,
       sidebarRowDividers,
       toggleRowDividers,
+      sidebarSettleIdleProjects,
+      toggleSettleIdleProjects,
       sidebarRecentlyDoneWindowMinutes,
       setRecentlyDoneWindowMinutes,
       sidebarWorkspaceTrailing,
