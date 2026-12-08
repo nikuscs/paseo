@@ -40,6 +40,7 @@ function snapshotKey(look: string, part: SnapshotPart, badge: ComposerBadgeSpec)
     badge.profileIcon,
     badge.profileColor,
     badge.projectRootPath,
+    badge.customIcon,
   ]);
 }
 

@@ -116,6 +116,11 @@ export function createMarkdownStyles(
           fontFamily: theme.fontFamily.ui,
           pill: CHIP_PILL,
         },
+        "^paseo-tag:plugin/.*": {
+          color: theme.colors.chip.plugin,
+          fontFamily: theme.fontFamily.ui,
+          pill: CHIP_PILL,
+        },
         "^paseo-tag:image/.*": {
           color: theme.colors.chip.file,
           fontFamily: theme.fontFamily.ui,

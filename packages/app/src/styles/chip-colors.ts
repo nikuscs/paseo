@@ -14,7 +14,8 @@ export type ChipAccentKind =
   | "model"
   | "agent"
   | "workspace"
-  | "profile";
+  | "profile"
+  | "plugin";
 
 export type ChipAccents = Readonly<Record<ChipAccentKind, string>>;
 
@@ -26,6 +27,7 @@ const lightChipHues: ChipAccents = {
   agent: "#008781",
   workspace: "#448247",
   profile: "#a26000",
+  plugin: "#c0467a",
 };
 
 const darkChipHues: ChipAccents = {
@@ -36,6 +38,7 @@ const darkChipHues: ChipAccents = {
   agent: "#2ac3bb",
   workspace: "#7dbd7f",
   profile: "#e09a3f",
+  plugin: "#ef7fab",
 };
 
 /**

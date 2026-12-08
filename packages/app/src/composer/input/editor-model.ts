@@ -6,6 +6,7 @@ import {
   badgeSpecFromTag,
   splitKnownBadges,
   splitMentionTags,
+  type ComposerBadgeIcon,
   type ComposerBadgeSpec,
   type ComposerTextRange,
 } from "@/composer/mentions";
@@ -335,8 +336,25 @@ export function buildBadgeNodeJson(badge: ComposerBadgeSpec): ComposerInlineNode
       profileIcon: badge.profileIcon ?? null,
       profileColor: badge.profileColor ?? null,
       projectRootPath: badge.projectRootPath ?? null,
+      customIcon: badge.customIcon ? JSON.stringify(badge.customIcon) : null,
     },
   };
+}
+
+const ComposerBadgeIconSchema: z.ZodType<ComposerBadgeIcon> = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("emoji"), emoji: z.string() }),
+  z.object({ kind: z.literal("lucide"), name: z.string() }),
+  z.object({ kind: z.literal("svg"), svg: z.string() }),
+]);
+
+function parseBadgeIconAttr(value: unknown): ComposerBadgeIcon | undefined {
+  if (typeof value !== "string") return undefined;
+  try {
+    const parsed = ComposerBadgeIconSchema.safeParse(JSON.parse(value));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The badge a node's (or the native document's) attributes describe. */
@@ -358,6 +376,8 @@ export function badgeSpecFromAttrs(attrs: Readonly<Record<string, unknown>>): Co
   if (profileIcon) spec.profileIcon = profileIcon;
   if (profileColor) spec.profileColor = profileColor;
   if (projectRootPath) spec.projectRootPath = projectRootPath;
+  const customIcon = parseBadgeIconAttr(attrs.customIcon);
+  if (customIcon) spec.customIcon = customIcon;
   return spec;
 }
 
@@ -412,6 +432,7 @@ const StoredBadgesSchema: z.ZodType<ComposerBadgeSpec[]> = z.array(
       "file",
       "directory",
       "image",
+      "plugin",
     ]),
     label: z.string(),
     text: z.string(),
@@ -420,6 +441,7 @@ const StoredBadgesSchema: z.ZodType<ComposerBadgeSpec[]> = z.array(
     profileIcon: z.string().optional(),
     profileColor: z.string().optional(),
     projectRootPath: z.string().optional(),
+    customIcon: ComposerBadgeIconSchema.optional(),
   }),
 );
 

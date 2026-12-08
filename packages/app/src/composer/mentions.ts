@@ -26,7 +26,17 @@ export type ComposerBadgeKind =
   | "project"
   | "file"
   | "directory"
-  | "image";
+  | "image"
+  | "plugin";
+
+/**
+ * An icon that overrides a badge's kind icon. Serializable so it survives drafts and the badge
+ * memory; plugin icons are validated once, at registration, before they reach a badge.
+ */
+export type ComposerBadgeIcon =
+  | { kind: "emoji"; emoji: string }
+  | { kind: "lucide"; name: string }
+  | { kind: "svg"; svg: string };
 
 export interface ComposerBadgeSpec {
   kind: ComposerBadgeKind;
@@ -44,6 +54,8 @@ export interface ComposerBadgeSpec {
   profileColor?: string;
   /** Project folder when kind is "project" or "workspace", for the project icon. */
   projectRootPath?: string;
+  /** Replaces the kind's icon, for example a plugin's emoji on a skill. */
+  customIcon?: ComposerBadgeIcon;
 }
 
 export interface ComposerTextRange {
@@ -93,7 +105,14 @@ function scoreFields(query: string, fields: string[]): MatchScore | null {
 // The `[[kind:ref|name]]` tag
 
 /** Kinds sent as `[[kind:ref|name]]`. Skills stay `/name` and files stay quoted paths. */
-export type MentionTagKind = "agent" | "workspace" | "project" | "model" | "profile" | "image";
+export type MentionTagKind =
+  | "agent"
+  | "workspace"
+  | "project"
+  | "model"
+  | "profile"
+  | "image"
+  | "plugin";
 
 const MENTION_TAG_KINDS: readonly MentionTagKind[] = [
   "agent",
@@ -102,6 +121,7 @@ const MENTION_TAG_KINDS: readonly MentionTagKind[] = [
   "model",
   "profile",
   "image",
+  "plugin",
 ];
 
 /** Percent escapes for the ref characters that would end a tag early, and `%` itself. */
@@ -147,7 +167,7 @@ export function formatMentionTag(kind: MentionTagKind, ref: string, name: string
 }
 
 const MENTION_TAG_PATTERN =
-  /\[\[(agent|workspace|project|model|profile|image):([^|\]\n]+)\|([^\]\n]*)\]\]/g;
+  /\[\[(agent|workspace|project|model|profile|image|plugin):([^|\]\n]+)\|([^\]\n]*)\]\]/g;
 const LEADING_SKILL_PATTERN = /^\/([A-Za-z][\w:.-]*)(?=\s|$)/;
 
 export interface MentionTagSegment {

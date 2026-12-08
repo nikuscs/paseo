@@ -203,6 +203,7 @@ const ComposerBadgeNode = TiptapNode.create({
       profileIcon: { default: null },
       profileColor: { default: null },
       projectRootPath: { default: null },
+      customIcon: { default: null },
     };
   },
   parseHTML() {

@@ -13,6 +13,7 @@ const ACCENT_KIND: Readonly<Record<ComposerBadgeKind, ChipAccentKind>> = {
   profile: "profile",
   workspace: "workspace",
   project: "workspace",
+  plugin: "plugin",
 };
 
 /** The ink of a chip's label: its provider's brand for models and agents, else its kind's. */
