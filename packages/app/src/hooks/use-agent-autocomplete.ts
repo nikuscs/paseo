@@ -616,6 +616,7 @@ function applyCommandSelection(args: {
   canExecuteClientSlashCommand?: boolean;
   onClientSlashCommand?: (command: ClientSlashCommand) => void;
   insertBadge?: UseAgentAutocompleteInput["insertBadge"];
+  serverId: string;
   setUserInput: (nextValue: string) => void;
   onAutocompleteApplied?: () => void;
 }): void {
@@ -644,6 +645,8 @@ function applyCommandSelection(args: {
         // The badge icon already marks a command; the slash stays in the sent text.
         label: selected.id,
         text: `/${selected.id}`,
+        // Plugin decorators look a pill up by its host.
+        serverId: args.serverId,
       },
       true,
     )
@@ -1117,8 +1120,9 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
   }, [onAutocompleteApplied, retryCommandsQuery]);
   // A decorator's boost moves a command up the `/` menu like picks do.
   const { decorate: decorateMention } = pluginMentions;
+  const isSlashMenuOpen = activeSlashCommand !== null;
   const slashPickScores = useMemo(() => {
-    if (activeSlashCommand === null) return commandPickScores;
+    if (!isSlashMenuOpen) return commandPickScores;
     const boosted: Record<string, number> = { ...commandPickScores };
     for (const command of commandsQuery.commands) {
       const boost = decorateMention({
@@ -1131,7 +1135,7 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
       if (boost) boosted[command.name] = (boosted[command.name] ?? 0) + boost;
     }
     return boosted;
-  }, [activeSlashCommand, commandPickScores, commandsQuery.commands, decorateMention]);
+  }, [isSlashMenuOpen, commandPickScores, commandsQuery.commands, decorateMention]);
   const { options, status } = useMemo<AutocompleteMenu>(
     () =>
       resolveAutocompleteMenu({

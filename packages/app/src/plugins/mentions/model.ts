@@ -2,7 +2,6 @@ import type {
   PluginMentionDecoration,
   PluginMentionEntry,
   PluginMentionTarget,
-  PluginMentionTargetKind,
 } from "@getpaseo/plugin/client";
 import {
   formatMentionTag,
@@ -97,24 +96,21 @@ export function decorateMentionTarget(
   serverId: string,
   target: PluginMentionTarget,
 ): PluginMentionDecoration {
-  let result: PluginMentionDecoration | null = null;
+  let result: Record<string, unknown> | null = null;
   for (const plugin of inPluginOrder(plugins, serverId)) {
     for (const decorator of plugin.mentionDecorators) {
       const decoration = safely(`Mention decorator ${plugin.id}/${decorator.id}`, () =>
         decorator.decorate(target),
       );
       if (!decoration || typeof decoration !== "object") continue;
-      result = { ...decoration, ...definedFields(result) };
+      for (const [key, value] of Object.entries(decoration)) {
+        if (value === undefined) continue;
+        result ??= {};
+        if (!(key in result)) result[key] = value;
+      }
     }
   }
-  return result ?? NO_DECORATION;
-}
-
-function definedFields(decoration: PluginMentionDecoration | null): PluginMentionDecoration {
-  if (!decoration) return {};
-  return Object.fromEntries(
-    Object.entries(decoration).filter(([, value]) => value !== undefined),
-  ) as PluginMentionDecoration;
+  return (result as PluginMentionDecoration | null) ?? NO_DECORATION;
 }
 
 /** What a decorator is asked about a pill: a skill or command by name, the rest by their tag. */
@@ -137,13 +133,9 @@ export function badgeMentionTarget(badge: ComposerBadgeSpec): PluginMentionTarge
   return null;
 }
 
-function entryTargetKind(entry: AgentMentionEntry): PluginMentionTargetKind {
-  return entry.kind;
-}
-
 /** The same question for a `$` row, so a menu row and its pill are decorated alike. */
 export function entryMentionTarget(entry: AgentMentionEntry): PluginMentionTarget {
-  const kind = entryTargetKind(entry);
+  const { kind } = entry;
   const tag = splitMentionTags(entry.emitText)[0];
   const isTag = tag?.type === "tag";
   const id = kind !== "skill" && isTag ? tag.ref : entry.label;

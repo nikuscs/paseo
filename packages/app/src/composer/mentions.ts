@@ -896,6 +896,7 @@ function compareDefault(a: AgentMentionEntry, b: AgentMentionEntry): number {
 /** What a typed query must hit for a name match: a model also answers to its id. */
 function nameFieldsOf(entry: AgentMentionEntry): string[] {
   const fields = entry.modelId ? [entry.label, entry.modelId] : [entry.label];
+  if (entry.displayLabel) fields.push(entry.displayLabel);
   return entry.keywords ? [...fields, ...entry.keywords] : fields;
 }
 
