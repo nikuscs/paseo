@@ -992,17 +992,21 @@ export function opensProjectWorkspaces(entry: AgentMentionEntry, query: string):
   return entry.kind === "project" && (entry.workspaceCount ?? 0) > 1 && !query.includes("/");
 }
 
+function mentionGroupKey(entry: AgentMentionEntry): string {
+  return entry.kind === "plugin" ? `plugin:${entry.sectionTitle ?? ""}` : entry.kind;
+}
+
 /**
- * The best 100 entries, grouped by kind in the order each kind first appears, so the best entry
- * stays first and the menu can head each group.
+ * The best 100 entries, grouped by section in the order each group first appears, so the best
+ * entry stays first and the menu can head each group without interleaving plugin sections.
  */
 export function filterAndRankAgentMentionEntries(
   entries: readonly AgentMentionEntry[],
   query: string,
 ): AgentMentionEntry[] {
   const best = rankAgentMentionEntries(entries, query).slice(0, MAX_AGENT_MENTION_OPTIONS);
-  const kinds = new Set(best.map((entry) => entry.kind));
-  return [...kinds].flatMap((kind) => best.filter((entry) => entry.kind === kind));
+  const groups = new Set(best.map(mentionGroupKey));
+  return [...groups].flatMap((group) => best.filter((entry) => mentionGroupKey(entry) === group));
 }
 
 /**

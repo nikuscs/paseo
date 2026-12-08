@@ -10,6 +10,7 @@ import {
   decorateMentionEntry,
   decorateMentionTarget,
   entryMentionTarget,
+  resolvePluginSourceBadgeIcon,
 } from "./model";
 
 /*
@@ -100,7 +101,14 @@ export function decorateBadge(badge: ComposerBadgeSpec): ComposerBadgeSpec {
   if (!badge.serverId) return badge;
   const target = badgeMentionTarget(badge);
   if (!target) return badge;
-  return decorateBadgeSpec(badge, decorateMention(badge.serverId, target));
+  const decorated = decorateBadgeSpec(badge, decorateMention(badge.serverId, target));
+  if (decorated.customIcon || decorated.kind !== "plugin") return decorated;
+  const sourceIcon = resolvePluginSourceBadgeIcon(
+    pluginRegistry.getSnapshot(),
+    badge.serverId,
+    target.id,
+  );
+  return sourceIcon ? { ...decorated, customIcon: sourceIcon } : decorated;
 }
 
 /** The pill as the active decorators draw it; draws again when they change. */

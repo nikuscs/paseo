@@ -166,7 +166,11 @@ interface DirectorySuggestionEntry {
 type AvailableCommand =
   | { source: "client"; command: ClientSlashCommand }
   | { source: "plugin"; command: PluginClientSlashCommand }
-  | { source: "provider"; command: AgentSlashCommand };
+  | {
+      source: "provider";
+      command: AgentSlashCommand & { aliases?: readonly string[] };
+      decoration?: PluginMentionDecoration;
+    };
 
 function resolveDraftQueryConfig(draft?: DraftCommandTarget): DraftCommandConfig | undefined {
   if (draft?.status !== "ready") {
@@ -220,9 +224,29 @@ const CLIENT_COMMAND_ICONS = {
 interface CommandOptionContext {
   query: string;
   pluginNames: ReadonlyMap<string, string>;
-  /** Plugin decorations for provider commands and skills. */
-  decorate?: (target: PluginMentionTarget) => PluginMentionDecoration;
   t: TFunction;
+}
+
+function decorateProviderCommandEntry(
+  entry: Extract<AvailableCommand, { source: "provider" }>,
+  decorate: ((target: PluginMentionTarget) => PluginMentionDecoration) | undefined,
+): Extract<AvailableCommand, { source: "provider" }> {
+  if (!decorate) return entry;
+  const { command } = entry;
+  const decoration = decorate({
+    kind: command.kind === "skill" ? "skill" : "command",
+    id: command.name,
+    label: command.name,
+    description: command.description || undefined,
+    text: `/${command.name}`,
+  });
+  const labelAlias = decoration.label?.trim();
+  const extraAliases = [...(labelAlias ? [labelAlias] : []), ...(decoration.keywords ?? [])];
+  return {
+    source: "provider",
+    decoration,
+    command: extraAliases.length > 0 ? { ...command, aliases: extraAliases } : command,
+  };
 }
 
 function mapCommandToOption(
@@ -258,16 +282,13 @@ function mapCommandToOption(
     };
   }
   const isSkill = entry.command.kind === "skill";
-  const decoration = context.decorate?.({
-    kind: isSkill ? "skill" : "command",
-    id: command.name,
-    label: command.name,
-    description: command.description || undefined,
-    text: `/${command.name}`,
-  });
+  const decoration = entry.decoration;
+  const displayLabel = decoration?.label?.trim() || entry.command.name;
   const customIcon = mentionIconToBadgeIcon(decoration?.icon);
   return {
     ...base,
+    label: displayLabel,
+    labelMatches: findHighlightRanges(context.query, displayLabel),
     type: "provider_command",
     icon: isSkill ? "skill" : "command",
     leading: customIcon ? renderCustomMentionIcon(customIcon) : undefined,
@@ -315,10 +336,15 @@ function buildAutocompleteOptions(input: BuildAutocompleteOptionsInput): AgentAu
         if (entry.source === "built-in") return { source: "client", command: entry.command };
         return entry;
       });
-    const availableCommands: AvailableCommand[] =
+    const availableCommands: AvailableCommand[] = (
       input.activeSlashCommand?.position === "inline"
         ? filterInlineSkillCommandEntries(providerCommands)
-        : rootCommands;
+        : rootCommands
+    ).map((entry) =>
+      entry.source === "provider"
+        ? decorateProviderCommandEntry(entry, input.decorateMention)
+        : entry,
+    );
     const matches = filterAndRankCommandAutocompleteEntries(
       availableCommands,
       input.commandFilterQuery,
@@ -327,7 +353,6 @@ function buildAutocompleteOptions(input: BuildAutocompleteOptionsInput): AgentAu
     const context = {
       query: input.commandFilterQuery,
       pluginNames: input.pluginNames,
-      decorate: input.decorateMention,
       t: input.t,
     };
     return orderAutocompleteOptions(matches).map((entry) => mapCommandToOption(entry, context));

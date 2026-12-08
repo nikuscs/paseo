@@ -203,7 +203,22 @@ const ComposerBadgeNode = TiptapNode.create({
       profileIcon: { default: null },
       profileColor: { default: null },
       projectRootPath: { default: null },
-      customIcon: { default: null },
+      customIcon: {
+        default: null,
+        parseHTML: (element) => {
+          const raw = element.getAttribute("data-custom-icon");
+          if (!raw) return null;
+          try {
+            return JSON.parse(raw) as unknown;
+          } catch {
+            return null;
+          }
+        },
+        renderHTML: (attributes) =>
+          attributes.customIcon
+            ? { "data-custom-icon": JSON.stringify(attributes.customIcon) }
+            : {},
+      },
     };
   },
   parseHTML() {

@@ -178,3 +178,30 @@ export function decorateBadgeSpec(
   const customIcon = mentionIconToBadgeIcon(decoration.icon);
   return customIcon ? { ...badge, customIcon } : badge;
 }
+
+/**
+ * Icon for a `[[plugin:<pluginId>/<entryId>|...]]` pill in replies or restored drafts that do not
+ * carry `customIcon` directly: looks up the owning plugin's mention source entry (or source icon).
+ */
+export function resolvePluginSourceBadgeIcon(
+  plugins: readonly InstalledPlugin[],
+  serverId: string,
+  ref: string,
+): ComposerBadgeSpec["customIcon"] {
+  const slash = ref.indexOf("/");
+  if (slash <= 0) return undefined;
+  const pluginId = ref.slice(0, slash);
+  const entryId = ref.slice(slash + 1);
+  const plugin = plugins.find(
+    (candidate) => isUsable(candidate, serverId) && candidate.id === pluginId,
+  );
+  if (!plugin) return undefined;
+  for (const source of plugin.mentionSources) {
+    const entries =
+      safely(`Mention source ${plugin.id}/${source.id}`, () => source.getEntries({ serverId })) ??
+      [];
+    const match = entries.find((entry) => entry && entry.id === entryId);
+    if (match) return mentionIconToBadgeIcon(match.badge?.icon ?? match.icon ?? source.icon);
+  }
+  return undefined;
+}
