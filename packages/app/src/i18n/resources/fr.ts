@@ -2789,6 +2789,7 @@ export const fr: TranslationResources = {
       resettingNow: "réinitialisation en cours",
       resetsIn: "se réinitialise dans {{duration}}",
       retryingIn: "Nouvel essai dans {{duration}}",
+      deferredRetry: "Limite de débit · nouvel essai dans {{duration}}",
       resetsAtWeekday: "{{weekday}} {{time}}",
       resetsAtDate: "{{date}}, {{time}}",
       limitReached: "Limite atteinte",

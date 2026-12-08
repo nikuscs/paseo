@@ -184,6 +184,8 @@
 
 .changelog-patches {
   display: grid;
+  /* Lets a long code line scroll inside its block instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 2.5rem;
 }
 
@@ -393,6 +395,19 @@
   font-weight: 500;
   margin-top: 0;
   margin-bottom: 2rem;
+}
+
+@media (width < 40rem) {
+  .docs-prose h1 {
+    font-size: 1.625rem;
+  }
+}
+
+/* The page behind the open docs drawer stays put. */
+@media (width < 64rem) {
+  html:has([data-docs-drawer]) {
+    overflow: hidden;
+  }
 }
 
 .docs-prose h2 {
