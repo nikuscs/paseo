@@ -5,6 +5,7 @@ import type { TFunction } from "i18next";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import Check from "lucide-react-native/icons/check";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
+import { BUILTIN_PROVIDER_ICON_NAMES } from "@getpaseo/protocol/provider-icon-names";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import {
   bySizing,
@@ -14,17 +15,22 @@ import {
   type ControlSize,
 } from "@/components/ui/control-geometry";
 import { mutedIconColorMapping } from "@/components/ui/icon-color";
+import { SegmentedControl, type SegmentedControlOption } from "@/components/ui/segmented-control";
+import { FormTextInput } from "@/components/ui/form-field";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { identityForeground } from "@/styles/identity-colors";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 import { AgentProfileGlyph } from "../internal/agent-profile-glyph";
 import {
   AGENT_PROFILE_COLORS,
+  AGENT_PROFILE_EMOJIS,
   AGENT_PROFILE_ICON_KEYS,
+  emojiProfileIcon,
+  extractSingleEmoji,
+  providerProfileIcon,
   resolveAgentProfileColor,
-  resolveAgentProfileIconKey,
+  resolveAgentProfileIcon,
   type AgentProfileColor,
-  type AgentProfileIconKey,
 } from "../internal/profile-appearance";
 
 const CELL_SIZE = 40;
@@ -55,6 +61,14 @@ function colorLabel(t: TFunction, color: AgentProfileColor): string {
   return t(`settings.host.appearance.color.options.${color}`);
 }
 
+type PickerTab = "icons" | "providers" | "emoji";
+
+function initialTab(kind: "key" | "emoji" | "provider" | undefined): PickerTab {
+  if (kind === "emoji") return "emoji";
+  if (kind === "provider") return "providers";
+  return "icons";
+}
+
 function IconCell({
   iconKey,
   selected,
@@ -63,12 +77,13 @@ function IconCell({
   serverId,
   onSelect,
 }: {
-  iconKey: AgentProfileIconKey | null;
+  /** The stored icon string: a plain key, `emoji:…`, `provider:…`, or null for "default". */
+  iconKey: string | null;
   selected: boolean;
   color: AgentProfileColor;
   provider?: string;
   serverId?: string | null;
-  onSelect: (iconKey: AgentProfileIconKey | null) => void;
+  onSelect: (iconKey: string | null) => void;
 }) {
   const handlePress = useCallback(() => onSelect(iconKey), [iconKey, onSelect]);
   const accessibilityState = useMemo(() => ({ selected }), [selected]);
@@ -164,7 +179,26 @@ export function AgentProfileIconButton({
   const { t } = useTranslation();
   const anchorRef = useRef<View>(null);
   const [open, setOpen] = useState(false);
-  const selectedIcon = resolveAgentProfileIconKey(icon);
+  const selectedIcon = resolveAgentProfileIcon(icon);
+  const [tab, setTab] = useState<PickerTab>(() => initialTab(selectedIcon?.kind));
+  const tabOptions = useMemo<SegmentedControlOption<PickerTab>[]>(
+    () => [
+      { value: "icons", label: t("settings.host.agentProfiles.iconTabIcons") },
+      { value: "providers", label: t("settings.host.agentProfiles.iconTabProviders") },
+      { value: "emoji", label: t("settings.host.agentProfiles.iconTabEmoji") },
+    ],
+    [t],
+  );
+  const handleEmojiDraft = useCallback(
+    (text: string) => {
+      const emoji = extractSingleEmoji(text);
+      if (emoji) {
+        onChange({ icon: emojiProfileIcon(emoji), color });
+        setOpen(false);
+      }
+    },
+    [color, onChange],
+  );
   const selectedColor = resolveAgentProfileColor(color);
 
   const handleTriggerPress = useCallback(() => {
@@ -181,7 +215,7 @@ export function AgentProfileIconButton({
     [icon, onChange],
   );
   const handleIconSelect = useCallback(
-    (next: AgentProfileIconKey | null) => {
+    (next: string | null) => {
       onChange({ icon: next ?? "", color });
       setOpen(false);
     },
@@ -223,7 +257,7 @@ export function AgentProfileIconButton({
           testID={triggerTestID}
         >
           <AgentProfileGlyph
-            {...(selectedIcon ? { icon: selectedIcon } : { provider, serverId })}
+            {...(selectedIcon ? { icon } : { provider, serverId })}
             color={selectedColor}
             size={variant === "hero" ? ICON_SIZE.lg : ICON_SIZE.md}
           />
@@ -258,25 +292,67 @@ export function AgentProfileIconButton({
               />
             ))}
           </View>
+          <SegmentedControl
+            options={tabOptions}
+            value={tab}
+            onValueChange={setTab}
+            size="sm"
+            fill
+            testID="agent-profile-icon-tabs"
+          />
           <View style={styles.grid}>
-            <IconCell
-              iconKey={null}
-              selected={selectedIcon === null}
-              color={selectedColor}
-              provider={provider}
-              serverId={serverId}
-              onSelect={handleIconSelect}
-            />
-            {AGENT_PROFILE_ICON_KEYS.map((key) => (
-              <IconCell
-                key={key}
-                iconKey={key}
-                selected={key === selectedIcon}
-                color={selectedColor}
-                onSelect={handleIconSelect}
-              />
-            ))}
+            {tab === "icons" ? (
+              <>
+                <IconCell
+                  iconKey={null}
+                  selected={selectedIcon === null}
+                  color={selectedColor}
+                  provider={provider}
+                  serverId={serverId}
+                  onSelect={handleIconSelect}
+                />
+                {AGENT_PROFILE_ICON_KEYS.map((key) => (
+                  <IconCell
+                    key={key}
+                    iconKey={key}
+                    selected={icon === key}
+                    color={selectedColor}
+                    onSelect={handleIconSelect}
+                  />
+                ))}
+              </>
+            ) : null}
+            {tab === "providers"
+              ? BUILTIN_PROVIDER_ICON_NAMES.map((id) => (
+                  <IconCell
+                    key={id}
+                    iconKey={providerProfileIcon(id)}
+                    selected={icon === providerProfileIcon(id)}
+                    color={selectedColor}
+                    onSelect={handleIconSelect}
+                  />
+                ))
+              : null}
+            {tab === "emoji"
+              ? AGENT_PROFILE_EMOJIS.map((emoji) => (
+                  <IconCell
+                    key={emoji}
+                    iconKey={emojiProfileIcon(emoji)}
+                    selected={icon === emojiProfileIcon(emoji)}
+                    color={selectedColor}
+                    onSelect={handleIconSelect}
+                  />
+                ))
+              : null}
           </View>
+          {tab === "emoji" ? (
+            <FormTextInput
+              onChangeText={handleEmojiDraft}
+              placeholder={t("settings.host.agentProfiles.emojiPlaceholder")}
+              autoCorrect={false}
+              testID="agent-profile-emoji-input"
+            />
+          ) : null}
         </View>
       </Combobox>
     </>

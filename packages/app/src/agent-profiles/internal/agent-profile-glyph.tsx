@@ -1,4 +1,5 @@
-import { withUnistyles } from "react-native-unistyles";
+import { Text } from "react-native";
+import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import BookOpen from "lucide-react-native/icons/book-open";
 import Boxes from "lucide-react-native/icons/boxes";
 import Brain from "lucide-react-native/icons/brain";
@@ -30,12 +31,13 @@ import Terminal from "lucide-react-native/icons/terminal";
 import TestTube from "lucide-react-native/icons/test-tube";
 import Wrench from "lucide-react-native/icons/wrench";
 import { useProviderIcon } from "@/components/provider-icons";
+import { inlineUnistylesStyle } from "@/styles/unistyles-inline-style";
 import { identityForeground } from "@/styles/identity-colors";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 import {
   AGENT_PROFILE_COLORS,
   resolveAgentProfileColor,
-  resolveAgentProfileIconKey,
+  resolveAgentProfileIcon,
   type AgentProfileColor,
   type AgentProfileIconKey,
 } from "./profile-appearance";
@@ -143,11 +145,29 @@ export function AgentProfileGlyph({
   serverId?: string | null | undefined;
   size?: number;
 }) {
-  const iconKey = resolveAgentProfileIconKey(icon);
+  const resolved = resolveAgentProfileIcon(icon);
   const mapping = COLOR_MAPPINGS[resolveAgentProfileColor(color)];
-  if (iconKey) {
-    const Icon = THEMED_ICONS[iconKey];
+  if (resolved?.kind === "key") {
+    const Icon = THEMED_ICONS[resolved.key];
     return <Icon size={size} uniProps={mapping} />;
+  }
+  if (resolved?.kind === "emoji") {
+    return (
+      <Text
+        allowFontScaling={false}
+        style={[
+          styles.emoji,
+          inlineUnistylesStyle({ fontSize: size * 0.85, lineHeight: size + 2 }),
+        ]}
+      >
+        {resolved.emoji}
+      </Text>
+    );
+  }
+  if (resolved?.kind === "provider") {
+    return (
+      <ThemedProviderFallbackIcon provider={resolved.providerId} size={size} uniProps={mapping} />
+    );
   }
   if (provider) {
     return (
@@ -161,3 +181,7 @@ export function AgentProfileGlyph({
   }
   return <ThemedDefaultIcon size={size} uniProps={mapping} />;
 }
+
+const styles = StyleSheet.create({
+  emoji: { textAlign: "center" },
+});

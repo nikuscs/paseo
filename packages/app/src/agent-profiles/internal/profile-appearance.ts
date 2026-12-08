@@ -1,3 +1,4 @@
+import { BUILTIN_PROVIDER_ICON_NAMES } from "@getpaseo/protocol/provider-icon-names";
 import { IDENTITY_COLOR_NAMES, type IdentityColorName } from "@/styles/identity-colors";
 
 /**
@@ -61,9 +62,85 @@ export function isAgentProfileColor(value: string | undefined): value is AgentPr
   return AGENT_PROFILE_COLORS.some((color) => color === value);
 }
 
+export const AGENT_PROFILE_EMOJIS = [
+  "😀",
+  "😎",
+  "🤖",
+  "🧠",
+  "💡",
+  "🔥",
+  "⚡",
+  "🚀",
+  "🎯",
+  "🛠️",
+  "🐛",
+  "🧪",
+  "🔍",
+  "📝",
+  "📚",
+  "🎨",
+  "🧩",
+  "📦",
+  "🔒",
+  "🌐",
+  "☁️",
+  "🐙",
+  "🦄",
+  "🐱",
+  "🦊",
+  "🌱",
+  "⭐",
+  "💎",
+  "🎉",
+  "🏆",
+] as const;
+
+const EMOJI_PREFIX = "emoji:";
+const PROVIDER_PREFIX = "provider:";
+const EMOJI_PATTERN = /^\p{Extended_Pictographic}/u;
+
+export type AgentProfileIconValue =
+  | { kind: "key"; key: AgentProfileIconKey }
+  | { kind: "emoji"; emoji: string }
+  | { kind: "provider"; providerId: string };
+
+export function emojiProfileIcon(emoji: string): string {
+  return `${EMOJI_PREFIX}${emoji}`;
+}
+
+export function providerProfileIcon(providerId: string): string {
+  return `${PROVIDER_PREFIX}${providerId}`;
+}
+
 /** Anything unrecognised means "not chosen": the glyph and colour both default. */
-export function resolveAgentProfileIconKey(value: string | undefined): AgentProfileIconKey | null {
-  return isAgentProfileIconKey(value) ? value : null;
+export function resolveAgentProfileIcon(value: string | undefined): AgentProfileIconValue | null {
+  if (isAgentProfileIconKey(value)) {
+    return { kind: "key", key: value };
+  }
+  if (value?.startsWith(EMOJI_PREFIX)) {
+    const emoji = value.slice(EMOJI_PREFIX.length);
+    return emoji && EMOJI_PATTERN.test(emoji) ? { kind: "emoji", emoji } : null;
+  }
+  if (value?.startsWith(PROVIDER_PREFIX)) {
+    const providerId = value.slice(PROVIDER_PREFIX.length);
+    return BUILTIN_PROVIDER_ICON_NAMES.some((id) => id === providerId)
+      ? { kind: "provider", providerId }
+      : null;
+  }
+  return null;
+}
+
+/** First grapheme of free text, if it starts with an emoji; used by the paste input. */
+export function extractSingleEmoji(text: string): string | null {
+  const trimmed = text.trim();
+  if (!EMOJI_PATTERN.test(trimmed)) {
+    return null;
+  }
+  const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  for (const part of segmenter.segment(trimmed)) {
+    return part.segment;
+  }
+  return null;
 }
 
 export function resolveAgentProfileColor(value: string | undefined): AgentProfileColor {
