@@ -1077,7 +1077,7 @@ function StatusGroupHeader({
         {header.kind === "minimal" ? (
           <Text style={styles.minimalGroupCount}>{group.rows.length}</Text>
         ) : null}
-        <SidebarGroupChevron collapsed={collapsed} />
+        <SidebarGroupChevron collapsed={collapsed} hidden={collapsed && !isHovered} />
       </Pressable>
     </View>
   );
@@ -1653,6 +1653,7 @@ function StatusWorkspaceActionSlot({
             workspaceLabels={workspace.labels}
             onCopyPath={onCopyPath}
             onCopyBranchName={onCopyBranchName}
+            prHint={workspace.prHint}
             onRename={onRename}
             onMarkAsRead={onMarkAsRead}
             onMarkAsUnread={onMarkAsUnread}
@@ -1713,11 +1714,12 @@ const styles = StyleSheet.create((theme) => ({
     minHeight: theme.spacing[2],
   },
   // The count sits at the trailing edge, just before the chevron. It grows rather than taking an
-  // auto margin, because the chevron has one too and two auto margins split the space.
+  // auto margin, because the chevron has one too and two auto margins split the space. Pulling it
+  // slightly into the header gap keeps it snug beside the chevron glyph.
   minimalGroupCount: {
     flexGrow: 1,
     textAlign: "right",
-    marginRight: theme.spacing[1],
+    marginRight: -theme.spacing[1.5],
     color: theme.colors.foregroundExtraMuted,
     fontSize: theme.fontSize.sm,
   },

@@ -82,10 +82,20 @@ const listeners = new Set<() => void>();
 let attachedPlugins: readonly InstalledPlugin[] | null = null;
 let releaseRegistry: (() => void) | null = null;
 let releaseContributions: Array<() => void> = [];
+let scheduledBump = false;
 
 function bump(): void {
   revision += 1;
   for (const listener of listeners) listener();
+}
+
+function scheduleBump(): void {
+  if (scheduledBump) return;
+  scheduledBump = true;
+  queueMicrotask(() => {
+    scheduledBump = false;
+    bump();
+  });
 }
 
 function releaseAll(): void {
@@ -108,7 +118,7 @@ function attachContributions(): void {
     for (const contribution of plugin.workspaceHeaderIcons) {
       if (typeof contribution.subscribe !== "function") continue;
       try {
-        releaseContributions.push(contribution.subscribe(() => bump()));
+        releaseContributions.push(contribution.subscribe(() => scheduleBump()));
       } catch (error) {
         console.warn(`[Plugins] Workspace header icon subscribe failed in ${plugin.id}`, error);
       }

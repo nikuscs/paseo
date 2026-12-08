@@ -500,8 +500,11 @@ function ProjectRowTrailingActions({
         />
       ) : null}
       {/* A project that opens its only workspace has no fold; its slot stays so the '+' keeps
-          its column. */}
-      <SidebarGroupChevron collapsed={chevron === "expand"} hidden={chevron === null} />
+          its column. Collapsed rows hide their chevron until hovered or expanded. */}
+      <SidebarGroupChevron
+        collapsed={chevron === "expand"}
+        hidden={chevron === null || (chevron === "expand" && !isHovered)}
+      />
     </View>
   );
 }
@@ -786,6 +789,7 @@ function WorkspaceRowRightGroup({
                 workspaceLabels={workspace.labels}
                 onCopyPath={onCopyPath}
                 onCopyBranchName={onCopyBranchName}
+                prHint={workspace.prHint}
                 onRename={onRename}
                 onMarkAsRead={onMarkAsRead}
                 onMarkAsUnread={onMarkAsUnread}

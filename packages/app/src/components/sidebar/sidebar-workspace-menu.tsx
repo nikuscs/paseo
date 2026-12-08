@@ -13,6 +13,7 @@ import CheckSquare from "lucide-react-native/icons/square-check-big";
 import Circle from "lucide-react-native/icons/circle";
 import CircleCheck from "lucide-react-native/icons/circle-check";
 import Copy from "lucide-react-native/icons/copy";
+import Link2 from "lucide-react-native/icons/link-2";
 import MessageSquarePlus from "lucide-react-native/icons/message-square-plus";
 import MoreVertical from "lucide-react-native/icons/ellipsis-vertical";
 import Pencil from "lucide-react-native/icons/pencil";
@@ -24,6 +25,8 @@ import { workspaceMentionBadge } from "@/composer/mentions";
 import { useAddToChat } from "@/composer/use-add-to-chat";
 import { isWeb } from "@/constants/platform";
 import { getForgePresentation, normalizeForge } from "@/git/forge";
+import type { PrHint } from "@/git/pr-hint";
+import { useWorkspaceClipboardActions } from "@/hooks/use-workspace-clipboard-actions";
 import type { SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
 import { useAppSettings } from "@/hooks/use-settings";
 import { useActiveWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
@@ -72,6 +75,7 @@ const ThemedMoreVertical = withUnistyles(MoreVertical);
 /** Larger on touch so the kebab is an easy tap target. */
 const KEBAB_BOX = { touch: 32, pointer: 18 };
 const ThemedCopy = withUnistyles(Copy);
+const ThemedLink2 = withUnistyles(Link2);
 const ThemedMessageSquarePlus = withUnistyles(MessageSquarePlus);
 const ThemedArchive = withUnistyles(Archive);
 const ThemedCheckSquare = withUnistyles(CheckSquare);
@@ -83,6 +87,7 @@ const ThemedPinOff = withUnistyles(PinOff);
 const ThemedTag = withUnistyles(Tag);
 
 const copyLeadingIcon = <ThemedCopy size={14} uniProps={foregroundMutedColorMapping} />;
+const copyPrLinkLeadingIcon = <ThemedLink2 size={14} uniProps={foregroundMutedColorMapping} />;
 const addToChatLeadingIcon = (
   <ThemedMessageSquarePlus size={14} uniProps={foregroundMutedColorMapping} />
 );
@@ -144,6 +149,7 @@ export interface SidebarWorkspaceMenuProps {
   workspaceLabels?: readonly string[];
   onCopyPath?: () => void;
   onCopyBranchName?: () => void;
+  prHint?: Pick<PrHint, "url" | "forge"> | null;
   onRename?: () => void;
   onMarkAsRead?: () => void;
   onMarkAsUnread?: () => void;
@@ -193,6 +199,7 @@ function SidebarWorkspaceMenuItems({
   workspaceId,
   onCopyPath,
   onCopyBranchName,
+  prHint,
   onRename,
   onMarkAsRead,
   onMarkAsUnread,
@@ -221,6 +228,10 @@ function SidebarWorkspaceMenuItems({
     if (!serverId || !workspaceId) return;
     void archiveWorkspaceAgents({ serverId, workspaceId });
   }, [archiveWorkspaceAgents, serverId, workspaceId]);
+  const clipboard = useWorkspaceClipboardActions();
+  const handleCopyPrLink = useCallback(() => {
+    clipboard.copyPrLink(prHint);
+  }, [clipboard, prHint]);
   const addToChat = useAddToChat(useActiveWorkspaceSelection());
   const handleAddToChat = useCallback(() => {
     if (!serverId || !workspaceId) return;
@@ -251,6 +262,18 @@ function SidebarWorkspaceMenuItems({
           onSelect={onCopyBranchName}
         >
           {t("sidebar.workspace.actions.copyBranchName")}
+        </WorkspaceMenuItem>
+      ) : null}
+      {prHint?.url ? (
+        <WorkspaceMenuItem
+          surface={surface}
+          testID={`sidebar-workspace-menu-copy-pr-link-${workspaceKey}`}
+          leading={copyPrLinkLeadingIcon}
+          onSelect={handleCopyPrLink}
+        >
+          {t("sidebar.workspace.actions.copyPrLink", {
+            context: getForgePresentation(normalizeForge(prHint.forge)).changeRequestContext,
+          })}
         </WorkspaceMenuItem>
       ) : null}
       {addToChat && addToChat.serverId === serverId ? (
@@ -362,6 +385,7 @@ export function SidebarWorkspaceMenu({
   workspaceLabels,
   onCopyPath,
   onCopyBranchName,
+  prHint,
   onRename,
   onMarkAsRead,
   onMarkAsUnread,
@@ -409,6 +433,7 @@ export function SidebarWorkspaceMenu({
           workspaceLabels={workspaceLabels}
           onCopyPath={onCopyPath}
           onCopyBranchName={onCopyBranchName}
+          prHint={prHint}
           onRename={onRename}
           onMarkAsRead={onMarkAsRead}
           onMarkAsUnread={onMarkAsUnread}
@@ -551,6 +576,7 @@ export function SidebarWorkspaceContextMenu({
           workspaceLabels={workspaceTarget.labels}
           onCopyPath={onCopyPath}
           onCopyBranchName={onCopyBranchName}
+          prHint={workspace.prHint}
           onRename={onRename}
           onMarkAsRead={onMarkAsRead}
           onMarkAsUnread={onMarkAsUnread}

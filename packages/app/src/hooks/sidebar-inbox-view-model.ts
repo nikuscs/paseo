@@ -39,13 +39,12 @@ export function resolveInboxGroupKey(workspace: SidebarWorkspaceEntry): InboxGro
     case "running":
     case "waiting":
       return "running";
-    // Waiting on you is back with you, like finished work.
+    // Anything not actively running or waiting settles once all of its open agents are closed;
+    // unknown (agents still loading) reads as open so a cold start does not settle everything.
     case "needs_input":
     case "failed":
-      return "done";
     case "attention":
     case "done":
-      // Unknown (agents still loading) reads as open, so a cold start does not settle everything.
       return workspace.hasOpenAgents === false ? "settled" : "done";
   }
 }

@@ -95,7 +95,14 @@ function resolveWithCustomWebOverlay(context, moduleName, platform) {
   return defaultResolveRequest(context, moduleName, platform);
 }
 
+const iconModuleOverrides = {
+  "lucide-react-native/icons/ellipsis": "lucide-react-native/icons/ellipsis-vertical",
+};
+
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  if (iconModuleOverrides[moduleName]) {
+    return resolveWithCustomWebOverlay(context, iconModuleOverrides[moduleName], platform);
+  }
   if (
     isWatchdogBuild &&
     platform === "android" &&

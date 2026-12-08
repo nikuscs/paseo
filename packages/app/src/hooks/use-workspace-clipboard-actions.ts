@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import * as Clipboard from "expo-clipboard";
 import { useToast } from "@/contexts/toast-context";
+import { getForgePresentation, normalizeForge, type Forge } from "@/git/forge";
 import { requireWorkspaceDirectory } from "@/utils/workspace-directory";
 
 // Everything the copy actions actually need. Kept narrower than SidebarWorkspaceEntry so the
@@ -10,11 +11,13 @@ export interface CopyableWorkspace {
   workspaceId: string;
   workspaceDirectory: string | null | undefined;
   currentBranch: string | null | undefined;
+  prHint?: { url: string; forge?: Forge } | null;
 }
 
 export interface WorkspaceClipboardActions {
   copyPath: (workspace: CopyableWorkspace) => void;
   copyBranchName: (workspace: CopyableWorkspace) => void;
+  copyPrLink: (prHint: { url: string; forge?: Forge } | null | undefined) => void;
 }
 
 export function useWorkspaceClipboardActions(): WorkspaceClipboardActions {
@@ -54,5 +57,24 @@ export function useWorkspaceClipboardActions(): WorkspaceClipboardActions {
     [t, toast],
   );
 
-  return useMemo(() => ({ copyPath, copyBranchName }), [copyBranchName, copyPath]);
+  const copyPrLink = useCallback(
+    (prHint: { url: string; forge?: Forge } | null | undefined) => {
+      const url = prHint?.url?.trim();
+      if (!url) {
+        return;
+      }
+      void Clipboard.setStringAsync(url);
+      toast.copied(
+        t("sidebar.workspace.toasts.prLinkCopied", {
+          context: getForgePresentation(normalizeForge(prHint?.forge)).changeRequestContext,
+        }),
+      );
+    },
+    [t, toast],
+  );
+
+  return useMemo(
+    () => ({ copyPath, copyBranchName, copyPrLink }),
+    [copyBranchName, copyPath, copyPrLink],
+  );
 }

@@ -47,8 +47,16 @@ describe("resolveInboxGroupKey", () => {
     expect(resolveInboxGroupKey(entry("read", { statusBucket: "done" }))).toBe("done");
   });
 
-  it("settles a finished workspace only once its agents are known to be gone", () => {
+  it("settles a non-running workspace once all of its open agents are known to be gone", () => {
     expect(resolveInboxGroupKey(entry("empty", { hasOpenAgents: false }))).toBe("settled");
+    expect(
+      resolveInboxGroupKey(entry("empty-failed", { statusBucket: "failed", hasOpenAgents: false })),
+    ).toBe("settled");
+    expect(
+      resolveInboxGroupKey(
+        entry("empty-needs-input", { statusBucket: "needs_input", hasOpenAgents: false }),
+      ),
+    ).toBe("settled");
     expect(resolveInboxGroupKey(entry("loading", { hasOpenAgents: null }))).toBe("done");
     expect(
       resolveInboxGroupKey(entry("starting", { statusBucket: "running", hasOpenAgents: false })),
