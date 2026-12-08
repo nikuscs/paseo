@@ -25,6 +25,7 @@ import {
   canSwipeToSettle,
   isSidebarWorkspaceGroupCollapsed,
   type SidebarWorkspaceGroup,
+  type SidebarWorkspaceGroupHeader,
 } from "@/components/sidebar/sidebar-labels";
 import {
   SwipeToSettle,
@@ -931,7 +932,14 @@ function StatusGroupRows({
       collapsable={false}
       style={[sidebarGroupStyles.block, styles.groupBlockDensity(rowDensity)]}
     >
-      <GroupHeader group={group} collapsed={collapsed} onExpand={groupReveal.expanding} />
+      {group.header.kind !== "none" ? (
+        <StatusGroupHeader
+          group={group}
+          header={group.header}
+          collapsed={collapsed}
+          onExpand={groupReveal.expanding}
+        />
+      ) : null}
       {!collapsed || leadingWorkspace ? (
         <QuietGroupRowsContext.Provider value={group.quiet === true}>
           <View
@@ -1005,14 +1013,18 @@ function buildStatusRowProjectPresentation({
   };
 }
 
+/**
+ * A status group's icon and label, or for groups that ask nothing of you (`minimal`) a muted
+ * label with its count on the right.
+ */
 function StatusGroupHeader({
   group,
-  bucket,
+  header,
   collapsed,
   onExpand,
 }: {
   group: SidebarWorkspaceGroup;
-  bucket: StatusGroupKey;
+  header: Exclude<SidebarWorkspaceGroupHeader, { kind: "none" }>;
   collapsed: boolean;
   onExpand: () => void;
 }) {
@@ -1050,92 +1062,17 @@ function StatusGroupHeader({
         onPress={handlePress}
         testID={`sidebar-status-group-${group.key}`}
       >
-        <View style={styles.statusGroupLeadingVisualSlot}>
-          <StatusGroupIcon bucket={bucket} />
-        </View>
+        {header.kind === "status" ? (
+          <View style={styles.statusGroupLeadingVisualSlot}>
+            <StatusGroupIcon bucket={header.bucket} />
+          </View>
+        ) : null}
         <Text style={sidebarGroupStyles.name} numberOfLines={1}>
           {group.label}
         </Text>
-        <SidebarGroupChevron collapsed={collapsed} />
-      </Pressable>
-    </View>
-  );
-}
-
-function GroupHeader({
-  group,
-  collapsed,
-  onExpand,
-}: {
-  group: SidebarWorkspaceGroup;
-  collapsed: boolean;
-  onExpand: () => void;
-}) {
-  switch (group.header.kind) {
-    case "none":
-      return null;
-    case "minimal":
-      return <MinimalGroupHeader group={group} collapsed={collapsed} onExpand={onExpand} />;
-    case "status":
-      return (
-        <StatusGroupHeader
-          group={group}
-          bucket={group.header.bucket}
-          collapsed={collapsed}
-          onExpand={onExpand}
-        />
-      );
-  }
-}
-
-/** A muted label, its count and a chevron, for groups that ask nothing of you. */
-function MinimalGroupHeader({
-  group,
-  collapsed,
-  onExpand,
-}: {
-  group: SidebarWorkspaceGroup;
-  collapsed: boolean;
-  onExpand: () => void;
-}) {
-  const { t } = useTranslation();
-  const [isHovered, setIsHovered] = useState(false);
-  const rowDensity = useSidebarRowDensity();
-  const toggleWorkspaceGroupCollapsed = useSidebarCollapsedSectionsStore(
-    (state) => state.toggleWorkspaceGroupCollapsed,
-  );
-  const handlePress = useCallback(() => {
-    if (collapsed) onExpand();
-    toggleWorkspaceGroupCollapsed(group.key);
-  }, [collapsed, group.key, onExpand, toggleWorkspaceGroupCollapsed]);
-  const handleHoverIn = useCallback(() => setIsHovered(true), []);
-  const handleHoverOut = useCallback(() => setIsHovered(false), []);
-  const rowStyle = useMemo(
-    () => [
-      sidebarGroupStyles.header,
-      styles.groupHeaderDensity(rowDensity),
-      isHovered && sidebarGroupStyles.headerHovered,
-    ],
-    [rowDensity, isHovered],
-  );
-  const accessibilityState = useMemo(() => ({ expanded: !collapsed }), [collapsed]);
-
-  return (
-    <View onPointerEnter={handleHoverIn} onPointerLeave={handleHoverOut}>
-      <Pressable
-        accessibilityRole={platformIsWeb ? undefined : "button"}
-        accessibilityLabel={t("sidebar.statusGroupAccessibility", { label: group.label })}
-        accessibilityState={accessibilityState}
-        aria-expanded={!collapsed}
-        style={rowStyle}
-        highlightStyle={sidebarGroupStyles.headerPressed}
-        onPress={handlePress}
-        testID={`sidebar-status-group-${group.key}`}
-      >
-        <Text style={sidebarGroupStyles.name} numberOfLines={1}>
-          {group.label}
-        </Text>
-        <Text style={styles.minimalGroupCount}>{group.rows.length}</Text>
+        {header.kind === "minimal" ? (
+          <Text style={styles.minimalGroupCount}>{group.rows.length}</Text>
+        ) : null}
         <SidebarGroupChevron collapsed={collapsed} />
       </Pressable>
     </View>
