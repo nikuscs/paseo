@@ -1707,9 +1707,12 @@ const styles = StyleSheet.create((theme) => ({
     flexGrow: 1,
     minHeight: theme.spacing[2],
   },
-  // The count sits at the trailing edge, just before the chevron.
+  // The count sits at the trailing edge, just before the chevron. It grows rather than taking an
+  // auto margin, because the chevron has one too and two auto margins split the space.
   minimalGroupCount: {
-    marginLeft: "auto",
+    flexGrow: 1,
+    textAlign: "right",
+    marginRight: theme.spacing[1],
     color: theme.colors.foregroundExtraMuted,
     fontSize: theme.fontSize.sm,
   },

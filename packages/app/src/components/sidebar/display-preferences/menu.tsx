@@ -25,7 +25,7 @@ import GitBranch from "lucide-react-native/icons/git-branch";
 import GitPullRequest from "lucide-react-native/icons/git-pull-request";
 import Globe from "lucide-react-native/icons/globe";
 import GripVertical from "lucide-react-native/icons/grip-vertical";
-import History from "lucide-react-native/icons/history";
+import RotateCcwClock from "lucide-react-native/icons/rotate-ccw-clock";
 import Hourglass from "lucide-react-native/icons/hourglass";
 import MessageSquare from "lucide-react-native/icons/message-square";
 import MessageSquareText from "lucide-react-native/icons/message-square-text";
@@ -126,7 +126,7 @@ const SORT_ICONS: Record<SidebarSort, OptionIcon> = {
   created: withUnistyles(CalendarPlus),
   lastPrompt: withUnistyles(MessageSquare),
   ownMessage: withUnistyles(MessageSquareText),
-  statusChange: withUnistyles(History),
+  statusChange: withUnistyles(RotateCcwClock),
 };
 
 const TITLE_SOURCE_ICONS: Record<WorkspaceTitleSource, OptionIcon> = {
