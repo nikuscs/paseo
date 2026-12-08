@@ -12,9 +12,9 @@ import { createProjectViewKey } from "@/projects/workspace-structure";
 import { useSessionStore } from "@/stores/session-store";
 import { projectIconPlaceholderLabelFromDisplayName } from "@/utils/project-display-name";
 
-const HEADER_PROJECT_ICON_SIZE = 16;
-const COMPACT_HEADER_PROJECT_ICON_SIZE = 14;
-const INITIAL_FONT_SIZE = 9;
+const HEADER_PROJECT_ICON_SIZE = 12;
+const COMPACT_HEADER_PROJECT_ICON_SIZE = 11;
+const INITIAL_FONT_SIZE = 7;
 
 function HeaderProjectIconContent({
   serverId,
