@@ -229,7 +229,6 @@ import {
   type WorkspaceRegistry,
 } from "./workspace-registry.js";
 import { wrapSpokenInput } from "./voice-config.js";
-import { isVoicePermissionAllowed } from "./voice-permission-policy.js";
 import {
   ProjectIconReader,
   removeProjectCustomIcon,
@@ -2475,28 +2474,6 @@ export class Session {
             ),
           );
           return;
-        }
-
-        if (
-          this.voiceSessions.isActiveForAgent(event.agentId) &&
-          event.event.type === "permission_requested" &&
-          isVoicePermissionAllowed(event.event.request)
-        ) {
-          const requestId = event.event.request.id;
-          void this.agentManager
-            .respondToPermission(event.agentId, requestId, {
-              behavior: "allow",
-            })
-            .catch((error) => {
-              this.sessionLogger.warn(
-                {
-                  err: error,
-                  agentId: event.agentId,
-                  requestId,
-                },
-                "Failed to auto-allow speak tool permission in voice mode",
-              );
-            });
         }
 
         const serializedEvent = serializeAgentStreamEvent(event.event);
@@ -9888,27 +9865,33 @@ export class Session {
         msg.messageId,
         msg.activeTurnBehavior,
       );
-      if (outcome === "promoted") await this.agentQueue.flush({ agentId: msg.agentId });
+      if (outcome.status === "promoted") {
+        const dispatchedIds = [...(await outcome.dispatched)];
+        await this.agentQueue.flush({ agentId: msg.agentId });
+        this.emit({
+          type: "agent.queue.promote.response",
+          payload: {
+            requestId: msg.requestId,
+            agentId: msg.agentId,
+            messageId: msg.messageId,
+            promoted: true,
+            dispatchedIds,
+            reason: null,
+            error: null,
+          },
+        });
+        return;
+      }
       this.emit({
         type: "agent.queue.promote.response",
-        payload:
-          outcome === "promoted"
-            ? {
-                requestId: msg.requestId,
-                agentId: msg.agentId,
-                messageId: msg.messageId,
-                promoted: true,
-                reason: null,
-                error: null,
-              }
-            : {
-                requestId: msg.requestId,
-                agentId: msg.agentId,
-                messageId: msg.messageId,
-                promoted: false,
-                reason: outcome,
-                error: null,
-              },
+        payload: {
+          requestId: msg.requestId,
+          agentId: msg.agentId,
+          messageId: msg.messageId,
+          promoted: false,
+          reason: outcome.status,
+          error: null,
+        },
       });
     } catch (error) {
       this.emit({

@@ -35,6 +35,7 @@ import {
   View,
   Text,
   StyleSheet as RNStyleSheet,
+  type LayoutChangeEvent,
   type PressableStateCallbackType,
 } from "react-native";
 import type { TFunction } from "i18next";
@@ -1231,6 +1232,7 @@ function ComposerContentImpl({
   const toast = useToast();
   const toastErrorRef = useRef(toast.error);
   toastErrorRef.current = toast.error;
+  const lastDockHeightRef = useRef<number | null>(null);
   const voice = useVoiceOptional();
   const voiceToggleKeys = useShortcutKeys("paseo/message-input.voice-toggle");
   const agentInterruptKeys = useShortcutKeys("paseo/agent.interrupt");
@@ -2721,7 +2723,6 @@ function ComposerContentImpl({
           onKeyPress={handleCommandKeyPress}
           onSelectionChange={handleSelectionChange}
           onFocusChange={handleFocusChange}
-          onHeightChange={onComposerHeightChange}
           inputWrapperStyle={inputWrapperStyle}
           attachmentSlot={attachmentTray}
           inputMode={inputMode}
@@ -2731,6 +2732,17 @@ function ComposerContentImpl({
         />
       </ImageReferenceProvider>
     </RenderProfile>
+  );
+
+  const handleDockLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      if (isFullscreen) return;
+      const height = Math.round(event.nativeEvent.layout.height);
+      if (height === lastDockHeightRef.current) return;
+      lastDockHeightRef.current = height;
+      onComposerHeightChange?.(event.nativeEvent.layout.height);
+    },
+    [isFullscreen, onComposerHeightChange],
   );
 
   return (
@@ -2752,6 +2764,7 @@ function ComposerContentImpl({
         <View
           style={inputAreaContainerStyle}
           dataSet={isFullscreen ? undefined : CHAT_COLUMN_RAIL_DATASET}
+          onLayout={handleDockLayout}
         >
           <View style={inputAreaContentStyle}>
             {!isFullscreen && hasAgent && supportsQueue ? (
@@ -2760,6 +2773,7 @@ function ComposerContentImpl({
                 agentId={agentId}
                 sendBehavior={appSettings.sendBehavior}
                 providerLabel={providerLabel}
+                onMessageSent={onMessageSent}
                 onRestore={handleRestoreQueuedMessage}
                 onAlreadySending={handleQueuedMessageAlreadySending}
                 onError={handleQueueError}
