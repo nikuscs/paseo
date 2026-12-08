@@ -6,9 +6,10 @@ import { identityForeground } from "@/styles/identity-colors";
 
 /**
  * The glyph size the badge draws at. Rows that place the badge alongside their own glyphs
- * match this so the line reads as one rank of peers.
+ * match this so the line reads as one rank of peers. A glyph fills almost its whole box, so 11
+ * lands it at the height of the 12pt text beside it; a 12 box draws it a size above the text.
  */
-export const HOST_BADGE_ICON_SIZE = 12;
+export const HOST_BADGE_ICON_SIZE = 11;
 
 /**
  * Which machine something lives on, drawn the same way everywhere it appears: the host's device

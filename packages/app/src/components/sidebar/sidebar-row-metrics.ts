@@ -18,6 +18,11 @@ interface SidebarRowMetrics {
   paddingVertical: number;
   /** The space between a row's leading icon box and its title. */
   leadingGap: number;
+  /**
+   * How far the meta line pulls up into the leading of the title line above it. The two lines
+   * have no gap between them; the space you see is the line heights' own leading.
+   */
+  metaLinePull: number;
   /** The space under an expanded project or status group. */
   groupGap: number;
 }
@@ -43,6 +48,7 @@ export function sidebarRowMetrics(theme: Theme, density: SidebarRowDensity): Sid
         control: {},
         paddingVertical: theme.spacing[2],
         leadingGap: theme.spacing[2],
+        metaLinePull: 0,
         groupGap: theme.spacing[3],
       };
     case "compact": {
@@ -50,10 +56,12 @@ export function sidebarRowMetrics(theme: Theme, density: SidebarRowDensity): Sid
       return {
         row,
         stackedRow: row,
-        control: {},
+        // A project row's 24pt controls would otherwise make it 4pt taller than its 28pt floor.
+        control: { height: 20 },
         paddingVertical: theme.spacing[1],
         leadingGap: theme.spacing[1],
-        groupGap: theme.spacing[2],
+        metaLinePull: 2,
+        groupGap: theme.spacing[1],
       };
     }
     case "dense": {
@@ -68,6 +76,7 @@ export function sidebarRowMetrics(theme: Theme, density: SidebarRowDensity): Sid
         control: { height: 20 },
         paddingVertical: theme.spacing[0],
         leadingGap: theme.spacing[1],
+        metaLinePull: 3,
         groupGap: theme.spacing[1],
       };
     }

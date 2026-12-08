@@ -232,6 +232,7 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
           </View>
           <View style={metaWrapperStyle}>
             <WorkspaceMetaRow
+              style={styles.metaRowDensity(rowDensity)}
               backdrop={backdrop}
               currentBranch={workspace.currentBranch}
               projectName={leadingProjectName}
@@ -665,6 +666,10 @@ const styles = StyleSheet.create((theme) => ({
   metaRowMuted: {
     opacity: 0.8,
   },
+  // On the meta row itself, not its wrapper, so a row with no meta line keeps its height.
+  metaRowDensity: (rowDensity: SidebarRowDensity) => ({
+    marginTop: -sidebarRowMetrics(theme, rowDensity).metaLinePull,
+  }),
   archivingSpinnerSlot: {
     width: 18,
     height: TITLE_LINE_HEIGHT,

@@ -1,7 +1,13 @@
 import { PressHighlight as Pressable } from "@/components/ui/press-highlight";
 import { Fragment, useCallback, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Text, View, type GestureResponderEvent } from "react-native";
+import {
+  Text,
+  View,
+  type GestureResponderEvent,
+  type StyleProp,
+  type ViewStyle,
+} from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import ExternalLink from "lucide-react-native/icons/external-link";
 import Folder from "lucide-react-native/icons/folder";
@@ -81,6 +87,7 @@ export function WorkspaceMetaRow({
   labels = EMPTY_LABELS,
   workspace = null,
   backdrop,
+  style,
 }: {
   currentBranch: string | null;
   projectName: string | null;
@@ -91,6 +98,8 @@ export function WorkspaceMetaRow({
   /** The real workspace behind the row; previews leave it out and get no plugin items. */
   workspace?: { serverId: string; workspaceId: string } | null;
   backdrop: SidebarSurfaceBackdrop;
+  /** Laid over the line's own box; drawn only when the line has items. */
+  style?: StyleProp<ViewStyle>;
 }) {
   const { rowItems, checksDisplay } = useSidebarMetaPreferences();
   const items = selectMetaRowItems({
@@ -108,7 +117,7 @@ export function WorkspaceMetaRow({
   if (items.length === 0 && (!workspace || pluginItems.length === 0)) return null;
 
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, style]}>
       {items.map((item, index) => (
         <Fragment key={item.kind}>
           {index > 0 ? (
