@@ -7,7 +7,6 @@ import {
   View,
   Text,
   type GestureResponderEvent,
-  type LayoutChangeEvent,
   type PressableStateCallbackType,
   type StyleProp,
   type ViewStyle,
@@ -112,7 +111,6 @@ import {
   SidebarListScroll,
   useSidebarGroupReveal,
 } from "@/components/sidebar/sidebar-list-scroll";
-import { SidebarArchivedGroup } from "@/sidebar-archived-group";
 import { getForgePresentation, normalizeForge } from "@/git/forge";
 import {
   hasVisibleOrderChanged,
@@ -2091,11 +2089,6 @@ export function SidebarWorkspaceList({
 }: SidebarWorkspaceListProps) {
   const pathname = usePathname();
   const hosts = useHosts();
-  // The height the list and Archived share: Archived may take half of it.
-  const [space, setSpace] = useState<number | null>(null);
-  const handleLayout = useCallback((event: LayoutChangeEvent) => {
-    setSpace(event.nativeEvent.layout.height);
-  }, []);
   const rowItems = useSidebarRowItems();
   // The Show menu's Host item is the global switch, even with a single host; each host's own
   // `badgeDisplay` then decides name vs icon vs hidden.
@@ -2187,19 +2180,16 @@ export function SidebarWorkspaceList({
       />
     );
 
-  // Archived sits outside the scroll, so it stays above the footer at every scroll position. The
-  // toast stage ends on Archived's top edge, so a toast never covers it.
+  // This fork keeps upstream's Archived group out of the sidebar: archived agents open from the
+  // Workspaces menu's View archived, so docked groups keep the sidebar's bottom edge. The toast
+  // stage still lays over the whole list.
   return (
-    <View style={styles.container} onLayout={handleLayout}>
+    <View style={styles.container}>
       <SidebarListExtentProvider>
         <View style={styles.listArea}>{content}</View>
-        <SidebarArchivedGroup
-          space={space}
-          hostBadgeByServerId={hostBadgeByServerId}
-          onNavigate={onWorkspacePress}
-        >
+        <View style={styles.toastOverlay} pointerEvents="box-none">
           <SidebarToastStage />
-        </SidebarArchivedGroup>
+        </View>
       </SidebarListExtentProvider>
     </View>
   );
@@ -2824,6 +2814,13 @@ const styles = StyleSheet.create((theme) => ({
   listArea: {
     flex: 1,
     minHeight: 0,
+  },
+  toastOverlay: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
   },
   projectListContainer: {
     width: "100%",

@@ -164,12 +164,18 @@ export function SidebarListScroll({
   testID,
   nativeScrollProps,
   scrollStyle,
+  fillRows = false,
 }: {
   children: ReactNode;
   testID: string;
   nativeScrollProps?: object;
   /** Laid over the web scroll box, for the edge fade that stands in for hidden separators. */
   scrollStyle?: StyleProp<ViewStyle>;
+  /**
+   * The rows take the list's full height, so groups docked at their end sit at the sidebar's
+   * bottom. The rows' measured end is then the list's end.
+   */
+  fillRows?: boolean;
 }) {
   const viewportRef = useRef<View>(null);
   const contentRef = useRef<View>(null);
@@ -200,7 +206,7 @@ export function SidebarListScroll({
     <View ref={contentRef} style={FILL} collapsable={false}>
       {/* Measured on its own, without the fill and the room left for toasts: where the rows end.
           Web reports a view's layout only when its size changes, so this is the rows' own box. */}
-      <View onLayout={extent.onRowsLayout} collapsable={false}>
+      <View style={fillRows ? FILL : undefined} onLayout={extent.onRowsLayout} collapsable={false}>
         <RevealContext.Provider value={reveal}>{children}</RevealContext.Provider>
       </View>
       <SidebarToastClearance />

@@ -1408,6 +1408,7 @@ export const fr: TranslationResources = {
       rowDividers: "Séparateurs de lignes",
       collapseAll: "Tout replier",
       expandAll: "Tout déplier",
+      viewArchived: "Voir les archives",
       trigger: "Préférences d’affichage",
       heading: "Affichage",
       sort: {

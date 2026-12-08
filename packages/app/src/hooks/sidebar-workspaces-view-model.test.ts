@@ -72,6 +72,33 @@ describe("createSidebarWorkspaceEntry forge threading", () => {
   });
 });
 
+describe("createSidebarWorkspaceEntry own message time", () => {
+  const lastPrompt = new Date("2026-05-12T10:00:00.000Z");
+
+  it("uses your own last message on a host that records it", () => {
+    const descriptor = workspaceWithForge(undefined, "https://github.com/acme/repo/pull/42");
+    descriptor.lastUserMessageAt = lastPrompt;
+    descriptor.lastUserAuthoredMessageAt = new Date("2026-05-12T09:00:00.000Z");
+    const entry = createSidebarWorkspaceEntry({ serverId: "srv", workspace: descriptor });
+    expect(entry.lastOwnMessageAt).toEqual(new Date("2026-05-12T09:00:00.000Z"));
+  });
+
+  it("keeps a recording host's empty time empty rather than borrowing the last prompt", () => {
+    const descriptor = workspaceWithForge(undefined, "https://github.com/acme/repo/pull/42");
+    descriptor.lastUserMessageAt = lastPrompt;
+    descriptor.lastUserAuthoredMessageAt = null;
+    const entry = createSidebarWorkspaceEntry({ serverId: "srv", workspace: descriptor });
+    expect(entry.lastOwnMessageAt).toBeNull();
+  });
+
+  it("falls back to the last prompt on an older host that sends no own message time", () => {
+    const descriptor = workspaceWithForge(undefined, "https://github.com/acme/repo/pull/42");
+    descriptor.lastUserMessageAt = lastPrompt;
+    const entry = createSidebarWorkspaceEntry({ serverId: "srv", workspace: descriptor });
+    expect(entry.lastOwnMessageAt).toEqual(lastPrompt);
+  });
+});
+
 describe("createSidebarWorkspaceEntry activity", () => {
   it("keeps workspace activity separate from newer status-entry time", () => {
     const descriptor = workspaceWithForge(undefined, "https://github.com/acme/repo/pull/42");

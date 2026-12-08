@@ -231,7 +231,11 @@ export function createSidebarWorkspaceEntry(input: {
     statusEnteredAt: effectiveStatus.enteredAt,
     waitingOn: input.workspace.waitingOn ?? 0,
     activityAt: resolveWorkspaceActivityAt(input.workspace, agentActivity),
-    lastOwnMessageAt: input.workspace.lastUserAuthoredMessageAt ?? null,
+    // An older host records no own-message time, so its rows sort by their last prompt instead.
+    lastOwnMessageAt:
+      input.workspace.lastUserAuthoredMessageAt === undefined
+        ? input.workspace.lastUserMessageAt
+        : input.workspace.lastUserAuthoredMessageAt,
     createdAt: input.workspace.createdAt,
     lastUserMessageAt: input.workspace.lastUserMessageAt,
     // The activity index holds one entry per workspace with an open root agent.

@@ -1405,6 +1405,7 @@ export const ptBR: TranslationResources = {
       rowDividers: "Divisores de linhas",
       collapseAll: "Recolher tudo",
       expandAll: "Expandir tudo",
+      viewArchived: "Ver arquivados",
       trigger: "Preferências de exibição",
       heading: "Exibição",
       sort: {

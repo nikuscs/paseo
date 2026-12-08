@@ -1391,6 +1391,7 @@ export const ja: TranslationResources = {
       rowDividers: "行の区切り線",
       collapseAll: "すべて折りたたむ",
       expandAll: "すべて展開",
+      viewArchived: "アーカイブを表示",
       trigger: "表示設定",
       heading: "表示",
       sort: {

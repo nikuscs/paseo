@@ -174,7 +174,12 @@ export function normalizeWorkspaceDescriptor(
     createdAt: normalizeWorkspaceDate(payload.createdAt),
     lastUserMessageAt: normalizeWorkspaceDate(payload.lastUserMessageAt),
     // COMPAT(workspaceOwnMessageTimes): added in the nikuscs fork, remove after 2027-06-08.
-    lastUserAuthoredMessageAt: normalizeWorkspaceDate(payload.lastUserAuthoredMessageAt),
+    // Left undefined when the host sends nothing, which is how an older host says it does not
+    // record your own messages; null is a host that records them and has none yet.
+    lastUserAuthoredMessageAt:
+      payload.lastUserAuthoredMessageAt === undefined
+        ? undefined
+        : normalizeWorkspaceDate(payload.lastUserAuthoredMessageAt),
     id: normalizeWorkspaceOpaqueId(payload.id) ?? payload.id,
     projectId: payload.projectId,
     projectDisplayName: payload.projectDisplayName,

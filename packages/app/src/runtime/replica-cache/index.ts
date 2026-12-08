@@ -859,7 +859,11 @@ function serializeWorkspace(workspace: WorkspaceDescriptor): StoredWorkspace {
     parentWorkspaceId: workspace.parentWorkspaceId,
     createdAt: workspace.createdAt?.toISOString() ?? null,
     lastUserMessageAt: workspace.lastUserMessageAt?.toISOString() ?? null,
-    lastUserAuthoredMessageAt: workspace.lastUserAuthoredMessageAt?.toISOString() ?? null,
+    // Undefined stays undefined, so a cached row from an older host still reads as one.
+    lastUserAuthoredMessageAt:
+      workspace.lastUserAuthoredMessageAt === undefined
+        ? undefined
+        : (workspace.lastUserAuthoredMessageAt?.toISOString() ?? null),
     id: workspace.id,
     projectId: workspace.projectId,
     projectDisplayName: workspace.projectDisplayName,

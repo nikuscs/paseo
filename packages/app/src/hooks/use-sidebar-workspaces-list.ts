@@ -152,7 +152,8 @@ export function useSidebarWorkspacesList(options?: {
     directoryServerIds,
     "workspaceOwnMessageTimes",
   );
-  const ownMessageSortSupported = ![...ownMessageSupport.values()].includes(false);
+  // Offered once any host records your own messages; rows on older hosts fall back to Last prompt.
+  const ownMessageSortSupported = [...ownMessageSupport.values()].includes(true);
   const projectSort = resolveProjectSort(workspaceSort);
   // Name and activity sort in the sidebar model, on top of the manual structure.
   const structureSort = isSidebarModelSort(projectSort) ? "manual" : projectSort;

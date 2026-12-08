@@ -1389,6 +1389,7 @@ export const en = {
       rowDividers: "Row dividers",
       collapseAll: "Collapse all",
       expandAll: "Expand all",
+      viewArchived: "View archived",
       trigger: "Display preferences",
       heading: "Display",
       sort: {

@@ -1397,6 +1397,7 @@ export const ru: TranslationResources = {
       rowDividers: "Разделители строк",
       collapseAll: "Свернуть все",
       expandAll: "Развернуть все",
+      viewArchived: "Показать архив",
       trigger: "Настройки отображения",
       heading: "Отображение",
       sort: {

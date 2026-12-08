@@ -1415,6 +1415,7 @@ export const es: TranslationResources = {
       rowDividers: "Divisores de filas",
       collapseAll: "Contraer todo",
       expandAll: "Expandir todo",
+      viewArchived: "Ver archivados",
       trigger: "Preferencias de visualización",
       heading: "Visualización",
       sort: {

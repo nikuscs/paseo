@@ -474,6 +474,7 @@ export function SidebarStatusWorkspaceList({
       <SidebarListScroll
         testID="sidebar-status-list-scroll"
         scrollStyle={!separatorLines && hiddenSeparatorStyles.fadeBoth}
+        fillRows={hasDockedGroups}
       >
         {content}
       </SidebarListScroll>

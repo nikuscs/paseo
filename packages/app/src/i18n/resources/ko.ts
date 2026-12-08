@@ -1385,6 +1385,7 @@ export const ko: TranslationResources = {
       rowDividers: "행 구분선",
       collapseAll: "모두 축소",
       expandAll: "모두 확장",
+      viewArchived: "보관함 보기",
       trigger: "표시 설정",
       heading: "표시",
       sort: {

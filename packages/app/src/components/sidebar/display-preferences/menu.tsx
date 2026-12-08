@@ -1,3 +1,5 @@
+import { buildSessionsRoute } from "@/utils/host-routes";
+import { router } from "expo-router";
 import {
   useCallback,
   useMemo,
@@ -275,6 +277,7 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
     () => expandAllSections(SIDEBAR_DOCKED_GROUP_KEYS),
     [expandAllSections],
   );
+  const openHistory = useCallback(() => router.push(buildSessionsRoute()), []);
   const { labels } = useWorkspaceLabelProjection();
   const [managerOpen, setManagerOpen] = useState(false);
   const openManager = useCallback(() => setManagerOpen(true), []);
@@ -566,6 +569,12 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
           </MenuItem>
           <MenuItem onSelect={expandAll} testID="sidebar-display-expand-all">
             {t("sidebar.display.expandAll")}
+          </MenuItem>
+          <MenuSeparator />
+          {/* Archived agents live in History; this fork keeps upstream's Archived group off the
+              sidebar so docked groups keep its bottom edge. */}
+          <MenuItem onSelect={openHistory} testID="sidebar-display-view-archived">
+            {t("sidebar.display.viewArchived")}
           </MenuItem>
         </MenuSurface>
       </MenuRoot>

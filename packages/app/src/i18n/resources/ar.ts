@@ -1382,6 +1382,7 @@ export const ar: TranslationResources = {
       rowDividers: "فواصل الصفوف",
       collapseAll: "طي الكل",
       expandAll: "توسيع الكل",
+      viewArchived: "عرض المؤرشفة",
       trigger: "تفضيلات العرض",
       heading: "العرض",
       sort: {

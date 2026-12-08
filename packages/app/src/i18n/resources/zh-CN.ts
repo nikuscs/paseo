@@ -1370,6 +1370,7 @@ export const zhCN: TranslationResources = {
       rowDividers: "行分隔线",
       collapseAll: "全部折叠",
       expandAll: "全部展开",
+      viewArchived: "查看已归档",
       trigger: "显示偏好",
       heading: "显示",
       sort: {

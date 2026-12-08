@@ -158,7 +158,7 @@ describe("selectSidebarGroupVisibility", () => {
     expect(result.canToggle).toBe(true);
   });
 
-  it("folds a collapsed group to the open workspace's row, wherever it sits", () => {
+  it("folds a collapsed group to its header alone, even when it holds the open workspace", () => {
     const items = rows(Array(9).fill("done"));
 
     for (const selectedIndex of [0, 8]) {
@@ -171,7 +171,7 @@ describe("selectSidebarGroupVisibility", () => {
       });
 
       expect(result).toEqual({
-        leadingItem: items[selectedIndex],
+        leadingItem: null,
         visibleItems: [],
         canToggle: false,
         hiddenCount: 0,
@@ -199,9 +199,9 @@ describe("selectSidebarGroupVisibility", () => {
 });
 
 describe("selectCollapsedRow", () => {
-  it("is the open workspace when the container holds it", () => {
+  it("keeps no row under a folded header, even the open workspace's", () => {
     const items = rows(["running", "done"]);
-    expect(selectCollapsedRow(items, selectionFor(items[1]!))).toBe(items[1]);
+    expect(selectCollapsedRow(items, selectionFor(items[1]!))).toBeNull();
   });
 
   it("is nothing without an open workspace, or when the open one is on another host", () => {

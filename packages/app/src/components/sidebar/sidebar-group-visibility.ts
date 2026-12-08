@@ -82,15 +82,16 @@ function isOpenWorkspace(
 }
 
 /**
- * The row a collapsed container keeps under its header: the open workspace's, when it is one of
- * the container's, so you can still see where you are. Pinned, Workspaces, a project or status
- * group and Archived all fold through here.
+ * The row a collapsed container keeps under its header. Pinned, Workspaces, a project or status
+ * group and Archived all fold through here. Upstream keeps the open workspace's row; this fork
+ * folds a container to its header alone, so folded means folded and the header bar and the open
+ * tab say where you are.
  */
 export function selectCollapsedRow<T extends SidebarGroupItem>(
-  items: readonly T[],
-  selection: ActiveWorkspaceSelection | null,
+  _items: readonly T[],
+  _selection: ActiveWorkspaceSelection | null,
 ): T | null {
-  return items.find((item) => isOpenWorkspace(item, selection)) ?? null;
+  return null;
 }
 
 export function selectSidebarGroupVisibility<T extends SidebarGroupItem>(
