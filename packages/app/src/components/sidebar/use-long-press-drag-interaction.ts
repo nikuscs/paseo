@@ -5,6 +5,9 @@ import { supportsTouchHaptics, usesTouchLongPressHold } from "@/constants/touch-
 import { decideLongPressMove } from "@/utils/sidebar-gesture-arbitration";
 import type { useContextMenu } from "@/components/ui/context-menu";
 
+/** Mouse hold duration (ms) before a sidebar row starts dragging on desktop. */
+export const SIDEBAR_DRAG_HOLD_MS = 2000;
+
 export function useLongPressDragInteraction(input: {
   drag?: () => void;
   menuController: ReturnType<typeof useContextMenu> | null;

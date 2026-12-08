@@ -6,6 +6,8 @@ export interface DragActivationConfig {
   movementDistance: number;
   touchHoldDelayMs: number;
   touchHoldTolerance: number;
+  /** When set, mouse drags require holding still for this duration before activating. */
+  holdDelayMs?: number;
 }
 
 export interface DragActivationConstraints {
@@ -18,9 +20,13 @@ export function getDragActivationConstraints(
   config: DragActivationConfig,
 ): DragActivationConstraints {
   const movement = { distance: config.movementDistance };
+  const mouse =
+    config.holdDelayMs !== undefined
+      ? { delay: config.holdDelayMs, tolerance: config.touchHoldTolerance }
+      : movement;
   const touch = useDragHandle
     ? { delay: config.touchHoldDelayMs, tolerance: config.touchHoldTolerance }
     : movement;
 
-  return { mouse: movement, touch };
+  return { mouse, touch };
 }

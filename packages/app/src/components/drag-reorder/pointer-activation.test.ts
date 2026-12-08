@@ -18,4 +18,13 @@ describe("getDragActivationConstraints", () => {
   it("starts ordinary touch rows after deliberate movement", () => {
     expect(getDragActivationConstraints(false, config).touch).toEqual({ distance: 6 });
   });
+
+  it("requires holding still on mouse when holdDelayMs is set while keeping touch hold short", () => {
+    const constraints = getDragActivationConstraints(true, {
+      ...config,
+      holdDelayMs: 2000,
+    });
+    expect(constraints.mouse).toEqual({ delay: 2000, tolerance: 8 });
+    expect(constraints.touch).toEqual({ delay: 180, tolerance: 8 });
+  });
 });

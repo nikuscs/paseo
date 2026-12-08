@@ -259,6 +259,7 @@ export function DraggableList<T>({
   onDragBegin,
   nestable: _nestable = false,
   enabled = true,
+  dragHoldDelayMs,
 }: DraggableListProps<T>) {
   const { activeId, items, handlers } = useDragReorderState({
     data,
@@ -266,7 +267,10 @@ export function DraggableList<T>({
     onDragEnd,
     onDragBegin,
   });
-  const activationConstraints = getDragActivationConstraints(useDragHandle, DRAG_ACTIVATION_CONFIG);
+  const activationConstraints = getDragActivationConstraints(useDragHandle, {
+    ...DRAG_ACTIVATION_CONFIG,
+    holdDelayMs: dragHoldDelayMs,
+  });
 
   const allSensors = useSensors(
     useSensor(MouseSensor, {

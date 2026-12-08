@@ -86,4 +86,10 @@ export interface DraggableListProps<T> {
    * a computed sort (e.g. by name or activity) is active.
    */
   enabled?: boolean;
+  /**
+   * Web-only: when set, mouse drags require holding still for this duration (ms)
+   * before activating, so quick clicks on whole-row activators never start an
+   * accidental drag. Touch keeps its short hold timing.
+   */
+  dragHoldDelayMs?: number;
 }
