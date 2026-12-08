@@ -1,5 +1,6 @@
 import { i18n } from "@/i18n/i18next";
 import { describe, expect, it } from "vitest";
+import { canSwipeToSettle } from "@/components/sidebar/sidebar-labels";
 import { buildInboxGroups, resolveInboxGroupKey } from "./sidebar-inbox-view-model";
 import type { SidebarWorkspaceEntry } from "./sidebar-workspaces-view-model";
 
@@ -52,6 +53,12 @@ describe("resolveInboxGroupKey", () => {
     expect(
       resolveInboxGroupKey(entry("starting", { statusBucket: "running", hasOpenAgents: false })),
     ).toBe("running");
+  });
+
+  it("docks waiting with Working, never settles it and never swipes it away", () => {
+    const waiting = entry("waiting", { statusBucket: "waiting", hasOpenAgents: false });
+    expect(resolveInboxGroupKey(waiting)).toBe("running");
+    expect(canSwipeToSettle({ ...waiting, hasOpenAgents: true })).toBe(false);
   });
 });
 
