@@ -44,6 +44,7 @@ function createTestPlugin(screenIds: readonly string[]): InstalledPlugin {
     sidebarItems: { header: [], footer: [] },
     legacySidebarItems: [],
     workspaceRowBadgeItems: [],
+    workspaceHeaderIcons: [],
     filePanels: [],
     composerItems: [],
     composerPillItems: [],

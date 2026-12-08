@@ -38,6 +38,7 @@ function installed(
     },
     legacySidebarItems,
     workspaceRowBadgeItems: [],
+    workspaceHeaderIcons: [],
     filePanels: [],
     composerItems: [],
     composerPillItems: [],

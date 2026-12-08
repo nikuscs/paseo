@@ -45,6 +45,7 @@ function installedWithView(serverId: string, pluginId: string, viewId: string): 
     sidebarItems: { header: [], footer: [] },
     legacySidebarItems: [],
     workspaceRowBadgeItems: [],
+    workspaceHeaderIcons: [],
     filePanels: [],
     composerItems: [],
     composerPillItems: [],

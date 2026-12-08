@@ -154,6 +154,7 @@ function createInstalledPlugin(serverId: string): InstalledPlugin {
     sidebarItems: { header: [], footer: [] },
     legacySidebarItems: [],
     workspaceRowBadgeItems: [],
+    workspaceHeaderIcons: [],
     filePanels: [],
     composerItems: [],
     composerPillItems: [],

@@ -31,6 +31,7 @@ import {
   type PluginSidebarViewController,
   type PluginActionContribution,
   type PluginKeybindingContribution,
+  type PluginWorkspaceHeaderIconContribution,
 } from "@getpaseo/plugin/client";
 import type { SidebarViewSelectionStore } from "./sidebar-view/controller";
 import type {
@@ -186,6 +187,7 @@ export function runPluginClientBundle(
     sidebarItems: { header: [], footer: [] },
     legacySidebarItems: [],
     workspaceRowBadgeItems: [],
+    workspaceHeaderIcons: [],
     filePanels: [],
     composerItems: [],
     composerPillItems: [],
@@ -212,6 +214,7 @@ export function runPluginClientBundle(
     footer: new Set(),
   };
   const workspaceRowItemIds = new Set<string>();
+  const workspaceHeaderIconIds = new Set<string>();
   const filePanelIds = new Set<string>();
   const composerItemIds = new Set<string>();
   const composerPillItemIds = new Set<string>();
@@ -852,6 +855,22 @@ export function runPluginClientBundle(
         mentionDecoratorIds.delete(normalizedId),
       );
     },
+    addWorkspaceHeaderIcon(contribution: PluginWorkspaceHeaderIconContribution) {
+      const normalizedId = requireId(contribution.id, "workspace header icon id");
+      if (workspaceHeaderIconIds.has(normalizedId)) {
+        throw new Error(`Duplicate workspace header icon: ${normalizedId}`);
+      }
+      if (typeof contribution.resolve !== "function") {
+        throw new Error(`Workspace header icon ${normalizedId} has no resolve`);
+      }
+      if (contribution.subscribe !== undefined && typeof contribution.subscribe !== "function") {
+        throw new Error(`Workspace header icon ${normalizedId} has an invalid subscribe`);
+      }
+      workspaceHeaderIconIds.add(normalizedId);
+      return register(collector.workspaceHeaderIcons, { ...contribution, id: normalizedId }, () =>
+        workspaceHeaderIconIds.delete(normalizedId),
+      );
+    },
     addTimelineTransformer(contribution: PluginTimelineTransformerContribution) {
       const normalizedId = requireId(contribution.id, "timeline transformer id");
       if (timelineTransformerIds.has(normalizedId)) {
@@ -998,6 +1017,7 @@ export function runPluginClientBundle(
     sidebarItems: collector.sidebarItems,
     legacySidebarItems: collector.legacySidebarItems,
     workspaceRowBadgeItems: collector.workspaceRowBadgeItems,
+    workspaceHeaderIcons: collector.workspaceHeaderIcons,
     filePanels: collector.filePanels,
     composerItems: collector.composerItems,
     composerPillItems: collector.composerPillItems,

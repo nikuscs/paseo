@@ -455,6 +455,7 @@ interface WorkspaceHeaderTitleBarProps {
   currentBranchName: string | null;
   normalizedServerId: string;
   normalizedWorkspaceId: string;
+  activeAgentId?: string;
   showWorkspaceSetup: boolean;
   importAgentDisabled: boolean;
   copyPathDisabled: boolean;
@@ -472,6 +473,7 @@ function WorkspaceHeaderTitleBar({
   currentBranchName,
   normalizedServerId,
   normalizedWorkspaceId,
+  activeAgentId,
   showWorkspaceSetup,
   importAgentDisabled,
   copyPathDisabled,
@@ -492,6 +494,7 @@ function WorkspaceHeaderTitleBar({
           <WorkspaceHeaderProjectIcon
             serverId={normalizedServerId}
             workspaceId={normalizedWorkspaceId}
+            agentId={activeAgentId}
             fallbackLabel={subtitle || title}
           />
           <View style={styles.headerTitleTextGroup}>
@@ -3011,6 +3014,7 @@ function WorkspaceScreenContent({
                 currentBranchName={currentBranchName}
                 normalizedServerId={normalizedServerId}
                 normalizedWorkspaceId={normalizedWorkspaceId}
+                activeAgentId={focusedPaneAgentId ?? undefined}
                 showWorkspaceSetup={showWorkspaceSetup}
                 importAgentDisabled={!canOpenImportSheet}
                 copyPathDisabled={!workspaceDirectory}
@@ -3027,6 +3031,7 @@ function WorkspaceScreenContent({
     [
       canOpenImportSheet,
       currentBranchName,
+      focusedPaneAgentId,
       handleCopyBranchName,
       handleCopyWorkspacePath,
       handleOpenSetupTab,
@@ -3126,6 +3131,7 @@ function WorkspaceScreenContent({
           isSubtitleDistinct={isWorkspaceHeaderSubtitleDistinct}
           serverId={normalizedServerId}
           workspaceId={normalizedWorkspaceId}
+          agentId={focusedPaneAgentId ?? undefined}
         >
           <WorkspaceHeaderMenuMobile
             pane={paneTabs?.actions.pane}
@@ -3159,6 +3165,7 @@ function WorkspaceScreenContent({
       compactHeaderScripts,
       createTerminalDisabled,
       currentBranchName,
+      focusedPaneAgentId,
       handleCopyBranchName,
       handleCopyWorkspacePath,
       handleCreateBrowserTab,

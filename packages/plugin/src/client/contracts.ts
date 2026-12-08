@@ -201,6 +201,44 @@ export interface PluginWorkspaceRowBadgeItemContribution<Text extends PluginText
   Component: ComponentType<PluginWorkspaceRowBadgeItemProps>;
 }
 
+export interface PluginWorkspaceHeaderIconContext {
+  /** Host ID that owns the workspace. */
+  hostId: string;
+  workspaceId: string;
+  /** Active agent ID in this workspace, when an agent tab is focused. */
+  agentId?: string;
+  /** Workspace working directory on the host, when known. */
+  workspaceDirectory?: string;
+  /** Project ID on the host, when known. */
+  projectId?: string;
+  /** Background color behind the header icon, for contrast decisions. */
+  backdrop: string;
+}
+
+/**
+ * Icon returned by a workspace header icon contribution:
+ * - Lucide icon name (`string`)
+ * - `{ emoji }` glyph
+ * - `{ svg, color? }` inline SVG (validated by Paseo; optional tint for `currentColor`)
+ * - `{ imageUri, borderRadiusRatio? }` safe `data:image/*;base64,...` image
+ */
+export type PluginWorkspaceHeaderIcon =
+  | string
+  | { emoji: string }
+  | { svg: string; color?: string }
+  | { imageUri: string; borderRadiusRatio?: number };
+
+export interface PluginWorkspaceHeaderIconContribution {
+  id: string;
+  /**
+   * Returns an icon to show in place of the workspace's default project icon, or null/undefined
+   * to let Paseo (or another plugin) draw the icon.
+   */
+  resolve(context: PluginWorkspaceHeaderIconContext): PluginWorkspaceHeaderIcon | null | undefined;
+  /** Optional change subscription; Paseo re-resolves whenever the listener fires. */
+  subscribe?(listener: () => void): PluginCleanup;
+}
+
 /**
  * A Lucide icon name, inline SVG markup, or a component. Components receive the surface's size
  * and color; buttons widen the props with their host and target context.
@@ -373,6 +411,8 @@ export interface PluginClientContext extends PluginCommandCapabilities, PluginCl
   addWorkspaceRowBadgeItem(
     contribution: PluginWorkspaceRowBadgeItemContribution<PluginText>,
   ): PluginCleanup;
+  /** Replaces the leading project icon in the workspace header for matching workspaces. */
+  addWorkspaceHeaderIcon(contribution: PluginWorkspaceHeaderIconContribution): PluginCleanup;
   /**
    * Registers a workspace-scoped panel.
    *
