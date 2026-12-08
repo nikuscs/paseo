@@ -11,6 +11,7 @@ import {
   type ComposerTextRange,
   applyTriggerMentionReplacement,
   buildProfileAndModelEntries,
+  buildSkillMentionEntries,
   buildAgentMentionEntries,
   filterAndRankAgentMentionEntries,
   findActiveAgentMention,
@@ -660,6 +661,8 @@ function applyAgentMentionSelection(args: {
     onAutocompleteApplied?.();
     return;
   }
+  if (entry.kind === "skill")
+    useCommandPickCountStore.getState().recordPick(entry.label, Date.now());
   const inserted = insertBadge?.(
     { start: mention.start, end: mention.end },
     {
@@ -947,15 +950,44 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
     enabled: isAgentMenuOpen,
   });
   const { profiles } = useAgentProfiles(isAgentMenuOpen ? serverId : null);
+  const commandsQuery = useAutocompleteCommands({
+    serverId,
+    agentId,
+    enabled: (activeSlashCommand !== null || isAgentMenuOpen) && canLoadCommands && canListCommands,
+    draftConfig: queryDraftConfig,
+  });
+  // Only the open `/` or `$` menu reads the picks: a pick elsewhere re-renders no other composer.
+  const commandPicks = useCommandPickCountStore((state) =>
+    activeSlashCommand !== null || isAgentMenuOpen ? state.picks : NO_COMMAND_PICKS,
+  );
+  // Scored once as the menu opens, so rows hold still while the user types.
+  const commandPickScores = useMemo(
+    () =>
+      activeSlashCommand !== null || isAgentMenuOpen
+        ? decayedPickScores(commandPicks, Date.now())
+        : {},
+    [activeSlashCommand, commandPicks, isAgentMenuOpen],
+  );
   const mentionEntries = useMemo(
     () =>
       isAgentMenuOpen
         ? [
             ...agentMentionEntries,
             ...buildProfileAndModelEntries({ snapshotEntries: providerEntries, profiles }),
+            ...buildSkillMentionEntries({
+              commands: commandsQuery.commands,
+              pickScores: commandPickScores,
+            }),
           ]
         : [],
-    [agentMentionEntries, isAgentMenuOpen, profiles, providerEntries],
+    [
+      agentMentionEntries,
+      commandPickScores,
+      commandsQuery.commands,
+      isAgentMenuOpen,
+      profiles,
+      providerEntries,
+    ],
   );
   const agentMentionQuery = agentMentionAtCursor?.query ?? "";
   // Ranked once per keystroke: it decides whether the token is still a mention and fills the rows.
@@ -980,12 +1012,6 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
     autocompleteCwd,
   });
 
-  const commandsQuery = useAutocompleteCommands({
-    serverId,
-    agentId,
-    enabled: mode === "command" && canLoadCommands && canListCommands,
-    draftConfig: queryDraftConfig,
-  });
   const commandsState = resolveCommandsState({
     canListCommands,
     isLoading: commandsQuery.isLoading,
@@ -1050,15 +1076,6 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
     // Pressing Retry takes focus on web; hand it back so the user keeps typing the command.
     onAutocompleteApplied?.();
   }, [onAutocompleteApplied, retryCommandsQuery]);
-  // Only the open `/` menu reads the picks: a pick elsewhere re-renders no other composer.
-  const commandPicks = useCommandPickCountStore((state) =>
-    mode === "command" ? state.picks : NO_COMMAND_PICKS,
-  );
-  // Scored once as the `/` menu opens, so rows hold still while the user types.
-  const commandPickScores = useMemo(
-    () => (mode === "command" ? decayedPickScores(commandPicks, Date.now()) : {}),
-    [commandPicks, mode],
-  );
   const { options, status } = useMemo<AutocompleteMenu>(
     () =>
       resolveAutocompleteMenu({
