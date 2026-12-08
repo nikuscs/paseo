@@ -5,7 +5,11 @@ import { useTranslation } from "react-i18next";
 import type { AutocompleteOption, AutocompleteStatus } from "@/components/ui/autocomplete";
 import { findHighlightRanges } from "@/components/ui/highlighted-text-segments";
 import { useAgentProfiles } from "@/agent-profiles";
-import { buildAgentMentionOptions, type AgentMentionOption } from "@/composer/mention-ui";
+import {
+  buildAgentMentionOptions,
+  renderCustomMentionIcon,
+  type AgentMentionOption,
+} from "@/composer/mention-ui";
 import {
   type ComposerBadgeSpec,
   type ComposerTextRange,
@@ -31,6 +35,9 @@ import { useSessionStore } from "@/stores/session-store";
 import { decayedPickScores, useCommandPickCountStore } from "@/stores/command-pick-count-store";
 import { useHostRuntimeClient, useHostRuntimeIsConnected } from "@/runtime/host-runtime";
 import { useProvidersSnapshot } from "@/hooks/use-providers-snapshot";
+import { usePluginMentions } from "@/plugins/mentions";
+import { mentionIconToBadgeIcon } from "@/plugins/mentions/icon";
+import type { PluginMentionDecoration, PluginMentionTarget } from "@getpaseo/plugin/client";
 import { pluginDisplayName, usePluginList } from "@/plugins/plugin-list";
 import { resolveProviderLabel } from "@/utils/provider-definitions";
 import { CLIENT_SLASH_COMMANDS, type ClientSlashCommand } from "@/client-slash-commands";
@@ -213,6 +220,8 @@ const CLIENT_COMMAND_ICONS = {
 interface CommandOptionContext {
   query: string;
   pluginNames: ReadonlyMap<string, string>;
+  /** Plugin decorations for provider commands and skills. */
+  decorate?: (target: PluginMentionTarget) => PluginMentionDecoration;
   t: TFunction;
 }
 
@@ -249,12 +258,22 @@ function mapCommandToOption(
     };
   }
   const isSkill = entry.command.kind === "skill";
+  const decoration = context.decorate?.({
+    kind: isSkill ? "skill" : "command",
+    id: command.name,
+    label: command.name,
+    description: command.description || undefined,
+    text: `/${command.name}`,
+  });
+  const customIcon = mentionIconToBadgeIcon(decoration?.icon);
   return {
     ...base,
     type: "provider_command",
     icon: isSkill ? "skill" : "command",
-    description: entry.command.description,
-    tag: isSkill ? context.t("agentAutocomplete.skillTag") : undefined,
+    leading: customIcon ? renderCustomMentionIcon(customIcon) : undefined,
+    description: decoration?.description ?? entry.command.description,
+    tag: decoration?.tag ?? (isSkill ? context.t("agentAutocomplete.skillTag") : undefined),
+    trailingText: decoration?.trailingText,
   };
 }
 
@@ -268,6 +287,7 @@ interface BuildAutocompleteOptionsInput {
   isDraftContext: boolean;
   commandFilterQuery: string;
   commandPickScores: Readonly<Record<string, number>>;
+  decorateMention?: (target: PluginMentionTarget) => PluginMentionDecoration;
   activeSlashCommand: SlashCommandRange | null;
   activeFileMention: FileMentionRange | null;
   fileSuggestions: DirectorySuggestionEntry[];
@@ -307,6 +327,7 @@ function buildAutocompleteOptions(input: BuildAutocompleteOptionsInput): AgentAu
     const context = {
       query: input.commandFilterQuery,
       pluginNames: input.pluginNames,
+      decorate: input.decorateMention,
       t: input.t,
     };
     return orderAutocompleteOptions(matches).map((entry) => mapCommandToOption(entry, context));
@@ -663,11 +684,26 @@ function applyAgentMentionSelection(args: {
   }
   if (entry.kind === "skill")
     useCommandPickCountStore.getState().recordPick(entry.label, Date.now());
+  if (entry.onSelect) {
+    // The row acts instead of inserting: drop the `$query` and run it.
+    const cursor = mention.start;
+    setUserInput(`${current.text.slice(0, mention.start)}${current.text.slice(mention.end)}`, {
+      start: cursor,
+      end: cursor,
+    });
+    Promise.resolve()
+      .then(entry.onSelect)
+      .catch((error: unknown) => console.warn("[Plugins] Mention source onSelect failed", error));
+    onAutocompleteApplied?.();
+    return;
+  }
   const inserted = insertBadge?.(
     { start: mention.start, end: mention.end },
     {
       kind: entry.kind,
-      label: entry.label,
+      // Only a plugin's own rows carry their icon; other pills are drawn by the live decorators.
+      customIcon: entry.kind === "plugin" ? entry.customIcon : undefined,
+      label: entry.badgeLabel ?? entry.label,
       text: entry.emitText,
       provider: entry.provider,
       serverId: args.serverId,
@@ -966,23 +1002,28 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
     () => (isCommandOrAgentMenuOpen ? decayedPickScores(commandPicks, Date.now()) : {}),
     [commandPicks, isCommandOrAgentMenuOpen],
   );
+  const pluginMentions = usePluginMentions({ serverId, enabled: isAgentMenuOpen });
+  const { decorateEntries } = pluginMentions;
   const mentionEntries = useMemo(
     () =>
       isAgentMenuOpen
-        ? [
+        ? decorateEntries([
             ...agentMentionEntries,
             ...buildProfileAndModelEntries({ snapshotEntries: providerEntries, profiles }),
             ...buildSkillMentionEntries({
               commands: commandsQuery.commands,
               pickScores: commandPickScores,
             }),
-          ]
+            ...pluginMentions.entries,
+          ])
         : [],
     [
       agentMentionEntries,
       commandPickScores,
       commandsQuery.commands,
+      decorateEntries,
       isAgentMenuOpen,
+      pluginMentions.entries,
       profiles,
       providerEntries,
     ],
@@ -1074,6 +1115,23 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
     // Pressing Retry takes focus on web; hand it back so the user keeps typing the command.
     onAutocompleteApplied?.();
   }, [onAutocompleteApplied, retryCommandsQuery]);
+  // A decorator's boost moves a command up the `/` menu like picks do.
+  const { decorate: decorateMention } = pluginMentions;
+  const slashPickScores = useMemo(() => {
+    if (activeSlashCommand === null) return commandPickScores;
+    const boosted: Record<string, number> = { ...commandPickScores };
+    for (const command of commandsQuery.commands) {
+      const boost = decorateMention({
+        kind: command.kind === "skill" ? "skill" : "command",
+        id: command.name,
+        label: command.name,
+        description: command.description || undefined,
+        text: `/${command.name}`,
+      }).scoreBoost;
+      if (boost) boosted[command.name] = (boosted[command.name] ?? 0) + boost;
+    }
+    return boosted;
+  }, [activeSlashCommand, commandPickScores, commandsQuery.commands, decorateMention]);
   const { options, status } = useMemo<AutocompleteMenu>(
     () =>
       resolveAutocompleteMenu({
@@ -1083,7 +1141,8 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
           buildAutocompleteOptions({
             activeFileMention,
             commandFilterQuery,
-            commandPickScores,
+            commandPickScores: slashPickScores,
+            decorateMention: pluginMentions.decorate,
             commands: commandsQuery.commands,
             pluginCommands: pluginClientSlashCommands,
             pluginNames,
@@ -1118,7 +1177,8 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
       activeSlashCommand,
       baseIsVisible,
       commandFilterQuery,
-      commandPickScores,
+      slashPickScores,
+      pluginMentions.decorate,
       commandsEmptyText,
       commandsQuery.commands,
       commandsQuery.error,

@@ -61,7 +61,12 @@ export function describeLinkReference(input: LinkReferenceInput): ComposerBadgeS
   }
   if (input.commandNames && matchCommandLink(url, sourceType, input.commandNames)) {
     const name = url.slice(1);
-    return { kind: input.skillNames?.has(name) ? "skill" : "command", label: name, text: url };
+    const spec: ComposerBadgeSpec = {
+      kind: input.skillNames?.has(name) ? "skill" : "command",
+      label: name,
+      text: url,
+    };
+    return input.serverId ? { ...spec, serverId: input.serverId } : spec;
   }
   const explicitLink = sourceType === undefined || sourceType === "markdown";
   const classification = classifyAssistantFileLink(url, {

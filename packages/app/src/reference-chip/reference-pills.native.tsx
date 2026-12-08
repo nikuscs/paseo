@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactElement } from "react";
 import type { LinkPillContent } from "react-native-enriched-markdown";
 import { withUnistyles } from "react-native-unistyles";
 import type { ComposerBadgeSpec } from "@/composer/mentions";
+import { decorateBadge, useMentionRevision } from "@/plugins/mentions";
 import type { Theme } from "@/styles/theme";
 import { describeLinkReference } from "./describe";
 import { collectMarkdownLinks } from "./markdown-links";
@@ -22,15 +23,18 @@ function ReferencePillsView({
   children,
   look,
 }: ReferencePillsProps & { look: string }): ReactElement {
+  const mentionRevision = useMentionRevision();
   const chips = useMemo(() => {
     if (!references) return [];
     const found: { url: string; badge: ComposerBadgeSpec }[] = [];
     for (const link of collectMarkdownLinks(markdown, linkRecognition)) {
       const badge = describeLinkReference({ ...link, ...references });
-      if (badge) found.push({ url: link.url, badge });
+      // Plugin icons ride on the badge, so the icon snapshot re-captures when they change.
+      if (badge) found.push({ url: link.url, badge: decorateBadge(badge) });
     }
     return found;
-  }, [markdown, linkRecognition, references]);
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- the revision is the cache key
+  }, [markdown, linkRecognition, references, mentionRevision]);
 
   const snapshots = useBadgeSnapshots(look, "icon");
   const { missing, ensure, image } = snapshots;

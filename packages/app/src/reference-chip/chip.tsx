@@ -11,6 +11,7 @@ import type { ComposerBadgeSpec } from "@/composer/mentions";
 import { isWeb } from "@/constants/platform";
 import { useStableEvent } from "@/hooks/use-stable-event";
 import { ICON_SIZE, proseLineHeight, type Theme } from "@/styles/theme";
+import { useDecoratedBadge } from "@/plugins/mentions";
 import { chipAccent } from "./accent";
 import { chipActionTarget } from "./actions";
 import { useOpenChipMenu } from "./chip-menu";
@@ -31,12 +32,13 @@ export function composerLineHeight(theme: Theme): number {
 }
 
 export function ReferenceChip({
-  badge,
+  badge: sourceBadge,
   style,
 }: {
   badge: ComposerBadgeSpec;
   style?: StyleProp<ViewStyle>;
 }) {
+  const badge = useDecoratedBadge(sourceBadge);
   const openChipMenu = useOpenChipMenu();
   const handleContextMenu = useStableEvent((event: unknown) => {
     if (!openChipMenu || typeof event !== "object" || event === null) return;

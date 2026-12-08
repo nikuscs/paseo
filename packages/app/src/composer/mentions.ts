@@ -395,7 +395,7 @@ export function applyTriggerMentionReplacement(input: ApplyTriggerMentionReplace
 // `$` agents, workspaces, projects, profiles and models
 
 export interface AgentMentionEntry {
-  kind: "agent" | "workspace" | "project" | "profile" | "model" | "skill";
+  kind: "agent" | "workspace" | "project" | "profile" | "model" | "skill" | "plugin";
   id: string;
   label: string;
   /** Second line in the menu: where the agent runs, or the project folder. */
@@ -427,6 +427,25 @@ export interface AgentMentionEntry {
   lastActivityAt?: number;
   /** Decayed usage score of a skill, shared with the `/` menu; higher ranks first. */
   pickScore?: number;
+  /** Replaces the icon the entry's kind draws, on its row and on the pill it inserts. */
+  customIcon?: ComposerBadgeIcon;
+  /** What the row's name reads instead of `label`; `label` stays the pill's and the pick's key. */
+  displayLabel?: string;
+  /** Tag after the name; replaces the kind's own (a model's provider, "Running"). */
+  tag?: string;
+  trailingText?: string;
+  /** Section heading of a plugin source's rows. */
+  sectionTitle?: string;
+  /** Extra words the query matches like the name. */
+  keywords?: readonly string[];
+  /** A plugin row listed while the query is empty. */
+  showOnEmpty?: boolean;
+  /** Moves the row up or down among equals. */
+  scoreBoost?: number;
+  /** Label of the pill a plugin row inserts, when it differs from the row's. */
+  badgeLabel?: string;
+  /** A plugin row that acts instead of inserting a pill. */
+  onSelect?: () => void | Promise<void>;
 }
 
 export interface MentionableAgent {
@@ -848,6 +867,7 @@ const KIND_PREFERENCE: readonly AgentMentionEntry["kind"][] = [
   "agent",
   "workspace",
   "project",
+  "plugin",
 ];
 
 /** With nothing typed the menu lists these kinds only; workspaces and the dozens of models wait. */
@@ -856,10 +876,13 @@ const KINDS_WITHOUT_QUERY: ReadonlySet<AgentMentionEntry["kind"]> = new Set([
   "skill",
   "agent",
   "project",
+  "plugin",
 ]);
 
 /** Latest activity first, skills by decayed usage; the label settles ties so the order is stable. */
 function compareDefault(a: AgentMentionEntry, b: AgentMentionEntry): number {
+  const boost = (b.scoreBoost ?? 0) - (a.scoreBoost ?? 0);
+  if (boost !== 0) return boost;
   if (a.kind === "skill" && b.kind === "skill") {
     const usage = (b.pickScore ?? 0) - (a.pickScore ?? 0);
     if (usage !== 0) return usage;
@@ -872,7 +895,8 @@ function compareDefault(a: AgentMentionEntry, b: AgentMentionEntry): number {
 
 /** What a typed query must hit for a name match: a model also answers to its id. */
 function nameFieldsOf(entry: AgentMentionEntry): string[] {
-  return entry.modelId ? [entry.label, entry.modelId] : [entry.label];
+  const fields = entry.modelId ? [entry.label, entry.modelId] : [entry.label];
+  return entry.keywords ? [...fields, ...entry.keywords] : fields;
 }
 
 /** Matches outside the name: the details, and for profiles and models the provider and tag text. */
@@ -924,6 +948,7 @@ function rankByQuery(
     (a, b) =>
       a.tier - b.tier ||
       a.score.tier - b.score.tier ||
+      (b.entry.scoreBoost ?? 0) - (a.entry.scoreBoost ?? 0) ||
       KIND_PREFERENCE.indexOf(a.entry.kind) - KIND_PREFERENCE.indexOf(b.entry.kind) ||
       compareMatchScores(a.score, b.score) ||
       compareDefault(a.entry, b.entry),
@@ -1004,7 +1029,9 @@ function rankAgentMentionEntries(
   const normalizedQuery = query.trim().toLowerCase();
   if (normalizedQuery.length === 0) {
     return KIND_PREFERENCE.filter((kind) => KINDS_WITHOUT_QUERY.has(kind)).flatMap((kind) => {
-      const ofKind = entries.filter((entry) => entry.kind === kind).sort(compareDefault);
+      const ofKind = entries
+        .filter((entry) => entry.kind === kind && (kind !== "plugin" || entry.showOnEmpty))
+        .sort(compareDefault);
       // A busy host has dozens of agents; the latest few lead.
       return kind === "agent" || kind === "skill"
         ? ofKind.slice(0, EMPTY_QUERY_AGENT_LIMIT)

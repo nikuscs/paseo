@@ -30,6 +30,7 @@ import {
   type ComposerEditorSelection,
 } from "./editor-model";
 import { badgeMemory } from "./badge-memory";
+import { useMentionRevision } from "@/plugins/mentions";
 import { badgeForSnapshot, useBadgeSnapshots } from "@/reference-chip/snapshots";
 import {
   badgeTextRanges,
@@ -91,11 +92,14 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
       style,
       testID,
       lineHeight,
-      badgeLook,
+      badgeLook: baseBadgeLook,
     },
     ref,
   ) {
     const inputRef = useRef<EnrichedTextInputInstance>(null);
+    // Plugin decorations are part of how a chip looks: a change takes new snapshots like a theme.
+    const mentionRevision = useMentionRevision();
+    const badgeLook = `${baseBadgeLook}|${mentionRevision}`;
     const snapshots = useBadgeSnapshots(badgeLook);
     const { missing, ensure, image } = snapshots;
 

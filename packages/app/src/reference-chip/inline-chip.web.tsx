@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { ComposerBadgeSpec } from "@/composer/mentions";
+import { useDecoratedBadge } from "@/plugins/mentions";
 import { ICON_SIZE } from "@/styles/theme";
 import { ReferenceChipIcon } from "./icon";
 
@@ -19,7 +20,8 @@ const ICON_STYLE: CSSProperties = {
   marginInlineEnd: "0.25em",
 };
 
-export function InlineReferenceChip({ badge }: { badge: ComposerBadgeSpec }) {
+export function InlineReferenceChip({ badge: sourceBadge }: { badge: ComposerBadgeSpec }) {
+  const badge = useDecoratedBadge(sourceBadge);
   return (
     <span data-reference-chip={badge.kind} style={CHIP_STYLE}>
       <span style={ICON_STYLE}>

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } 
 import { View, type LayoutChangeEvent } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import type { ComposerBadgeSpec } from "@/composer/mentions";
+import { decorateBadge } from "@/plugins/mentions";
 import type { NativeBadgeImage } from "@/composer/input/native-document";
 import { ReferenceChip } from "./chip";
 import { ReferenceChipIcon } from "./icon";
@@ -28,7 +29,9 @@ const imagesByKey = new Map<string, NativeBadgeImage>();
 const badgesByUri = new Map<string, ComposerBadgeSpec>();
 const pendingByKey = new Map<string, Promise<NativeBadgeImage>>();
 
-function snapshotKey(look: string, part: SnapshotPart, badge: ComposerBadgeSpec): string {
+function snapshotKey(look: string, part: SnapshotPart, source: ComposerBadgeSpec): string {
+  // A plugin's icon is part of how the chip looks, so a change of decoration is a new snapshot.
+  const badge = decorateBadge(source);
   return JSON.stringify([
     look,
     part,
@@ -158,7 +161,7 @@ function SnapshotView({
       <View onLayout={handleLayout} collapsable={false}>
         <View ref={ref} collapsable={false} style={styles.capture}>
           {request.part === "icon" ? (
-            <ReferenceChipIcon badge={request.badge} size={ICON_SNAPSHOT_SIZE} />
+            <ReferenceChipIcon badge={decorateBadge(request.badge)} size={ICON_SNAPSHOT_SIZE} />
           ) : (
             <ReferenceChip badge={request.badge} />
           )}

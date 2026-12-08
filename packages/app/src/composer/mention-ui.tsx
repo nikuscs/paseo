@@ -10,9 +10,11 @@ import { useProviderIcon } from "@/components/provider-icons";
 import {
   resolveAgentMentionScope,
   type AgentMentionEntry,
+  type ComposerBadgeIcon,
   type MentionTagKind,
   type TriggerMentionRange,
 } from "@/composer/mentions";
+import { CustomChipIcon } from "@/reference-chip/custom-icon";
 import { createProjectIconTarget } from "@/projects/icon-target";
 import { useProjectIcons } from "@/projects/icons";
 import { createProjectViewKey } from "@/projects/workspace-structure";
@@ -112,6 +114,15 @@ const iconStyles = StyleSheet.create((theme) => ({
 
 const AUTOCOMPLETE_PROVIDER_ICON_SIZE = 14;
 
+/** A plugin's icon in muted ink, for menu rows. */
+const MutedCustomIcon = withUnistyles(CustomChipIcon, (theme: Theme) => ({
+  color: theme.colors.foregroundMuted,
+}));
+
+export function renderCustomMentionIcon(icon: ComposerBadgeIcon) {
+  return <MutedCustomIcon icon={icon} size={AUTOCOMPLETE_PROVIDER_ICON_SIZE} />;
+}
+
 // `$` menu rows
 
 export type AgentMentionOption = AutocompleteOption & {
@@ -121,6 +132,7 @@ export type AgentMentionOption = AutocompleteOption & {
 };
 
 function renderLeading(entry: AgentMentionEntry, serverId: string) {
+  if (entry.customIcon) return renderCustomMentionIcon(entry.customIcon);
   if (entry.kind === "profile") {
     return (
       <AgentProfileGlyph
@@ -164,9 +176,10 @@ function renderLeading(entry: AgentMentionEntry, serverId: string) {
   return undefined;
 }
 
-function resolveOptionIcon(entry: AgentMentionEntry): "directory" | "model" | "skill" {
+function resolveOptionIcon(entry: AgentMentionEntry): "directory" | "model" | "skill" | "plugin" {
   if (entry.kind === "workspace" || entry.kind === "project") return "directory";
-  return entry.kind === "skill" ? "skill" : "model";
+  if (entry.kind === "skill" || entry.kind === "plugin") return entry.kind;
+  return "model";
 }
 
 function resolveSection(entry: AgentMentionEntry, t: TFunction): string {
@@ -175,11 +188,13 @@ function resolveSection(entry: AgentMentionEntry, t: TFunction): string {
   if (entry.kind === "profile") return t("agentAutocomplete.profilesSection");
   if (entry.kind === "model") return t("agentAutocomplete.modelsSection");
   if (entry.kind === "skill") return t("agentAutocomplete.skillsSection");
+  if (entry.kind === "plugin") return entry.sectionTitle ?? t("agentAutocomplete.agentsSection");
   return t("agentAutocomplete.agentsSection");
 }
 
 /** The tag after the name: a model's provider, which the section header does not say. */
 function resolveTag(entry: AgentMentionEntry, t: TFunction): string | undefined {
+  if (entry.tag !== undefined) return entry.tag;
   if (entry.kind === "model") return entry.providerLabel;
   return entry.isRunning ? t("agentAutocomplete.runningAgentTag") : undefined;
 }
@@ -212,17 +227,18 @@ export function buildAgentMentionOptions(input: {
   return orderAutocompleteOptions(input.matches).map((entry) => ({
     type: "agent_mention",
     id: entry.id,
-    label: entry.label,
+    label: entry.displayLabel ?? entry.label,
     icon: resolveOptionIcon(entry),
     leading: renderLeading(entry, input.serverId),
-    labelMatches: findHighlightRanges(highlightQuery, entry.label),
+    labelMatches: findHighlightRanges(highlightQuery, entry.displayLabel ?? entry.label),
     description: resolveDescription(entry, isScoped, input.t) || undefined,
     // A running agent says so in the slot where the other rows say when they were last used.
     tag: resolveTag(entry, input.t),
     trailingText:
-      entry.lastActivityAt && !entry.isRunning
+      entry.trailingText ??
+      (entry.lastActivityAt && !entry.isRunning
         ? formatCompactTimeAgo(new Date(entry.lastActivityAt))
-        : undefined,
+        : undefined),
     section: resolveSection(entry, input.t),
     entry,
     mention: input.mention,

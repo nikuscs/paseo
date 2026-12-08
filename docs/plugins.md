@@ -1105,6 +1105,34 @@ the agent. Built-in client commands win name and alias collisions, plugin comman
 provider-command collisions, and the first plugin in stable catalog order wins collisions between
 plugins. Plugin slash commands do not run when the composer has attachments.
 
+## Contribute `$` mentions
+
+`addMentionSource` adds rows to the composer's `$` menu. `addMentionDecorator` restyles mentions
+Paseo already has: skills and commands in the `/` and `$` menus, agents, workspaces, projects,
+models and profiles, and the chips they become in the composer, sent messages and Markdown replies.
+Both take plain data, no components, so every surface can draw them, native Markdown included.
+
+```ts
+client.addMentionSource({
+  id: "tickets",
+  title: "Tickets",
+  getEntries: ({ serverId }) => [{ id: "T-12", label: "Fix login", icon: "ticket" }],
+  subscribe: (listener) => tickets.onChange(listener),
+});
+
+client.addMentionDecorator({
+  id: "skill-emoji",
+  decorate: (target) => (target.kind === "skill" ? { icon: { emoji: "🧠" } } : undefined),
+});
+```
+
+A row with no `emitText` and no `onSelect` inserts `[[plugin:<pluginId>/<id>|<label>]]`; one with
+`onSelect` removes the `$query` and runs instead. Icons are a Lucide name, inline SVG or
+`{ emoji }`, validated once when they register or are first returned; an unusable icon draws
+nothing. When several decorators answer, the first plugin in stable id order sets each field. Call
+the `subscribe` listener when answers change so open menus and chips redraw. A decorator's `label`
+and `description` change menu rows only; chips keep the label the message carries.
+
 ## Contribute composer attachments
 
 Register a declarative attachment source backed by a plugin RPC. Paseo owns the attachment menu,
