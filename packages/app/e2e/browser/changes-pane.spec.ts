@@ -1082,7 +1082,7 @@ test("changes context menu recursively collapses descendant folders", async ({ p
     nestedLabel.boundingBox(),
   ]);
   if (!rootBounds || !nestedBounds) throw new Error("Changes tree rows have no bounds");
-  expect(nestedBounds.x - rootBounds.x).toBe(16);
+  expect(nestedBounds.x - rootBounds.x).toBe(12);
 
   await tree.getByTestId("diff-folder-src-toggle").click({ button: "right" });
   await page.getByTestId("diff-folder-src-collapse-folder").click();
@@ -2129,7 +2129,7 @@ async function configureDiffPresentation(
         JSON.stringify({
           layout: presentation.layout,
           desktopTreeVisible: false,
-          wrapLines: presentation.wrapLines,
+          wrapLinesOverride: presentation.wrapLines,
           hideWhitespace: false,
         }),
       );
