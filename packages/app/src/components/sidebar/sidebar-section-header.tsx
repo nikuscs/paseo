@@ -35,9 +35,47 @@ const EDGE_INSET = 16;
  * that opened it: open, the chevron points up at the rows. Render it after its body in reading
  * order and let the container reverse them; see `SidebarSectionBody`.
  */
-export function SidebarSectionHeader({
+export interface SidebarSectionHeaderProps {
+  title: string;
+  collapsed?: boolean;
+  /** Omit to render a static section header that cannot be collapsed. */
+  onToggle?: () => void;
+  icon?: ComponentType<{ size: number; color: string; strokeWidth?: number }>;
+  ruled?: boolean;
+  actions?: ReactNode;
+  chevron?: "afterTitle" | "trailing";
+  opens?: "down" | "up";
+  testID: string;
+}
+
+export function SidebarSectionHeader(props: SidebarSectionHeaderProps) {
+  if (!props.onToggle) {
+    return (
+      <View
+        style={props.ruled === false ? styles.header : styles.ruledHeader}
+        testID={props.testID}
+      >
+        <View style={styles.content} pointerEvents="box-none">
+          {props.icon ? (
+            <View style={styles.iconSlot} pointerEvents="none" aria-hidden>
+              <DensityIcon icon={props.icon} size="sm" color="foregroundMuted" />
+            </View>
+          ) : null}
+          <Text style={styles.title} numberOfLines={1} testID={`${props.testID}-title`}>
+            {props.title}
+          </Text>
+          <View style={styles.spacer} pointerEvents="none" />
+          {props.actions ? <View style={styles.actions}>{props.actions}</View> : null}
+        </View>
+      </View>
+    );
+  }
+  return <CollapsibleSidebarSectionHeader {...props} onToggle={props.onToggle} />;
+}
+
+function CollapsibleSidebarSectionHeader({
   title,
-  collapsed,
+  collapsed = false,
   onToggle,
   icon,
   ruled = true,
@@ -45,17 +83,7 @@ export function SidebarSectionHeader({
   chevron = "afterTitle",
   opens = "down",
   testID,
-}: {
-  title: string;
-  collapsed: boolean;
-  onToggle: () => void;
-  icon?: ComponentType<{ size: number; color: string; strokeWidth?: number }>;
-  ruled?: boolean;
-  actions?: ReactNode;
-  chevron?: "afterTitle" | "trailing";
-  opens?: "down" | "up";
-  testID: string;
-}) {
+}: SidebarSectionHeaderProps & { onToggle: () => void }) {
   const revealsWithoutHover = useRevealsWithoutHover();
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);

@@ -35,7 +35,7 @@ import { useProvidersSnapshot } from "@/hooks/use-providers-snapshot";
 import { usePointerCapabilities } from "@/hooks/pointer-capabilities";
 import { useRevealsWithoutHover } from "@/hooks/hover-reveal";
 import { useRevealedText, type MarkdownPhase } from "@/hooks/use-revealed-text";
-import { ICON_SIZE, type Theme } from "@/styles/theme";
+import { ICON_SIZE, proseLineHeight, type Theme } from "@/styles/theme";
 import { inlineUnistylesStyle } from "@/styles/unistyles-inline-style";
 import { LabelShimmer, useLabelMeasurements } from "@/components/label-shimmer";
 import { buildToolCallPresentation } from "@/tool-calls/presentation";
@@ -310,7 +310,7 @@ const userMessageStylesheet = StyleSheet.create((theme) => ({
     fontSize: theme.fontSize.content,
     ...(isWeb
       ? {
-          lineHeight: Math.round(theme.fontSize.content * 1.4),
+          lineHeight: proseLineHeight(theme),
           overflowWrap: "anywhere" as const,
         }
       : {}),
@@ -1210,7 +1210,7 @@ const speakMessageStylesheet = StyleSheet.create((theme) => ({
   text: {
     fontFamily: theme.fontFamily.ui,
     fontSize: theme.fontSize.content,
-    lineHeight: Math.round(theme.fontSize.content * 1.4),
+    lineHeight: proseLineHeight(theme),
     color: theme.colors.foreground,
   },
 }));

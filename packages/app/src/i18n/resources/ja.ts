@@ -3278,6 +3278,10 @@ export const ja: TranslationResources = {
         contentSize: "コンテンツサイズ",
         contentSizeHint: "チャットテキストとレンダリングされた Markdown に使用されます",
         contentSizeAccessibility: "コンテンツのフォントサイズ",
+        lineHeight: "行の高さ",
+        lineHeightHint:
+          "チャットのテキストと表示された Markdown の行間。コンテンツのサイズに対する倍率です",
+        lineHeightAccessibility: "コンテンツの行の高さ",
         codeFont: "コードフォント",
         codeFontHint:
           "コード、差分、ターミナル出力で使用されます。システムデフォルトにするには空のままにしてください",

@@ -28,7 +28,9 @@ import { copyToClipboard } from "@/utils/copy-to-clipboard";
 import { PrBadge } from "@/components/sidebar-workspace-list";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/components/ui/hover-card";
+import { ProjectIconView } from "@/components/project-icon-view";
 import { useHosts } from "@/runtime/host-runtime";
+import { projectIconPlaceholderLabelFromDisplayName } from "@/utils/project-display-name";
 import {
   COUNTED_CHECK_PRESENTATIONS,
   countCheckPresentations,
@@ -39,10 +41,12 @@ import { CheckPresentationIcon, getCheckPresentationTone } from "@/git/check-pre
 import { buildForgeChecksUrl } from "@/git/forge-url";
 
 const HOVER_CARD_WIDTH = 260;
+const PROJECT_ICON_SIZE = 14;
 
 interface WorkspaceHoverCardProps {
   workspace: SidebarWorkspaceEntry;
   prHint: PrHint | null;
+  projectIconDataUri?: string | null;
   isDragging: boolean;
   disabled?: boolean;
 }
@@ -50,6 +54,7 @@ interface WorkspaceHoverCardProps {
 export function WorkspaceHoverCard({
   workspace,
   prHint,
+  projectIconDataUri = null,
   isDragging,
   disabled = false,
   children,
@@ -71,7 +76,11 @@ export function WorkspaceHoverCard({
         testID="workspace-hover-card"
         style={styles.card}
       >
-        <WorkspaceHoverCardContent workspace={workspace} prHint={prHint} />
+        <WorkspaceHoverCardContent
+          workspace={workspace}
+          prHint={prHint}
+          projectIconDataUri={projectIconDataUri}
+        />
       </HoverCardContent>
     </HoverCard>
   );
@@ -80,14 +89,44 @@ export function WorkspaceHoverCard({
 function WorkspaceHoverCardContent({
   workspace,
   prHint,
+  projectIconDataUri,
 }: {
   workspace: SidebarWorkspaceEntry;
   prHint: PrHint | null;
+  projectIconDataUri: string | null;
 }): ReactElement {
   const { t } = useTranslation();
+  const projectName = workspace.projectName.trim();
+  const projectInitial =
+    projectIconPlaceholderLabelFromDisplayName(projectName).charAt(0).toUpperCase() || "?";
   return (
     <>
       <View style={styles.cardHeader}>
+        {projectName ? (
+          <View style={styles.cardProjectRow}>
+            <View
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              aria-hidden
+              testID="hover-card-workspace-project-icon"
+            >
+              <ProjectIconView
+                iconDataUri={projectIconDataUri}
+                initial={projectInitial}
+                projectViewKey={workspace.projectViewKey}
+                size={PROJECT_ICON_SIZE}
+                textStyle={styles.projectIconFallbackText}
+              />
+            </View>
+            <Text
+              style={styles.cardProjectName}
+              numberOfLines={1}
+              testID="hover-card-workspace-project"
+            >
+              {projectName}
+            </Text>
+          </View>
+        ) : null}
         <Text style={styles.cardTitle} testID="hover-card-workspace-name">
           {workspace.name}
         </Text>
@@ -362,18 +401,30 @@ const styles = StyleSheet.create((theme) => ({
     elevation: 8,
   },
   cardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[2],
+    gap: theme.spacing[1],
     paddingHorizontal: theme.spacing[3],
     paddingBottom: theme.spacing[2],
+  },
+  cardProjectRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[1.5],
+  },
+  cardProjectName: {
+    color: theme.colors.foregroundMuted,
+    fontSize: theme.fontSize.sm,
+    fontWeight: theme.fontWeight.normal,
+    flex: 1,
+    minWidth: 0,
+  },
+  // The icon sits in a 14pt header slot, so the fallback initial is sized down to match.
+  projectIconFallbackText: {
+    fontSize: 8,
   },
   cardTitle: {
     color: theme.colors.foreground,
     fontSize: theme.fontSize.base,
     fontWeight: theme.fontWeight.normal,
-    flex: 1,
-    minWidth: 0,
   },
   cardInfoRow: {
     flexDirection: "row",

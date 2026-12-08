@@ -700,6 +700,14 @@ export const LINE_HEIGHT = {
   diff: 22,
 } as const;
 
+/** Line height of chat text and rendered Markdown, as a multiple of its font size. */
+export const CONTENT_LINE_HEIGHT = 1.4;
+
+/** The line box of prose at `fontSize`, the content size by default. */
+export function proseLineHeight(theme: Theme, fontSize: number = theme.fontSize.content): number {
+  return Math.round(fontSize * theme.contentLineHeight);
+}
+
 export const ICON_SIZE = {
   xs: 12,
   sm: 14,
@@ -782,6 +790,8 @@ interface CommonTheme {
   fontSize: Record<keyof typeof FONT_SIZE, number>;
   fontFamily: { ui: string; mono: string };
   lineHeight: Record<keyof typeof LINE_HEIGHT, number>;
+  /** Prose line height as a multiple of the font size; see `proseLineHeight`. */
+  contentLineHeight: number;
   contentMaxWidth: ReturnType<typeof themeContentMaxWidth>;
   iconSize: typeof ICON_SIZE;
   fontWeight: typeof FONT_WEIGHT;
@@ -795,6 +805,7 @@ const commonTheme: CommonTheme = {
   fontSize: FONT_SIZE,
   fontFamily: { ui: DEFAULT_UI_FONT_STACK, mono: DEFAULT_MONO_FONT_STACK },
   lineHeight: LINE_HEIGHT,
+  contentLineHeight: CONTENT_LINE_HEIGHT,
   contentMaxWidth: themeContentMaxWidth(DEFAULT_CONTENT_MAX_WIDTH),
   iconSize: ICON_SIZE,
   fontWeight: FONT_WEIGHT,

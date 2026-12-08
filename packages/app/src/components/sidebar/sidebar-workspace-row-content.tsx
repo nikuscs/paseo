@@ -73,6 +73,7 @@ const ThemedLoadingSpinner = withUnistyles(LoadingSpinner);
 
 export function SidebarWorkspaceRowFrame({
   workspace,
+  projectIconDataUri = null,
   isDragging = false,
   isEditingTitle = false,
   isSelectionMode = false,
@@ -80,6 +81,7 @@ export function SidebarWorkspaceRowFrame({
   children,
 }: {
   workspace: SidebarWorkspaceEntry;
+  projectIconDataUri?: string | null;
   isDragging?: boolean;
   /** Hover would fade the kebab in over the title being edited and open the hover card. */
   isEditingTitle?: boolean;
@@ -112,6 +114,7 @@ export function SidebarWorkspaceRowFrame({
     <WorkspaceHoverCard
       workspace={workspace}
       prHint={workspace.prHint}
+      projectIconDataUri={projectIconDataUri}
       isDragging={isDragging}
       disabled={contextMenuOpen || isEditingTitle || isSelectionMode || showArchiveIndicator}
     >

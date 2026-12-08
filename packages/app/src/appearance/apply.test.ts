@@ -37,6 +37,7 @@ interface FakeTheme {
     "4xl": number;
   };
   lineHeight: { diff: number };
+  contentLineHeight: number;
   contentMaxWidth: Theme["contentMaxWidth"];
   colors: { foreground: string; syntax: Record<string, string> };
 }
@@ -57,6 +58,7 @@ function makeFakeTheme(): FakeTheme {
       "4xl": 26,
     },
     lineHeight: { diff: 22 },
+    contentLineHeight: 1.4,
     contentMaxWidth: 820,
     colors: { foreground: "#fff", syntax: {} },
   };
@@ -69,6 +71,7 @@ function makeInput(overrides: Partial<AppearanceInput> = {}): AppearanceInput {
     uiBaseFontSize: 14,
     contentFontSize: 15,
     codeFontSize: 12,
+    contentLineHeight: 1.4,
     contentMaxWidth: 820,
     syntaxTheme: "one",
     ...overrides,
@@ -185,6 +188,14 @@ describe("applyAppearance", () => {
     expect(fontSize.base).toBe(14);
     expect(fontSize.content).toBe(19);
     expect(fontSize.code).toBe(10);
+  });
+
+  it("sets the prose line height without touching the code line height", () => {
+    applyAppearance(makeInput({ contentLineHeight: 1.65, codeFontSize: 12 }));
+
+    const theme = runCapturedUpdater();
+    expect(theme.contentLineHeight).toBe(1.65);
+    expect(theme.lineHeight.diff).toBe(18);
   });
 
   it("sets fontSize.code to codeFontSize regardless of the UI font size", () => {

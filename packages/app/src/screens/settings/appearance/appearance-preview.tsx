@@ -8,7 +8,7 @@ import { isWeb } from "@/constants/platform";
 import { formatCssFontFamilies } from "@/appearance/fonts";
 import { CODE_SURFACE_DATASET } from "@/styles/code-surface";
 import { syntaxTokenStyleFor } from "@/styles/syntax-token-styles";
-import { DEFAULT_MONO_FONT_STACK } from "@/styles/theme";
+import { DEFAULT_MONO_FONT_STACK, proseLineHeight } from "@/styles/theme";
 import { inlineUnistylesStyle } from "@/styles/unistyles-inline-style";
 import { tokenizeToLines } from "@/utils/highlight-cache";
 import { CHANGED_LINE_INDICES, PREVIEW_AFTER, PREVIEW_BEFORE } from "./preview-snippet";
@@ -29,6 +29,8 @@ type RowType = "context" | "add" | "remove";
 
 interface PreviewOverrides {
   contentFontSize?: number;
+  /** Prose line height as a multiple of the content size. */
+  contentLineHeight?: number;
   monoFontFamily?: string;
   codeFontSize?: number;
 }
@@ -67,10 +69,13 @@ function buildCodeOverride(overrides: PreviewOverrides | undefined): TextStyle {
   return inlineUnistylesStyle(style);
 }
 
+// The line box needs both the size and the multiple, so a draft of either one sends both; the
+// settings screen fills the other from the committed value.
 function buildContentOverride(overrides: PreviewOverrides | undefined): TextStyle {
   const fontSize = resolveSizeOverride(overrides?.contentFontSize);
-  if (fontSize === undefined) return {};
-  return inlineUnistylesStyle({ fontSize, lineHeight: Math.round(fontSize * 1.4) });
+  const multiple = resolveSizeOverride(overrides?.contentLineHeight);
+  if (fontSize === undefined || multiple === undefined) return {};
+  return inlineUnistylesStyle({ fontSize, lineHeight: Math.round(fontSize * multiple) });
 }
 
 interface KeyedToken {
@@ -217,7 +222,7 @@ const styles = StyleSheet.create((theme) => ({
   contentSample: {
     color: theme.colors.foreground,
     fontSize: theme.fontSize.content,
-    lineHeight: Math.round(theme.fontSize.content * 1.4),
+    lineHeight: proseLineHeight(theme),
     paddingHorizontal: theme.spacing[3],
     paddingBottom: theme.spacing[2],
   },

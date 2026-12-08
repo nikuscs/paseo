@@ -62,13 +62,14 @@ export const sidebarGroupStyles = StyleSheet.create((theme) => ({
 
 /**
  * The fold state on a group header's right edge, always shown: it is what tells a group header
- * from a row. Down while the group is open, right while it is folded.
+ * from a row. Down while the group is open, right while it is folded. Extra muted by default, like
+ * the group's count beside it, so it reads as a hint rather than a control.
  */
 export function SidebarGroupChevron({
   collapsed,
   hidden = false,
   opens = "down",
-  color = "foregroundMuted",
+  color = "foregroundExtraMuted",
   testID = "sidebar-group-chevron",
 }: {
   collapsed: boolean;
@@ -76,7 +77,7 @@ export function SidebarGroupChevron({
   opens?: "down" | "up";
   /** Keeps the slot, without a glyph, for a header that has nothing to fold. */
   hidden?: boolean;
-  color?: "foregroundMuted" | "foreground";
+  color?: "foregroundExtraMuted" | "foregroundMuted" | "foreground";
   testID?: string;
 }) {
   if (hidden) return <View style={sidebarGroupStyles.chevron} />;

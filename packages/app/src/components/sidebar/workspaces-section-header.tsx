@@ -7,7 +7,8 @@ import {
 import { trailingRailMargin } from "@/components/sidebar/sidebar-metrics";
 import { SidebarSectionHeader } from "@/components/sidebar/sidebar-section-header";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useSidebarCollapsedSectionsStore } from "@/stores/sidebar-collapsed-sections-store";
+// Disabled locally: see the comment in WorkspacesSectionHeader below.
+// import { useSidebarCollapsedSectionsStore } from "@/stores/sidebar-collapsed-sections-store";
 
 /**
  * The Workspaces section header. It carries the display menu, which is the way back out of a
@@ -15,13 +16,17 @@ import { useSidebarCollapsedSectionsStore } from "@/stores/sidebar-collapsed-sec
  * above it in the list and the nav separator already draws the line.
  */
 export function WorkspacesSectionHeader({ ruled }: { ruled: boolean }) {
-  const collapsed = useSidebarCollapsedSectionsStore((state) => state.collapsedWorkspaces);
-  const toggle = useSidebarCollapsedSectionsStore((state) => state.toggleWorkspacesCollapsed);
+  // Disabled locally: upstream made the main Workspaces section collapsible, which lets an
+  // accidental click on the header hide the entire primary workspace list and adds hover/chevron
+  // noise to the "Workspaces" label. Keep the upstream wiring commented out so future upstream
+  // merges stay straightforward if we ever decide to re-enable it.
+  // const collapsed = useSidebarCollapsedSectionsStore((state) => state.collapsedWorkspaces);
+  // const toggle = useSidebarCollapsedSectionsStore((state) => state.toggleWorkspacesCollapsed);
   return (
     <SidebarSectionHeader
       title="Workspaces"
-      collapsed={collapsed}
-      onToggle={toggle}
+      // collapsed={collapsed}
+      // onToggle={toggle}
       ruled={ruled}
       testID="sidebar-workspaces-section-header"
       actions={displayMenuAction}

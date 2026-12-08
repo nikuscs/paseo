@@ -10,7 +10,7 @@ import { PressHighlight } from "@/components/ui/press-highlight";
 import type { ComposerBadgeSpec } from "@/composer/mentions";
 import { isWeb } from "@/constants/platform";
 import { useStableEvent } from "@/hooks/use-stable-event";
-import { ICON_SIZE, type Theme } from "@/styles/theme";
+import { ICON_SIZE, proseLineHeight, type Theme } from "@/styles/theme";
 import { chipAccent } from "./accent";
 import { chipActionTarget } from "./actions";
 import { useOpenChipMenu } from "./chip-menu";
@@ -27,7 +27,7 @@ const CHIP_LONG_PRESS_DELAY_MS = 400;
 
 /** The composer's line height; the chip is 2px shorter so it sits inside a line. */
 export function composerLineHeight(theme: Theme): number {
-  return Math.round(theme.fontSize.content * 1.4);
+  return proseLineHeight(theme);
 }
 
 export function ReferenceChip({

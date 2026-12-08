@@ -25,6 +25,7 @@ import {
   MIN_CONTENT_FONT_SIZE,
   MIN_UI_BASE_FONT_SIZE,
   parseClampedFontSize,
+  parseLineHeight,
   sanitizeFontFamily,
   useAppSettings,
   type AppSettings,
@@ -71,6 +72,13 @@ function sizeDraftToOverride(value: string): number | undefined {
   if (value.length === 0) return undefined;
   const parsed = Number.parseInt(value, 10);
   return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+// Local line-height string -> preview override. A half-typed "1." keeps the committed value in
+// the preview instead of flashing the clamped minimum.
+function lineHeightDraftToOverride(value: string): number | undefined {
+  if (!/^\d+(\.\d+)?$/.test(value)) return undefined;
+  return parseLineHeight(value) ?? undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -185,6 +193,8 @@ interface FontSizeRowProps {
   accessibilityLabel: string;
   draft: string;
   withBorder?: boolean;
+  /** A line height is a multiple with decimals; sizes are whole pixels. */
+  unit?: "px" | "multiple";
   onChangeDraft: (value: string) => void;
   onCommit: () => string;
 }
@@ -195,6 +205,7 @@ function FontSizeRow({
   accessibilityLabel,
   draft,
   withBorder = true,
+  unit = "px",
   onChangeDraft,
   onCommit,
 }: FontSizeRowProps) {
@@ -217,14 +228,14 @@ function FontSizeRow({
           onChangeText={onChangeDraft}
           onBlur={handleCommit}
           onSubmitEditing={handleCommit}
-          keyboardType="number-pad"
-          inputMode="numeric"
+          keyboardType={unit === "px" ? "number-pad" : "decimal-pad"}
+          inputMode={unit === "px" ? "numeric" : "decimal"}
           selectTextOnFocus
           frameStyle={styles.sizeFrame}
           inputStyle={styles.sizeInput}
           accessibilityLabel={accessibilityLabel}
         />
-        <Text style={styles.unit}>px</Text>
+        <Text style={styles.unit}>{unit === "px" ? "px" : "×"}</Text>
       </View>
     </View>
   );
@@ -351,6 +362,7 @@ export function AppearanceSection() {
   const [uiBaseSizeDraft, setUiBaseSizeDraft] = useState(String(settings.uiBaseFontSize));
   const [contentSizeDraft, setContentSizeDraft] = useState(String(settings.contentFontSize));
   const [codeSizeDraft, setCodeSizeDraft] = useState(String(settings.codeFontSize));
+  const [lineHeightDraft, setLineHeightDraft] = useState(String(settings.contentLineHeight));
 
   // Resync numeric drafts when the committed value changes elsewhere.
   useEffect(() => {
@@ -362,6 +374,9 @@ export function AppearanceSection() {
   useEffect(() => {
     setCodeSizeDraft(String(settings.codeFontSize));
   }, [settings.codeFontSize]);
+  useEffect(() => {
+    setLineHeightDraft(String(settings.contentLineHeight));
+  }, [settings.contentLineHeight]);
 
   const handleContentWidthChange = useCallback(
     (contentWidth: ContentWidthPreset) => {
@@ -428,6 +443,19 @@ export function AppearanceSection() {
     setContentSizeDraft(value.replace(/[^\d]/g, ""));
   }, []);
 
+  const handleLineHeightChange = useCallback((value: string) => {
+    setLineHeightDraft(value.replace(",", ".").replace(/[^\d.]/g, ""));
+  }, []);
+
+  const commitLineHeight = useCallback(() => {
+    const next = parseLineHeight(lineHeightDraft) ?? settings.contentLineHeight;
+    setLineHeightDraft(String(next));
+    if (next !== settings.contentLineHeight) {
+      void updateSettings({ contentLineHeight: next });
+    }
+    return String(next);
+  }, [lineHeightDraft, settings.contentLineHeight, updateSettings]);
+
   const commitUiBaseSize = useCallback(() => {
     const parsed = parseClampedFontSize(uiBaseSizeDraft, {
       min: MIN_UI_BASE_FONT_SIZE,
@@ -472,11 +500,19 @@ export function AppearanceSection() {
   // theme value inside the preview.
   const previewOverrides = useMemo(
     () => ({
-      contentFontSize: sizeDraftToOverride(contentSizeDraft),
+      contentFontSize: sizeDraftToOverride(contentSizeDraft) ?? settings.contentFontSize,
+      contentLineHeight: lineHeightDraftToOverride(lineHeightDraft) ?? settings.contentLineHeight,
       monoFontFamily: monoFontDraft,
       codeFontSize: sizeDraftToOverride(codeSizeDraft),
     }),
-    [codeSizeDraft, contentSizeDraft, monoFontDraft],
+    [
+      codeSizeDraft,
+      contentSizeDraft,
+      lineHeightDraft,
+      monoFontDraft,
+      settings.contentFontSize,
+      settings.contentLineHeight,
+    ],
   );
 
   return (
@@ -517,6 +553,15 @@ export function AppearanceSection() {
             draft={contentSizeDraft}
             onChangeDraft={handleContentSizeChange}
             onCommit={commitContentSize}
+          />
+          <FontSizeRow
+            title={t("settings.appearance.fonts.lineHeight")}
+            hint={t("settings.appearance.fonts.lineHeightHint")}
+            accessibilityLabel={t("settings.appearance.fonts.lineHeightAccessibility")}
+            draft={lineHeightDraft}
+            unit="multiple"
+            onChangeDraft={handleLineHeightChange}
+            onCommit={commitLineHeight}
           />
           <FontFamilyRow
             title={t("settings.appearance.fonts.codeFont")}
@@ -629,7 +674,9 @@ const styles = StyleSheet.create((theme) => ({
     gap: theme.spacing[2],
     padding: theme.spacing[4],
   },
+  // Wide enough for "px", so the "×" field lines up with the size fields above and below it.
   unit: {
+    minWidth: theme.spacing[4],
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.base,
   },

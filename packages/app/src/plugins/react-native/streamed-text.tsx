@@ -2,6 +2,7 @@ import type { StreamedTextProps } from "@getpaseo/plugin/client/ui";
 import { Text } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useRevealedText } from "@/hooks/use-revealed-text";
+import { proseLineHeight } from "@/styles/theme";
 
 export function StreamedText({ text, phase, style, ...props }: StreamedTextProps) {
   const revealed = useRevealedText(text, phase);
@@ -17,6 +18,6 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foreground,
     fontFamily: theme.fontFamily.ui,
     fontSize: theme.fontSize.content,
-    lineHeight: Math.round(theme.fontSize.content * 1.4),
+    lineHeight: proseLineHeight(theme),
   },
 }));

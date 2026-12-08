@@ -14,6 +14,7 @@ import {
   loadAppSettingsFromStorage,
   loadSettingsFromStorage,
   parseClampedFontSize,
+  parseLineHeight,
   parseTerminalScrollbackLines,
   resolveContentMaxWidth,
   sanitizeFontFamily,
@@ -1292,6 +1293,28 @@ describe("parseClampedFontSize", () => {
     expect(parseClampedFontSize(8, { min: 11, max: 24 })).toBe(11);
     expect(parseClampedFontSize("15", { min: 11, max: 24 })).toBe(15);
     expect(parseClampedFontSize("abc", { min: 11, max: 24 })).toBeNull();
+  });
+});
+
+describe("parseLineHeight", () => {
+  it("keeps two decimals, clamps to the bounds and accepts a decimal comma", () => {
+    expect(parseLineHeight(1.625)).toBe(1.63);
+    expect(parseLineHeight("1,5")).toBe(1.5);
+    expect(parseLineHeight(5)).toBe(2);
+    expect(parseLineHeight("0.5")).toBe(1.1);
+    expect(parseLineHeight("abc")).toBeNull();
+  });
+
+  it("gives settings saved before the line height existed the default 1.4", async () => {
+    const deps = makeDeps({
+      storage: createInMemoryKeyValueStorage({
+        [APP_SETTINGS_KEY]: JSON.stringify({ contentFontSize: 13 }),
+      }),
+    });
+
+    const loaded = await loadAppSettingsFromStorage(deps);
+    expect(loaded.contentFontSize).toBe(13);
+    expect(loaded.contentLineHeight).toBe(1.4);
   });
 });
 

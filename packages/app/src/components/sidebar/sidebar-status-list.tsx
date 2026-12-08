@@ -1437,6 +1437,7 @@ function StatusWorkspaceRowInnerContent({
   return (
     <SidebarWorkspaceRowFrame
       workspace={workspace}
+      projectIconDataUri={projectIconDataUri}
       isDragging={isDragging}
       isEditingTitle={isEditingTitle}
       isSelectionMode={isSelectionMode}

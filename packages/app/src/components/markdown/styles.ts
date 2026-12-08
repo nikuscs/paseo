@@ -1,5 +1,5 @@
 import type { MarkdownStyle } from "react-native-enriched-markdown";
-import type { Theme } from "@/styles/theme";
+import { proseLineHeight, type Theme } from "@/styles/theme";
 import { isWeb } from "@/constants/platform";
 
 // A chip reads as the words around it: no box, only its icon and colour.
@@ -27,7 +27,7 @@ export function createMarkdownStyles(
   const paragraph = {
     fontSize,
     fontFamily: theme.fontFamily.ui,
-    lineHeight: Math.round(fontSize * 1.4),
+    lineHeight: proseLineHeight(theme, fontSize),
     color: muted ? theme.colors.foregroundMuted : theme.colors.foregroundContent,
     ...block,
   };

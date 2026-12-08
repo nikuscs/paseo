@@ -3307,6 +3307,10 @@ export const ru: TranslationResources = {
         contentSize: "Размер содержимого",
         contentSizeHint: "Используется для текста чата и отображаемого Markdown",
         contentSizeAccessibility: "Размер шрифта содержимого",
+        lineHeight: "Межстрочный интервал",
+        lineHeightHint:
+          "Расстояние между строками текста чата и отрисованного Markdown, кратное размеру содержимого",
+        lineHeightAccessibility: "Межстрочный интервал содержимого",
         codeFont: "Шрифт кода",
         codeFontHint:
           "Используется для кода, диффов и вывода терминала. Оставьте поле пустым, чтобы использовать системный шрифт.",

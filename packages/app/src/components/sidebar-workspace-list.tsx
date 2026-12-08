@@ -313,6 +313,7 @@ interface WorkspaceRowInnerProps {
   hostBadge?: HostBadgeModel | null;
   leadingProjectName?: string | null;
   leadingProjectIconDataUri?: string | null;
+  projectIconDataUri?: string | null;
   selected: boolean;
   shortcutNumber: number | null;
   showShortcutBadge: boolean;
@@ -1115,6 +1116,7 @@ function WorkspaceRowInner({
   hostBadge,
   leadingProjectName,
   leadingProjectIconDataUri,
+  projectIconDataUri,
   selected,
   shortcutNumber,
   showShortcutBadge,
@@ -1190,6 +1192,7 @@ function WorkspaceRowInner({
   return (
     <SidebarWorkspaceRowFrame
       workspace={workspace}
+      projectIconDataUri={projectIconDataUri ?? leadingProjectIconDataUri ?? null}
       isDragging={isDragging}
       isEditingTitle={isEditingTitle}
       isSelectionMode={isSelectionMode}
@@ -1313,6 +1316,7 @@ function WorkspaceRowWithMenu({
   hostBadge,
   leadingProjectName,
   leadingProjectIconDataUri,
+  projectIconDataUri,
   selected,
   shortcutNumber,
   showShortcutBadge,
@@ -1330,6 +1334,7 @@ function WorkspaceRowWithMenu({
   hostBadge?: HostBadgeModel | null;
   leadingProjectName?: string | null;
   leadingProjectIconDataUri?: string | null;
+  projectIconDataUri?: string | null;
   selected: boolean;
   shortcutNumber: number | null;
   showShortcutBadge: boolean;
@@ -1420,6 +1425,7 @@ function WorkspaceRowWithMenu({
         hostBadge={hostBadge}
         leadingProjectName={leadingProjectName}
         leadingProjectIconDataUri={leadingProjectIconDataUri}
+        projectIconDataUri={projectIconDataUri}
         selected={selected}
         shortcutNumber={shortcutNumber}
         showShortcutBadge={showShortcutBadge}
@@ -1458,6 +1464,7 @@ interface WorkspaceRowItemProps {
   hostBadge?: HostBadgeModel | null;
   leadingProjectName?: string | null;
   leadingProjectIconDataUri?: string | null;
+  projectIconDataUri?: string | null;
   shortcutNumber: number | null;
   showShortcutBadge: boolean;
   canCopyBranchName: boolean;
@@ -1479,6 +1486,7 @@ function WorkspaceRowItem({
   hostBadge,
   leadingProjectName,
   leadingProjectIconDataUri,
+  projectIconDataUri,
   shortcutNumber,
   showShortcutBadge,
   canCopyBranchName,
@@ -1505,6 +1513,7 @@ function WorkspaceRowItem({
       hostBadge={hostBadge}
       leadingProjectName={leadingProjectName}
       leadingProjectIconDataUri={leadingProjectIconDataUri}
+      projectIconDataUri={projectIconDataUri}
       shortcutNumber={shortcutNumber}
       showShortcutBadge={showShortcutBadge}
       canCopyBranchName={canCopyBranchName}
@@ -1548,6 +1557,7 @@ function areWorkspaceRowItemPropsEqual(
     previous.hostBadge === next.hostBadge &&
     previous.leadingProjectName === next.leadingProjectName &&
     previous.leadingProjectIconDataUri === next.leadingProjectIconDataUri &&
+    previous.projectIconDataUri === next.projectIconDataUri &&
     (!next.showShortcutBadge || previous.shortcutNumber === next.shortcutNumber) &&
     previous.showShortcutBadge === next.showShortcutBadge &&
     previous.canCopyBranchName === next.canCopyBranchName &&
@@ -1570,6 +1580,7 @@ function WorkspaceRow({
   hostBadge,
   leadingProjectName,
   leadingProjectIconDataUri,
+  projectIconDataUri,
   shortcutNumber,
   showShortcutBadge,
   onPress,
@@ -1587,6 +1598,7 @@ function WorkspaceRow({
   hostBadge?: HostBadgeModel | null;
   leadingProjectName?: string | null;
   leadingProjectIconDataUri?: string | null;
+  projectIconDataUri?: string | null;
   shortcutNumber: number | null;
   showShortcutBadge: boolean;
   onPress: () => void;
@@ -1610,6 +1622,7 @@ function WorkspaceRow({
       hostBadge={hostBadge}
       leadingProjectName={leadingProjectName}
       leadingProjectIconDataUri={leadingProjectIconDataUri}
+      projectIconDataUri={projectIconDataUri}
       selected={selected}
       shortcutNumber={shortcutNumber}
       showShortcutBadge={showShortcutBadge}
@@ -1738,6 +1751,7 @@ function ProjectBlock({
           workspace={item}
           workspaceEntry={workspaceEntriesByKey.get(item.workspaceKey) ?? null}
           hostBadge={hostBadgeByServerId.get(item.serverId) ?? null}
+          projectIconDataUri={iconDataUri}
           shortcutNumber={shortcutIndexByWorkspaceKey.get(item.workspaceKey) ?? null}
           showShortcutBadge={showShortcutBadges}
           canCopyBranchName={project.projectKind === "git"}
@@ -1755,6 +1769,7 @@ function ProjectBlock({
     },
     [
       project.projectKind,
+      iconDataUri,
       onToggleWorkspacePin,
       supportsPinningByServerId,
       activeWorkspaceSelection,

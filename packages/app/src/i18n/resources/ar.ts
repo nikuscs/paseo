@@ -3289,6 +3289,9 @@ export const ar: TranslationResources = {
         contentSize: "حجم المحتوى",
         contentSizeHint: "يُستخدم لنص الدردشة وملفات Markdown المعروضة",
         contentSizeAccessibility: "حجم خط المحتوى",
+        lineHeight: "ارتفاع السطر",
+        lineHeightHint: "المسافة بين أسطر نص المحادثة وMarkdown المعروض، كمضاعف لحجم المحتوى",
+        lineHeightAccessibility: "ارتفاع سطر المحتوى",
         codeFont: "خط الكود",
         codeFontHint:
           "تستخدم في الكود والاختلافات والمخرجات الطرفية. اتركه فارغًا للإعداد الافتراضي للنظام",

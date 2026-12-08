@@ -28,7 +28,7 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { createReviewEditorScope } from "./editor";
 import { isWeb } from "@/constants/platform";
 import { inlineUnistylesStyle } from "@/styles/unistyles-inline-style";
-import type { Theme } from "@/styles/theme";
+import { proseLineHeight, type Theme } from "@/styles/theme";
 import {
   useReviewDraftComments,
   useReviewDraftStore,
@@ -589,7 +589,7 @@ const styles = StyleSheet.create((theme) => ({
     minWidth: 0,
     color: theme.colors.foreground,
     fontSize: theme.fontSize.content,
-    lineHeight: theme.fontSize.content * 1.4,
+    lineHeight: proseLineHeight(theme),
   },
   commentActions: {
     flexDirection: "row",
@@ -634,7 +634,7 @@ const styles = StyleSheet.create((theme) => ({
   },
   editorInput: {
     fontSize: theme.fontSize.content,
-    lineHeight: theme.fontSize.content * 1.4,
+    lineHeight: proseLineHeight(theme),
   },
   editorRange: {
     flex: 1,

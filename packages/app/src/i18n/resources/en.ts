@@ -3409,6 +3409,10 @@ export const en = {
         contentSize: "Content size",
         contentSizeHint: "Used for chat text and rendered Markdown",
         contentSizeAccessibility: "Content font size",
+        lineHeight: "Line height",
+        lineHeightHint:
+          "Spacing between lines of chat text and rendered Markdown, as a multiple of the content size",
+        lineHeightAccessibility: "Content line height",
         codeFont: "Code font",
         codeFontHint:
           "Used in code, diffs, and the terminal output. Leave empty for the system default",

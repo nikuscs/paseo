@@ -93,6 +93,9 @@ export const MAX_CONTENT_FONT_SIZE = 21;
 export const DEFAULT_CODE_FONT_SIZE = 12; // == FONT_SIZE.code
 export const MIN_CODE_FONT_SIZE = 9;
 export const MAX_CODE_FONT_SIZE = 22; // line-height 1.5×22=33 stays safe
+export const DEFAULT_CONTENT_LINE_HEIGHT = 1.4; // == CONTENT_LINE_HEIGHT
+export const MIN_CONTENT_LINE_HEIGHT = 1.1;
+export const MAX_CONTENT_LINE_HEIGHT = 2;
 export const MAX_FONT_FAMILY_LENGTH = 200;
 export { DEFAULT_CONTENT_MAX_WIDTH };
 const WIDE_CONTENT_MAX_WIDTH = 1200;
@@ -114,6 +117,8 @@ export interface AppSettings {
   uiBaseFontSize: number; // clamped px, platform default 14 or 15
   contentFontSize: number; // clamped px, platform default 15 or 16
   codeFontSize: number; // clamped px, default 12
+  /** Chat text and Markdown line height, as a multiple of the content size. */
+  contentLineHeight: number;
   /** Numbers preserve widths saved before presets were introduced. */
   contentWidth: ContentWidth;
   syntaxTheme: SyntaxThemeId; // default "one"
@@ -193,6 +198,7 @@ export const DEFAULT_CLIENT_SETTINGS: AppSettings = {
   uiBaseFontSize: DEFAULT_UI_BASE_FONT_SIZE,
   contentFontSize: DEFAULT_CONTENT_FONT_SIZE,
   codeFontSize: DEFAULT_CODE_FONT_SIZE,
+  contentLineHeight: DEFAULT_CONTENT_LINE_HEIGHT,
   contentWidth: "default",
   syntaxTheme: "one",
   separatorLines: true,
@@ -295,6 +301,11 @@ const StoredAppSettingsSchema = z
     codeFontSize: clampedNumber(MIN_CODE_FONT_SIZE, MAX_CODE_FONT_SIZE).catch(
       DEFAULT_CODE_FONT_SIZE,
     ),
+    contentLineHeight: z
+      .unknown()
+      .transform((value) => parseLineHeight(value))
+      .pipe(z.number())
+      .catch(DEFAULT_CONTENT_LINE_HEIGHT),
     contentWidth: contentWidthPresetSchema
       .or(legacyContentMaxWidthSchema)
       .optional()
@@ -581,6 +592,24 @@ export function resolveContentMaxWidth({
     default:
       return contentWidth;
   }
+}
+
+/** A line-height multiple, clamped and kept to two decimals. Null when it is not a number. */
+export function parseLineHeight(value: unknown): number | null {
+  let numericValue = NaN;
+  if (typeof value === "number") {
+    numericValue = value;
+  } else if (typeof value === "string" && value.trim().length > 0) {
+    numericValue = Number(value.trim().replace(",", "."));
+  }
+  if (!Number.isFinite(numericValue)) {
+    return null;
+  }
+  const clamped = Math.min(
+    MAX_CONTENT_LINE_HEIGHT,
+    Math.max(MIN_CONTENT_LINE_HEIGHT, numericValue),
+  );
+  return Math.round(clamped * 100) / 100;
 }
 
 export function parseClampedFontSize(

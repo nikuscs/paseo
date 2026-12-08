@@ -14,7 +14,8 @@ import {
   setProjectCollapsed,
   toggleArchivedExpanded,
   togglePinnedCollapsed,
-  toggleWorkspacesCollapsed,
+  // Disabled locally: collapsing the Workspaces section is hidden in WorkspacesSectionHeader.
+  // toggleWorkspacesCollapsed,
   toggleProjectCollapsed,
   toggleWorkspaceGroupCollapsed,
 } from "./state";
@@ -48,15 +49,21 @@ export const useSidebarCollapsedSectionsStore = create<SidebarCollapsedSectionsS
       collapseAllSections: (sections) => set((state) => collapseAllSections(state, sections)),
       expandAllSections: (collapsedByDefaultGroupKeys) =>
         set((state) => expandAllSections(state, collapsedByDefaultGroupKeys)),
-      toggleWorkspacesCollapsed: () => set((state) => toggleWorkspacesCollapsed(state)),
+      // Disabled locally: keep Workspaces permanently expanded (see WorkspacesSectionHeader).
+      // toggleWorkspacesCollapsed: () => set((state) => toggleWorkspacesCollapsed(state)),
+      toggleWorkspacesCollapsed: () => undefined,
       toggleArchivedExpanded: () => set((state) => toggleArchivedExpanded(state)),
     }),
     {
       name: "sidebar-collapsed-sections",
       storage: createValidatedPersistStorage(AsyncStorage, PersistedCollapsedProjectsSchema),
       partialize: (state) => serializeCollapsedProjects(state),
-      merge: (persistedState, currentState) =>
-        mergePersistedCollapsedProjects(persistedState, currentState),
+      merge: (persistedState, currentState) => {
+        const merged = mergePersistedCollapsedProjects(persistedState, currentState);
+        // Disabled locally: ignore any persisted collapsedWorkspaces flag while the header toggle
+        // is hidden so an existing saved state cannot leave the Workspaces list stuck collapsed.
+        return merged.collapsedWorkspaces ? { ...merged, collapsedWorkspaces: false } : merged;
+      },
     },
   ),
 );

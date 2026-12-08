@@ -3323,6 +3323,10 @@ export const fr: TranslationResources = {
         contentSize: "Taille du contenu",
         contentSizeHint: "Utilisée pour le texte de la discussion et le Markdown rendu",
         contentSizeAccessibility: "Taille de police du contenu",
+        lineHeight: "Interligne",
+        lineHeightHint:
+          "Espacement entre les lignes du texte du chat et du Markdown affiché, en multiple de la taille du contenu",
+        lineHeightAccessibility: "Interligne du contenu",
         codeFont: "Police du code",
         codeFontHint:
           "Utilisée pour le code, les diffs et la sortie du terminal. Laissez vide pour utiliser la police par défaut du système",
