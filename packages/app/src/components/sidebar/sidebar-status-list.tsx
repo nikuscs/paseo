@@ -91,6 +91,13 @@ import type { SidebarRowDensity } from "@/components/sidebar/display-preferences
 import { SidebarDividedRow } from "@/components/sidebar/sidebar-row-divider";
 import { sidebarRowMetrics } from "@/components/sidebar/sidebar-row-metrics";
 import { SidebarGroupToggleRow } from "@/components/sidebar/sidebar-group-toggle-row";
+import {
+  arrangeInboxItems,
+  buildInboxListItems,
+  inboxListItemKey,
+  resolveInboxDrop,
+  type InboxListItem,
+} from "@/components/sidebar/inbox-pin-drop";
 import { selectSidebarGroupVisibility } from "@/components/sidebar/sidebar-group-visibility";
 import { useLimitedSidebarGroup } from "@/components/sidebar/use-limited-sidebar-group";
 import {
@@ -325,7 +332,50 @@ export function SidebarStatusWorkspaceList({
     ),
     [hasLeadingPinnedWorkspace, renderPinnedWorkspaceRow],
   );
-  const content = (
+  const pinDropGroup = sidebarFilterEmpty ? null : groups.find((group) => group.dragToPin);
+  const content = pinDropGroup ? (
+    <>
+      <InboxPinnableList
+        group={pinDropGroup}
+        pinnedWorkspaces={pinnedWorkspaces}
+        leadingPinnedWorkspace={leadingPinnedWorkspace}
+        visiblePinnedWorkspaces={visiblePinnedWorkspaces}
+        canTogglePinnedWorkspaces={canTogglePinnedWorkspaces}
+        pinnedWorkspacesExpanded={pinnedWorkspacesExpanded}
+        onTogglePinnedWorkspacesExpanded={togglePinnedWorkspacesExpanded}
+        pinnedCollapsed={pinnedCollapsed}
+        onTogglePinnedCollapsed={togglePinnedCollapsed}
+        rowsExpanded={expandedGroupKeys.has(pinDropGroup.key)}
+        onToggleRowsExpanded={toggleGroupWorkspacesExpanded}
+        listHeaderComponent={listHeaderComponent}
+        renderPinnedWorkspaceRow={renderPinnedWorkspaceRow}
+        projectIconByProjectViewKey={projectIconByProjectViewKey}
+        shortcutIndex={statusShortcutIndex}
+        showShortcutBadges={showShortcutBadges}
+        onWorkspacePress={onWorkspacePress}
+        hostBadgeByServerId={hostBadgeByServerId}
+        supportsPinningByServerId={supportsPinningByServerId}
+        onToggleWorkspacePin={onToggleWorkspacePin}
+        onPinnedWorkspaceReorder={onPinnedWorkspaceReorder}
+        parentGestureRef={parentGestureRef}
+        dragGestureHostActive={dragGestureHostActive}
+      />
+      <StatusGroupList
+        groups={groups.filter((group) => group !== pinDropGroup)}
+        collapsedWorkspaceGroupKeys={collapsedWorkspaceGroupKeys}
+        expandedGroupKeys={expandedGroupKeys}
+        onToggleGroupWorkspacesExpanded={toggleGroupWorkspacesExpanded}
+        projectIconByProjectViewKey={projectIconByProjectViewKey}
+        shortcutIndex={statusShortcutIndex}
+        showShortcutBadges={showShortcutBadges}
+        onWorkspacePress={onWorkspacePress}
+        hostBadgeByServerId={hostBadgeByServerId}
+        supportsPinningByServerId={supportsPinningByServerId}
+        onToggleWorkspacePin={onToggleWorkspacePin}
+      />
+      <SidebarToastClearance />
+    </>
+  ) : (
     <>
       {pinnedWorkspaces.length > 0 ? (
         <View style={styles.pinnedSection} testID="sidebar-pinned-section">
@@ -463,6 +513,276 @@ function StatusGroupList({
         </>
       ) : null}
     </>
+  );
+}
+
+/**
+ * Inbox's Pinned section and main list as one drag list, split by the Workspaces header, so a
+ * row can be dragged across the header: up to pin it where it lands, down to unpin it. Rows
+ * moved within the main list go back, because it follows the sort. See `inbox-pin-drop.ts`.
+ */
+function InboxPinnableList({
+  group,
+  pinnedWorkspaces,
+  leadingPinnedWorkspace,
+  visiblePinnedWorkspaces,
+  canTogglePinnedWorkspaces,
+  pinnedWorkspacesExpanded,
+  onTogglePinnedWorkspacesExpanded,
+  pinnedCollapsed,
+  onTogglePinnedCollapsed,
+  rowsExpanded,
+  onToggleRowsExpanded,
+  listHeaderComponent,
+  renderPinnedWorkspaceRow,
+  projectIconByProjectViewKey,
+  shortcutIndex,
+  showShortcutBadges,
+  onWorkspacePress,
+  hostBadgeByServerId,
+  supportsPinningByServerId,
+  onToggleWorkspacePin,
+  onPinnedWorkspaceReorder,
+  parentGestureRef,
+  dragGestureHostActive,
+}: {
+  group: SidebarWorkspaceGroup;
+  pinnedWorkspaces: SidebarWorkspaceEntry[];
+  leadingPinnedWorkspace: SidebarWorkspaceEntry | null;
+  visiblePinnedWorkspaces: SidebarWorkspaceEntry[];
+  canTogglePinnedWorkspaces: boolean;
+  pinnedWorkspacesExpanded: boolean;
+  onTogglePinnedWorkspacesExpanded: () => void;
+  pinnedCollapsed: boolean;
+  onTogglePinnedCollapsed: () => void;
+  rowsExpanded: boolean;
+  onToggleRowsExpanded: (groupKey: string) => void;
+  listHeaderComponent?: ReactNode;
+  renderPinnedWorkspaceRow: (
+    workspace: SidebarWorkspaceEntry,
+    input?: {
+      drag?: () => void;
+      isDragging?: boolean;
+      dragHandleProps?: DraggableListDragHandleProps;
+    },
+  ) => ReactNode;
+  projectIconByProjectViewKey: ReadonlyMap<string, string | null>;
+  shortcutIndex: Map<string, number>;
+  showShortcutBadges: boolean;
+  onWorkspacePress?: () => void;
+  hostBadgeByServerId: ReadonlyMap<string, HostBadgeModel>;
+  supportsPinningByServerId: ReadonlyMap<string, boolean>;
+  onToggleWorkspacePin: ToggleSidebarWorkspacePin;
+  onPinnedWorkspaceReorder: (workspaces: SidebarWorkspaceEntry[]) => void;
+  parentGestureRef?: MutableRefObject<GestureType | undefined>;
+  dragGestureHostActive?: boolean;
+}) {
+  const { t } = useTranslation();
+  const rowDensity = useSidebarRowDensity();
+  const activeWorkspaceSelection = useActiveWorkspaceSelection();
+  const archiveWorkspaceAgents = useArchiveWorkspaceAgents();
+  const { visibleItems: visibleRows, canToggle: canToggleRows } = useLimitedSidebarGroup({
+    items: group.rows,
+    selection: activeWorkspaceSelection,
+    expanded: rowsExpanded,
+    policy: groupVisibilityPolicy(group),
+  });
+  const toggleRowsExpanded = useCallback(
+    () => onToggleRowsExpanded(group.key),
+    [group.key, onToggleRowsExpanded],
+  );
+  const pinned = useMemo(
+    () =>
+      leadingPinnedWorkspace
+        ? [leadingPinnedWorkspace, ...visiblePinnedWorkspaces]
+        : visiblePinnedWorkspaces,
+    [leadingPinnedWorkspace, visiblePinnedWorkspaces],
+  );
+  const items = useMemo(
+    () =>
+      buildInboxListItems({
+        pinned,
+        hasPinned: pinnedWorkspaces.length > 0,
+        pinnedCollapsed,
+        canTogglePinned: canTogglePinnedWorkspaces,
+        rows: visibleRows,
+        canToggleRows,
+      }),
+    [
+      pinned,
+      pinnedWorkspaces.length,
+      pinnedCollapsed,
+      canTogglePinnedWorkspaces,
+      visibleRows,
+      canToggleRows,
+    ],
+  );
+
+  // A pin or unpin holds the dropped order until the host's answer moves the row for real.
+  const [heldKeys, setHeldKeys] = useState<readonly string[] | null>(null);
+  // A drop that changes nothing remounts the list, so it lets go of the order it was dropped in.
+  const [resetCount, setResetCount] = useState(0);
+  const held = heldKeys ? arrangeInboxItems(items, heldKeys) : null;
+  if (heldKeys && !held) setHeldKeys(null);
+  const data = held ?? items;
+
+  const canPin = useCallback(
+    (workspace: SidebarWorkspaceEntry) =>
+      supportsPinningByServerId.get(workspace.serverId) === true,
+    [supportsPinningByServerId],
+  );
+  const handleDragEnd = useCallback(
+    (dropped: InboxListItem[], movedKey: string) => {
+      const drop = resolveInboxDrop({ items: dropped, movedKey, canPin });
+      switch (drop.kind) {
+        case "none":
+          setHeldKeys(null);
+          setResetCount((count) => count + 1);
+          return;
+        case "reorderPinned":
+          onPinnedWorkspaceReorder(drop.pinnedOrder);
+          return;
+        case "pin":
+          setHeldKeys(dropped.map(inboxListItemKey));
+          // The order lands first, so the pin shows up where the row was dropped.
+          onPinnedWorkspaceReorder(drop.pinnedOrder);
+          if (pinnedCollapsed) onTogglePinnedCollapsed();
+          onToggleWorkspacePin(drop.workspace);
+          return;
+        case "unpin":
+          setHeldKeys(dropped.map(inboxListItemKey));
+          onToggleWorkspacePin(drop.workspace);
+          return;
+      }
+    },
+    [
+      canPin,
+      onPinnedWorkspaceReorder,
+      onToggleWorkspacePin,
+      onTogglePinnedCollapsed,
+      pinnedCollapsed,
+    ],
+  );
+
+  const renderItem = useCallback(
+    ({ item, index, drag, isActive, dragHandleProps }: DraggableRenderItemInfo<InboxListItem>) => {
+      const previous = index > 0 ? data[index - 1] : undefined;
+      const follows = !isActive && previous?.kind === item.kind;
+      switch (item.kind) {
+        case "pinnedHeader":
+          return (
+            <SidebarSectionHeader
+              title={t("sidebar.pinned.title")}
+              collapsed={pinnedCollapsed}
+              onToggle={onTogglePinnedCollapsed}
+              testID="sidebar-pinned-section-header"
+            />
+          );
+        case "pinned":
+          return (
+            <SidebarDividedRow follows={follows}>
+              {renderPinnedWorkspaceRow(item.workspace, {
+                drag,
+                isDragging: isActive,
+                dragHandleProps,
+              })}
+            </SidebarDividedRow>
+          );
+        case "pinnedToggle":
+          return (
+            <SidebarGroupToggleRow
+              expanded={pinnedWorkspacesExpanded}
+              onPress={onTogglePinnedWorkspacesExpanded}
+              testID="sidebar-pinned-show-more"
+            />
+          );
+        case "workspacesHeader":
+          return (
+            <View style={pinnedWorkspaces.length > 0 ? styles.pinnedSection : undefined}>
+              {listHeaderComponent}
+            </View>
+          );
+        case "row": {
+          const draggable = canPin(item.workspace);
+          return (
+            <SidebarDividedRow follows={follows}>
+              <SwipeToSettleRow
+                workspace={item.workspace}
+                archiveWorkspaceAgents={archiveWorkspaceAgents}
+              >
+                <StatusWorkspaceRow
+                  workspace={item.workspace}
+                  {...buildStatusRowProjectPresentation({
+                    workspace: item.workspace,
+                    projectIconByProjectViewKey,
+                    hostBadgeByServerId,
+                  })}
+                  shortcutNumber={shortcutIndex.get(item.workspace.workspaceKey) ?? null}
+                  showShortcutBadge={showShortcutBadges}
+                  canPin={draggable}
+                  onToggleWorkspacePin={onToggleWorkspacePin}
+                  onWorkspacePress={onWorkspacePress}
+                  inStatusGroup={false}
+                  drag={draggable ? drag : undefined}
+                  isDragging={isActive}
+                  dragHandleProps={draggable ? dragHandleProps : undefined}
+                />
+              </SwipeToSettleRow>
+            </SidebarDividedRow>
+          );
+        }
+        case "rowsToggle":
+          return (
+            <SidebarGroupToggleRow
+              expanded={rowsExpanded}
+              onPress={toggleRowsExpanded}
+              testID={`sidebar-status-group-show-more-${group.key}`}
+            />
+          );
+      }
+    },
+    [
+      archiveWorkspaceAgents,
+      canPin,
+      data,
+      group.key,
+      hostBadgeByServerId,
+      listHeaderComponent,
+      onTogglePinnedCollapsed,
+      onTogglePinnedWorkspacesExpanded,
+      onToggleWorkspacePin,
+      onWorkspacePress,
+      pinnedCollapsed,
+      pinnedWorkspaces.length,
+      pinnedWorkspacesExpanded,
+      projectIconByProjectViewKey,
+      renderPinnedWorkspaceRow,
+      rowsExpanded,
+      shortcutIndex,
+      showShortcutBadges,
+      t,
+      toggleRowsExpanded,
+    ],
+  );
+
+  return (
+    <View style={styles.statusGroupBlockExpanded(rowDensity)}>
+      <DraggableList
+        key={resetCount}
+        testID="sidebar-inbox-list"
+        data={data}
+        keyExtractor={inboxListItemKey}
+        renderItem={renderItem}
+        onDragEnd={handleDragEnd}
+        extraData={activeWorkspaceSelection}
+        scrollEnabled={false}
+        useDragHandle
+        dragHoldDelayMs={SIDEBAR_DRAG_HOLD_MS}
+        nestable={platformIsNative}
+        simultaneousGestureRef={parentGestureRef}
+        gestureHostPresented={dragGestureHostActive}
+      />
+    </View>
   );
 }
 

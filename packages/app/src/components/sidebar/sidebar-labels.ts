@@ -29,6 +29,11 @@ export interface SidebarWorkspaceGroup {
   /** Finished rows here settle with a swipe right; see `canSwipeToSettle`. */
   swipeToSettle?: boolean;
   /**
+   * The rows share one drag list with Pinned, split by the Workspaces header: dragging a row
+   * up across it pins the row, and dragging a pinned row down across it unpins it.
+   */
+  dragToPin?: boolean;
+  /**
    * Show less caps unread finished rows like read ones. Status mode leaves this off because
    * its unread rows have their own group.
    */
@@ -81,7 +86,7 @@ export function inboxWorkspaceGroups(groups: readonly InboxGroup[]): SidebarWork
       capsUnreadAsDone: true,
     };
     if (group.key === "done") {
-      return { ...base, header: { kind: "none" }, swipeToSettle: true };
+      return { ...base, header: { kind: "none" }, swipeToSettle: true, dragToPin: true };
     }
     return {
       ...base,
