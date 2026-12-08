@@ -123,6 +123,8 @@ export interface WorkspaceDescriptor {
   parentWorkspaceId?: string;
   createdAt: Date | null;
   lastUserMessageAt: Date | null;
+  /** The newest message the user sent here. Null on hosts without `workspaceOwnMessageTimes`. */
+  lastUserAuthoredMessageAt?: Date | null;
   id: string;
   projectId: string;
   projectDisplayName: string;
@@ -164,8 +166,11 @@ export function normalizeWorkspaceDescriptor(
 ): WorkspaceDescriptor {
   return {
     // COMPAT(workspaceSortTimes): added in v0.13.0, remove after 2027-04-22.
-    createdAt: payload.createdAt ? new Date(payload.createdAt) : null,
-    lastUserMessageAt: payload.lastUserMessageAt ? new Date(payload.lastUserMessageAt) : null,
+    // Sort keys: an unparseable time becomes null, never an Invalid Date that sorts as NaN.
+    createdAt: normalizeWorkspaceDate(payload.createdAt),
+    lastUserMessageAt: normalizeWorkspaceDate(payload.lastUserMessageAt),
+    // COMPAT(workspaceOwnMessageTimes): added in the nikuscs fork, remove after 2027-06-08.
+    lastUserAuthoredMessageAt: normalizeWorkspaceDate(payload.lastUserAuthoredMessageAt),
     id: normalizeWorkspaceOpaqueId(payload.id) ?? payload.id,
     projectId: payload.projectId,
     projectDisplayName: payload.projectDisplayName,

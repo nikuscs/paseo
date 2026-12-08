@@ -1719,6 +1719,7 @@ it("fills every cached workspace beneath live updates received during the SQLite
           ...workspaces[0],
           createdAt: undefined,
           lastUserMessageAt: null,
+          lastUserAuthoredMessageAt: null,
           name: "Live",
           activityAt: null,
           statusEnteredAt: null,

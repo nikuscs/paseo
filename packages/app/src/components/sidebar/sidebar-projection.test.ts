@@ -5,6 +5,7 @@ import type {
   SidebarWorkspaceEntry,
   SidebarWorkspacePlacement,
 } from "@/hooks/use-sidebar-workspaces-list";
+import type { SidebarGroupMode } from "@/stores/sidebar-view-store";
 import { buildSidebarProjection } from "./sidebar-projection";
 
 function makeWorkspace(
@@ -64,8 +65,14 @@ function makeProject(
   };
 }
 
+const EMPTY_INBOX_SORT_KEYS = {
+  sort: "lastPrompt" as const,
+  labelByKey: new Map<string, string>(),
+  manualIndexByKey: new Map<string, number>(),
+};
+
 function projectionInput(options?: {
-  groupMode?: "project" | "status";
+  groupMode?: SidebarGroupMode;
   pinnedCollapsed?: boolean;
   recentlyDoneSince?: number | null;
 }) {
@@ -89,6 +96,7 @@ function projectionInput(options?: {
     collapsedWorkspaceGroupKeys: new Set<string>(),
     t: i18n.t,
     recentlyDoneSince: options?.recentlyDoneSince ?? null,
+    inboxSortKeys: EMPTY_INBOX_SORT_KEYS,
   };
 }
 
@@ -96,7 +104,7 @@ function projectionInput(options?: {
  * Two projects, one workspace each, both labelled — so every grouping mode puts rows from more
  * than one project on screen, and a mode that asked for fewer icons than it renders would show it.
  */
-function twoProjectInput(groupMode: "project" | "status") {
+function twoProjectInput(groupMode: SidebarGroupMode) {
   const first = makeWorkspace("first", "running", ["Urgent"], "project");
   const second = makeWorkspace("second", "needs_input", ["Backend"], "other-project");
   return {
@@ -117,7 +125,7 @@ function twoProjectInput(groupMode: "project" | "status") {
 describe("buildSidebarProjection", () => {
   // The rule that outlived the bug it was written for: a project icon is fetched per project, so
   // whatever a mode groups by, the rows it produces can only reference projects already covered.
-  for (const groupMode of ["project", "status"] as const) {
+  for (const groupMode of ["project", "status", "inbox"] as const) {
     it(`covers every row ${groupMode} grouping renders with a project icon target`, () => {
       const projection = buildSidebarProjection(twoProjectInput(groupMode));
       const covered = new Set(projection.projectIconTargets.map((target) => target.projectViewKey));
@@ -176,5 +184,57 @@ describe("buildSidebarProjection", () => {
     expect(projection.shortcutModel.shortcutTargets).toEqual([
       { serverId: "srv", workspaceId: "unpinned" },
     ]);
+  });
+
+  it("folds the inbox Working and Settled groups by default and skips their rows in the shortcuts", () => {
+    const settled = makeWorkspace("settled", "done");
+    settled.entry.hasOpenAgents = false;
+    const working = makeWorkspace("working", "running");
+    const input = projectionInput({ groupMode: "inbox" });
+    const workspaceEntriesByKey = new Map(input.workspaceEntriesByKey);
+    workspaceEntriesByKey.set(settled.entry.workspaceKey, settled.entry);
+    workspaceEntriesByKey.set(working.entry.workspaceKey, working.entry);
+
+    const folded = buildSidebarProjection({ ...input, workspaceEntriesByKey });
+    expect(folded.workspaceGroups.map((group) => group.key)).toEqual([
+      "inbox:done",
+      "inbox:running",
+      "inbox:settled",
+    ]);
+    const settledGroup = folded.workspaceGroups.find((group) => group.key === "inbox:settled");
+    expect(settledGroup).toMatchObject({ quiet: true, header: { kind: "minimal" }, docked: true });
+    expect(folded.shortcutModel.shortcutTargets).toEqual([
+      { serverId: "srv", workspaceId: "pinned" },
+      { serverId: "srv", workspaceId: "unpinned" },
+    ]);
+
+    // The collapsed set holds a folded-by-default group's key while it is open.
+    const opened = buildSidebarProjection({
+      ...input,
+      workspaceEntriesByKey,
+      collapsedWorkspaceGroupKeys: new Set(["inbox:settled"]),
+    });
+    expect(opened.shortcutModel.shortcutTargets).toContainEqual({
+      serverId: "srv",
+      workspaceId: "settled",
+    });
+  });
+
+  it("draws inbox Done bare, so it can never be folded away", () => {
+    const done = makeWorkspace("done", "done");
+    const input = projectionInput({ groupMode: "inbox" });
+    const projection = buildSidebarProjection({
+      ...input,
+      workspaceEntriesByKey: new Map([[done.entry.workspaceKey, done.entry]]),
+      collapsedWorkspaceGroupKeys: new Set(["inbox:done"]),
+    });
+    expect(projection.workspaceGroups[0]).toMatchObject({
+      key: "inbox:done",
+      header: { kind: "none" },
+    });
+    expect(projection.shortcutModel.shortcutTargets).toContainEqual({
+      serverId: "srv",
+      workspaceId: "done",
+    });
   });
 });

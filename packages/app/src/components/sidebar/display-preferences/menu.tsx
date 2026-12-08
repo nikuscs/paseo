@@ -19,12 +19,14 @@ import Clock from "lucide-react-native/icons/clock";
 import Diff from "lucide-react-native/icons/diff";
 import EyeOff from "lucide-react-native/icons/eye-off";
 import Folder from "lucide-react-native/icons/folder";
+import Inbox from "lucide-react-native/icons/inbox";
 import GitBranch from "lucide-react-native/icons/git-branch";
 import GitPullRequest from "lucide-react-native/icons/git-pull-request";
 import Globe from "lucide-react-native/icons/globe";
 import GripVertical from "lucide-react-native/icons/grip-vertical";
 import Hourglass from "lucide-react-native/icons/hourglass";
 import MessageSquare from "lucide-react-native/icons/message-square";
+import MessageSquareText from "lucide-react-native/icons/message-square-text";
 import Rows2 from "lucide-react-native/icons/rows-2";
 import Rows3 from "lucide-react-native/icons/rows-3";
 import Rows4 from "lucide-react-native/icons/rows-4";
@@ -45,6 +47,7 @@ import { HostMenuItem } from "@/components/hosts/host-menu-item";
 import { isWeb } from "@/constants/platform";
 import { useHosts } from "@/runtime/host-runtime";
 import { useSidebarModel } from "@/components/sidebar/sidebar-model";
+import { SIDEBAR_DOCKED_GROUP_KEYS } from "@/components/sidebar/sidebar-labels";
 import { useSidebarCollapsedSectionsStore } from "@/stores/sidebar-collapsed-sections-store";
 import { ProjectIconView } from "@/components/project-icon-view";
 import { useProjectIcons } from "@/projects/icons";
@@ -105,6 +108,7 @@ type OptionIcon = ComponentType<{
 const GROUPING_ICONS: Record<SidebarGroupMode, OptionIcon> = {
   project: withUnistyles(Folder),
   status: withUnistyles(CircleDashed),
+  inbox: withUnistyles(Inbox),
 };
 
 const SORT_ICONS: Record<SidebarWorkspaceSort, OptionIcon> = {
@@ -113,6 +117,7 @@ const SORT_ICONS: Record<SidebarWorkspaceSort, OptionIcon> = {
   activity: withUnistyles(Clock),
   created: withUnistyles(CalendarPlus),
   lastPrompt: withUnistyles(MessageSquare),
+  ownMessage: withUnistyles(MessageSquareText),
 };
 
 const TITLE_SOURCE_ICONS: Record<WorkspaceTitleSource, OptionIcon> = {
@@ -157,7 +162,7 @@ const ROW_DENSITY_LABEL_KEYS: Record<SidebarRowDensity, string> = {
   dense: "sidebar.display.density.dense",
 };
 
-const GROUPING_MODES: readonly SidebarGroupMode[] = ["project", "status"];
+const GROUPING_MODES: readonly SidebarGroupMode[] = ["project", "status", "inbox"];
 // The client sorts work on any host. The host sorts need its sort times, so they sit under a
 // separator and turn into an update notice when a host is too old.
 const CLIENT_SORTS: readonly SidebarWorkspaceSort[] = ["manual", "name", "activity"];
@@ -168,6 +173,7 @@ const TRAILING_CHOICES: readonly SidebarTrailingChoice[] = ["diff", "timestamp"]
 const GROUPING_LABEL_KEYS: Record<SidebarGroupMode, string> = {
   project: "sidebar.display.grouping.project",
   status: "sidebar.display.grouping.status",
+  inbox: "sidebar.display.grouping.inbox",
 };
 
 const SORT_LABEL_KEYS: Record<SidebarWorkspaceSort, string> = {
@@ -176,6 +182,7 @@ const SORT_LABEL_KEYS: Record<SidebarWorkspaceSort, string> = {
   activity: "sidebar.display.sort.activity",
   created: "sidebar.display.sort.created",
   lastPrompt: "sidebar.display.sort.lastPrompt",
+  ownMessage: "sidebar.display.sort.ownMessage",
 };
 
 const TITLE_SOURCE_LABEL_KEYS: Record<WorkspaceTitleSource, string> = {
@@ -226,19 +233,33 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
   const hosts = useHosts();
   // `allProjects`, never `projects`: the model's `projects` is already filtered, so a picker fed
   // from it would lose the row that undoes the filter as soon as the filter narrowed to one.
-  const { allProjects, resolvedProjectFilters, workspaceSortSupported, workspaceGroups } =
-    useSidebarModel();
+  const {
+    allProjects,
+    resolvedProjectFilters,
+    workspaceSortSupported,
+    ownMessageSortSupported,
+    workspaceGroups,
+  } = useSidebarModel();
   const collapseAllSections = useSidebarCollapsedSectionsStore(
     (state) => state.collapseAllSections,
   );
   const expandAllSections = useSidebarCollapsedSectionsStore((state) => state.expandAllSections);
+  // Docked groups come from the fixed list, not the groups on screen: an empty docked group has
+  // no entry there, and another mode's Expand all must still leave them open.
   const collapseAll = useCallback(
     () =>
       collapseAllSections({
         projectKeys: allProjects.map((project) => project.viewKey),
-        workspaceGroupKeys: workspaceGroups.map((group) => group.key),
+        workspaceGroupKeys: workspaceGroups
+          .filter((group) => !group.docked && group.header.kind !== "none")
+          .map((group) => group.key),
+        collapsedByDefaultGroupKeys: SIDEBAR_DOCKED_GROUP_KEYS,
       }),
     [allProjects, collapseAllSections, workspaceGroups],
+  );
+  const expandAll = useCallback(
+    () => expandAllSections(SIDEBAR_DOCKED_GROUP_KEYS),
+    [expandAllSections],
   );
   const { labels } = useWorkspaceLabelProjection();
   const [managerOpen, setManagerOpen] = useState(false);
@@ -254,15 +275,17 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
   );
 
   const showHostFilter = hosts.length > 1;
-  // Grouping picks which of the next two rows there is anything to decide. Project mode is the
-  // only one that orders a flat list, and status mode is the only one that draws status groups,
-  // so each row would otherwise configure something the sidebar is not showing.
-  const showSorting = preferences.grouping === "project";
+  // Grouping picks which of the next two rows there is anything to decide. Status mode orders its
+  // rows by when they changed state, so only project and inbox mode take a sort, and status mode
+  // is the only one that draws the Recently done group.
+  const showSorting = preferences.grouping !== "status";
   const showRecentlyDone = preferences.grouping === "status";
-  const sortLabel =
-    workspaceSortSupported || !HOST_SORTS.includes(preferences.workspaceSort)
-      ? t(SORT_LABEL_KEYS[preferences.workspaceSort])
-      : t("sidebar.display.sort.updateHost");
+  const sortLabel = resolveSortLabel({
+    sort: preferences.workspaceSort,
+    workspaceSortSupported,
+    ownMessageSortSupported,
+    t,
+  });
   // One project is the whole sidebar, so filtering to it is a no-op with a menu row attached.
   const showProjectFilter = allProjects.length > 1;
   // Nothing to filter by means no row at all. The active-filter half is not redundant: the merged
@@ -340,7 +363,11 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
         id: "sort",
         title: t("sidebar.display.sort.label"),
         content: (
-          <SortPage preferences={preferences} automaticSortSupported={workspaceSortSupported} />
+          <SortPage
+            preferences={preferences}
+            automaticSortSupported={workspaceSortSupported}
+            ownMessageSortSupported={ownMessageSortSupported}
+          />
         ),
       });
     }
@@ -385,6 +412,7 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
     t,
     preferences,
     workspaceSortSupported,
+    ownMessageSortSupported,
     hosts,
     showHostFilter,
     showProjectFilter,
@@ -520,7 +548,7 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
           <MenuItem onSelect={collapseAll} testID="sidebar-display-collapse-all">
             {t("sidebar.display.collapseAll")}
           </MenuItem>
-          <MenuItem onSelect={expandAllSections} testID="sidebar-display-expand-all">
+          <MenuItem onSelect={expandAll} testID="sidebar-display-expand-all">
             {t("sidebar.display.expandAll")}
           </MenuItem>
         </MenuSurface>
@@ -530,12 +558,30 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
   );
 }
 
+/** The current sort's name, or the update notice when a host cannot sort that way yet. */
+function resolveSortLabel(input: {
+  sort: SidebarWorkspaceSort;
+  workspaceSortSupported: boolean;
+  ownMessageSortSupported: boolean;
+  t: (key: string) => string;
+}): string {
+  if (input.sort === "ownMessage" && !input.ownMessageSortSupported) {
+    return input.t("sidebar.display.sort.ownMessageUpdateHost");
+  }
+  if (HOST_SORTS.includes(input.sort) && !input.workspaceSortSupported) {
+    return input.t("sidebar.display.sort.updateHost");
+  }
+  return input.t(SORT_LABEL_KEYS[input.sort]);
+}
+
 function SortPage({
   preferences,
   automaticSortSupported,
+  ownMessageSortSupported,
 }: {
   preferences: Preferences;
   automaticSortSupported: boolean;
+  ownMessageSortSupported: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const renderOption = (sort: SidebarWorkspaceSort) => (
@@ -558,6 +604,11 @@ function SortPage({
       ) : (
         <MenuItem disabled>{t("sidebar.display.sort.updateHost")}</MenuItem>
       )}
+      {ownMessageSortSupported ? renderOption("ownMessage") : null}
+      {/* One update notice is enough when the host has neither kind of sort time. */}
+      {automaticSortSupported && !ownMessageSortSupported ? (
+        <MenuItem disabled>{t("sidebar.display.sort.ownMessageUpdateHost")}</MenuItem>
+      ) : null}
     </>
   );
 }

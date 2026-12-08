@@ -14,3 +14,4 @@ export {
   useWorkspaceArchiveUndoRestoringAgent,
   useWorkspaceArchiveUndoRunning,
 } from "./internal/use-workspace-archive-undo-running";
+export { WorkspaceArchivedToast } from "./internal/workspace-archived-toast";

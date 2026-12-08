@@ -343,6 +343,8 @@ const StoredWorkspaceSchema = z.strictObject({
   // Require both keys: a cursor without these values would preserve the wrong sort on reconnect.
   createdAt: IsoDateSchema.nullable(),
   lastUserMessageAt: IsoDateSchema.nullable(),
+  // Optional so caches written before the field still load.
+  lastUserAuthoredMessageAt: IsoDateSchema.nullable().optional(),
   id: z.string(),
   projectId: z.string(),
   projectDisplayName: z.string(),
@@ -848,6 +850,7 @@ function serializeWorkspace(workspace: WorkspaceDescriptor): StoredWorkspace {
     parentWorkspaceId: workspace.parentWorkspaceId,
     createdAt: workspace.createdAt?.toISOString() ?? null,
     lastUserMessageAt: workspace.lastUserMessageAt?.toISOString() ?? null,
+    lastUserAuthoredMessageAt: workspace.lastUserAuthoredMessageAt?.toISOString() ?? null,
     id: workspace.id,
     projectId: workspace.projectId,
     projectDisplayName: workspace.projectDisplayName,

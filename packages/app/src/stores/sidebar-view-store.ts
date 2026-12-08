@@ -6,18 +6,26 @@ import { z } from "zod";
 import { workspaceLabelKey } from "@getpaseo/protocol/workspace-labels";
 import { createValidatedPersistStorage } from "@/storage/validated-persist-storage";
 
-export type SidebarGroupMode = "project" | "status";
+/**
+ * "inbox" is the triage view: what needs you on top, finished work below it, running work docked
+ * at the bottom and workspaces without open agents settled out of the way.
+ */
+export type SidebarGroupMode = "project" | "status" | "inbox";
 
 /**
  * How project grouping orders the sidebar. The host structure sorts (`WorkspaceSort`) order
- * workspaces inside their project and leave projects in the drag order. "name" and "activity"
- * reorder projects and workspaces in the sidebar model, on top of the manual structure, because
- * they need the displayed title and agent activity that only the sidebar entries carry.
+ * workspaces inside their project and leave projects in the drag order. "name", "activity" and
+ * "ownMessage" reorder projects and workspaces in the sidebar model, on top of the manual
+ * structure, because they need fields that only the sidebar entries carry.
+ *
+ * "ownMessage" is this fork's sort: the newest message you sent, ignoring agents and schedules.
+ * Upstream's "lastPrompt" counts every sender and stays as upstream defines it.
  */
-export type SidebarWorkspaceSort = WorkspaceSort | "name" | "activity";
+export type SidebarModelSort = "name" | "activity" | "ownMessage";
+export type SidebarWorkspaceSort = WorkspaceSort | SidebarModelSort;
 
-export function isSidebarModelSort(sort: SidebarWorkspaceSort): sort is "name" | "activity" {
-  return sort === "name" || sort === "activity";
+export function isSidebarModelSort(sort: SidebarWorkspaceSort): sort is SidebarModelSort {
+  return sort === "name" || sort === "activity" || sort === "ownMessage";
 }
 
 const SIDEBAR_VIEW_STORAGE_KEY = "sidebar-view";
@@ -99,12 +107,14 @@ interface SidebarViewPersistedState {
   labelFilter: SidebarLabelFilter;
 }
 
-const PersistedSidebarGroupModeSchema = z.enum(["project", "status", "label"]);
+const PersistedSidebarGroupModeSchema = z.enum(["project", "status", "inbox", "label"]);
 const SidebarLabelFilterSchema = z.object({
   labels: z.array(z.string()),
 });
 const SidebarViewPersistedStateSchema = z.strictObject({
-  workspaceSort: z.enum(["manual", "created", "lastPrompt", "name", "activity"]).optional(),
+  workspaceSort: z
+    .enum(["manual", "created", "lastPrompt", "name", "activity", "ownMessage"])
+    .optional(),
   showBackground: z.boolean().optional(),
   groupMode: PersistedSidebarGroupModeSchema.optional(),
   // Earlier builds of this sort kept name/activity in a second field; read only to migrate it.
@@ -170,7 +180,8 @@ export function migrateSidebarViewState(persistedState: unknown): SidebarViewPer
 
   return {
     showBackground: state.showBackground ?? false,
-    groupMode: state.groupMode === "status" ? "status" : "project",
+    groupMode:
+      state.groupMode === "status" || state.groupMode === "inbox" ? state.groupMode : "project",
     workspaceSort: readWorkspaceSort(state),
     hostFilters: readHostFilters(state),
     projectFilters: state.projectFilters ?? [],

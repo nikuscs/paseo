@@ -16,7 +16,9 @@ import {
   isSidebarModelSort,
   useSidebarViewStore,
   type SidebarGroupMode,
+  type SidebarWorkspaceSort,
 } from "@/stores/sidebar-view-store";
+import type { InboxSortKeys } from "@/hooks/sidebar-inbox-view-model";
 import { useSidebarOrderStore } from "@/stores/sidebar-order-store";
 import type { SidebarShortcutModel } from "@/utils/sidebar-shortcuts";
 import { resolveRecentlyDoneTickMs } from "./display-preferences/recently-done";
@@ -53,6 +55,27 @@ interface SidebarModel extends SidebarWorkspacesListResult {
 }
 
 const SidebarModelContext = createContext<SidebarModel | null>(null);
+
+const EMPTY_INBOX_SORT_KEYS: InboxSortKeys = {
+  sort: "manual",
+  labelByKey: new Map(),
+  manualIndexByKey: new Map(),
+};
+
+/** The time a sort that moves projects orders by; null for sorts that read no time here. */
+function sidebarSortTime(
+  sort: SidebarWorkspaceSort,
+): ((entry: SidebarWorkspaceEntry) => Date | null | undefined) | null {
+  switch (sort) {
+    case "activity":
+      return (entry) => entry.activityAt;
+    // Until you send something, a workspace counts from its creation, as T3 does.
+    case "ownMessage":
+      return (entry) => entry.lastOwnMessageAt ?? entry.createdAt;
+    default:
+      return null;
+  }
+}
 
 export function SidebarModelProvider({
   active,
@@ -162,23 +185,46 @@ export function SidebarModelProvider({
     list.projects,
     visibleWorkspaceKeys,
   ]);
-  const sortedProjects = useMemo(() => {
-    const labelByKey = new Map<string, string>();
-    const activityByKey = new Map<string, number>();
+  // Only the active sort's keys are built; the other sorts read none of them.
+  const labelByKey = useMemo(() => {
+    const labels = new Map<string, string>();
+    if (workspaceSort !== "name") return labels;
     for (const [workspaceKey, entry] of filteredWorkspaceEntriesByKey) {
-      labelByKey.set(
+      labels.set(
         workspaceKey,
         resolveSidebarWorkspacePrimaryLabel({ workspace: entry, workspaceTitleSource }),
       );
-      activityByKey.set(workspaceKey, entry.activityAt?.getTime() ?? 0);
+    }
+    return labels;
+  }, [filteredWorkspaceEntriesByKey, workspaceSort, workspaceTitleSource]);
+  const sortedProjects = useMemo(() => {
+    const timeByKey = new Map<string, number>();
+    const timeOf = sidebarSortTime(workspaceSort);
+    if (timeOf) {
+      for (const [workspaceKey, entry] of filteredWorkspaceEntriesByKey) {
+        // A pinned workspace shows in Pinned, not under its project, so it cannot move it.
+        if (!entry.pinnedAt) timeByKey.set(workspaceKey, timeOf(entry)?.getTime() ?? 0);
+      }
     }
     return sortSidebarProjects({
       projects: filteredProjects,
       workspaceSort,
       labelByKey,
-      activityByKey,
+      timeByKey,
     });
-  }, [filteredProjects, workspaceSort, filteredWorkspaceEntriesByKey, workspaceTitleSource]);
+  }, [filteredProjects, workspaceSort, filteredWorkspaceEntriesByKey, labelByKey]);
+  const inboxSortKeys = useMemo(() => {
+    if (groupMode !== "inbox") return EMPTY_INBOX_SORT_KEYS;
+    const manualIndexByKey = new Map<string, number>();
+    if (workspaceSort === "manual") {
+      for (const project of sortedProjects) {
+        for (const workspace of project.workspaces) {
+          manualIndexByKey.set(workspace.workspaceKey, manualIndexByKey.size);
+        }
+      }
+    }
+    return { sort: workspaceSort, labelByKey, manualIndexByKey };
+  }, [groupMode, labelByKey, sortedProjects, workspaceSort]);
   const pinnedKeys = usePinnedSidebarKeys(sortedProjects);
   // Only status mode draws the group, so project mode schedules no timer and re-groups nothing.
   const windowMs = sidebarRecentlyDoneWindowMinutes * 60_000;
@@ -195,6 +241,7 @@ export function SidebarModelProvider({
       projectNamesByViewKey: list.projectNamesByViewKey,
       groupMode,
       recentlyDoneSince,
+      inboxSortKeys,
       pinnedCollapsed,
       collapsedProjectKeys,
       collapsedWorkspaceGroupKeys,
@@ -204,6 +251,7 @@ export function SidebarModelProvider({
       collapsedProjectKeys,
       collapsedWorkspaceGroupKeys,
       groupMode,
+      inboxSortKeys,
       list.projectNamesByViewKey,
       sortedProjects,
       pinnedCollapsed,

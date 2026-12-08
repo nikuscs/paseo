@@ -10,10 +10,13 @@ export function WorkspaceArchivedToast({
   count = 1,
   message: customMessage,
   onUndo,
+  showUndoShortcut = true,
 }: {
   count?: number;
   message?: string;
   onUndo: () => void;
+  /** The badge names the workspace-archive undo shortcut; other undos leave it off. */
+  showUndoShortcut?: boolean;
 }) {
   const { t } = useTranslation();
   const undoKeys = useShortcutKeys("paseo/workspace.archive.undo");
@@ -36,7 +39,7 @@ export function WorkspaceArchivedToast({
         size="sm"
         onPress={onUndo}
         testID="workspace-archived-toast-undo"
-        trailing={undoShortcut}
+        trailing={showUndoShortcut ? undoShortcut : null}
         style={styles.undo}
       >
         {t("sidebar.workspace.toasts.undoArchive")}

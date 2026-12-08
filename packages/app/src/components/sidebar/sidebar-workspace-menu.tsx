@@ -46,6 +46,10 @@ import {
 } from "@/components/ui/context-menu";
 import { Shortcut } from "@/components/ui/shortcut";
 import { OpenInFileManagerMenuItem } from "@/workspace/open-in-file-manager/menu-item";
+import {
+  useArchiveWorkspaceAgents,
+  useHasArchivableWorkspaceAgents,
+} from "@/workspace/archive-workspace-agents";
 import { resolveSidebarWorkspaceAccessibilityLabel } from "@/components/sidebar/sidebar-workspace-title";
 import { bySizing } from "@/components/ui/control-geometry";
 import {
@@ -208,6 +212,12 @@ function SidebarWorkspaceMenuItems({
     () => <ThemedTag size={14} uniProps={foregroundMutedColorMapping} />,
     [],
   );
+  const hasArchivableAgents = useHasArchivableWorkspaceAgents(serverId, workspaceId);
+  const archiveWorkspaceAgents = useArchiveWorkspaceAgents();
+  const handleArchiveAgents = useCallback(() => {
+    if (!serverId || !workspaceId) return;
+    void archiveWorkspaceAgents({ serverId, workspaceId });
+  }, [archiveWorkspaceAgents, serverId, workspaceId]);
   const addToChat = useAddToChat(useActiveWorkspaceSelection());
   const handleAddToChat = useCallback(() => {
     if (!serverId || !workspaceId) return;
@@ -313,6 +323,16 @@ function SidebarWorkspaceMenuItems({
           onSelect={onSelectWorkspace}
         >
           {t("sidebar.workspace.actions.select")}
+        </WorkspaceMenuItem>
+      ) : null}
+      {hasArchivableAgents ? (
+        <WorkspaceMenuItem
+          surface={surface}
+          testID={`sidebar-workspace-menu-archive-agents-${workspaceKey}`}
+          leading={archiveLeadingIcon}
+          onSelect={handleArchiveAgents}
+        >
+          {t("sidebar.workspace.actions.archiveAgents")}
         </WorkspaceMenuItem>
       ) : null}
       {onArchive ? (

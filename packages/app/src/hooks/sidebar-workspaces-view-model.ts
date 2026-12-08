@@ -41,6 +41,16 @@ export interface SidebarStatusWorkspacePlacement extends SidebarWorkspacePlaceme
 
 export interface SidebarWorkspaceEntry extends SidebarStatusWorkspacePlacement {
   activityAt?: Date | null;
+  /** The host's time for the newest prompt sent to any agent in the workspace, by anyone. */
+  lastPromptAt?: Date | null;
+  /** The newest message the user sent here; agents and schedules leave it alone. */
+  lastOwnMessageAt?: Date | null;
+  createdAt?: Date | null;
+  /**
+   * Whether the workspace has an open (unarchived, foreground) agent. Null until the host's agent
+   * list has loaded, so a cold start never reads every workspace as empty.
+   */
+  hasOpenAgents?: boolean | null;
   workspaceDirectory: string;
   workspaceDirectoryLabel: string;
   // Raw user-set title (null when the name is derived from branch/directory).
@@ -78,11 +88,28 @@ export interface SidebarWorkspaceSession {
   serverId: string;
   workspaces: Map<string, WorkspaceDescriptor>;
   workspaceAgentActivity: Map<string, WorkspaceAgentActivity>;
+  /** The host's open agents are known, so a workspace without one really has none. */
+  isAgentListKnown?: boolean;
 }
 
 interface SidebarWorkspaceSessionSource {
   workspaces: Map<string, WorkspaceDescriptor>;
   workspaceAgentActivity: Map<string, WorkspaceAgentActivity>;
+  agents?: ReadonlyMap<string, unknown>;
+  hasHydratedAgents?: boolean;
+  hasRestoredCachedDirectory?: boolean;
+}
+
+/**
+ * The live agent list settles it; before that, a restored cache that held agents is as good, so a
+ * cold start or an offline host keeps its settled rows settled instead of flashing them in the
+ * main list. An empty cache proves nothing: the agents may simply not have arrived yet.
+ */
+function isAgentListKnown(session: SidebarWorkspaceSessionSource): boolean {
+  return (
+    session.hasHydratedAgents === true ||
+    (session.hasRestoredCachedDirectory === true && (session.agents?.size ?? 0) > 0)
+  );
 }
 
 export function selectSidebarWorkspaceSessions(
@@ -99,6 +126,7 @@ export function selectSidebarWorkspaceSessions(
       serverId,
       workspaces: session.workspaces,
       workspaceAgentActivity: session.workspaceAgentActivity,
+      isAgentListKnown: isAgentListKnown(session),
     });
   }
   return selected;
@@ -119,7 +147,8 @@ export function areSidebarWorkspaceSessionsEqual(
       !rightSession ||
       leftSession.serverId !== rightSession.serverId ||
       leftSession.workspaces !== rightSession.workspaces ||
-      leftSession.workspaceAgentActivity !== rightSession.workspaceAgentActivity
+      leftSession.workspaceAgentActivity !== rightSession.workspaceAgentActivity ||
+      leftSession.isAgentListKnown !== rightSession.isAgentListKnown
     ) {
       return false;
     }
@@ -157,12 +186,22 @@ function resolveWorkspaceActivityAt(
   return latest;
 }
 
+/** An open agent is proof on its own; its absence counts only once the agent list is known. */
+function resolveHasOpenAgents(
+  agentActivity: WorkspaceAgentActivity | undefined,
+  agentListKnown: boolean | undefined,
+): boolean | null {
+  if (agentActivity !== undefined) return true;
+  return agentListKnown ? false : null;
+}
+
 export function createSidebarWorkspaceEntry(input: {
   serverId: string;
   workspace: WorkspaceDescriptor;
   projectViewKey?: string;
   pendingCreateAttempts?: Record<string, PendingCreateAttempt>;
   workspaceAgentActivity?: ReadonlyMap<string, WorkspaceAgentActivity>;
+  isAgentListKnown?: boolean;
 }): SidebarWorkspaceEntry {
   const projectViewKey = input.projectViewKey ?? input.workspace.projectId;
   const effectiveStatus = deriveEffectiveWorkspaceStatus(input);
@@ -188,6 +227,11 @@ export function createSidebarWorkspaceEntry(input: {
     statusBucket: effectiveStatus.status,
     statusEnteredAt: effectiveStatus.enteredAt,
     activityAt: resolveWorkspaceActivityAt(input.workspace, agentActivity),
+    lastPromptAt: input.workspace.lastUserMessageAt,
+    lastOwnMessageAt: input.workspace.lastUserAuthoredMessageAt ?? null,
+    createdAt: input.workspace.createdAt,
+    // The activity index holds one entry per workspace with an open root agent.
+    hasOpenAgents: resolveHasOpenAgents(agentActivity, input.isAgentListKnown),
     archivingAt: input.workspace.archivingAt,
     diffStat: input.workspace.diffStat,
     prHint: selectPrHintFromStatus(
@@ -393,6 +437,7 @@ export function buildSidebarWorkspaceEntries(input: {
       projectViewKey: placement.projectViewKey,
       pendingCreateAttempts: input.pendingCreateAttempts,
       workspaceAgentActivity: session.workspaceAgentActivity,
+      isAgentListKnown: session.isAgentListKnown,
     });
     const previousEntry = input.previousEntries?.get(placement.workspaceKey);
     const nextEntry =
@@ -605,12 +650,17 @@ function compareByName(a: string, b: string): number {
 // stays pure and orders by what the row actually renders:
 // - "name": the displayed workspace label (branch name or title), then project name.
 // - "activity": the effective, agent-activity-aware status timestamp (the signal status mode uses).
+// - "ownMessage": the newest message you sent (creation time until you send one), newest first,
+//   moving projects too.
 // - "manual": returned unchanged (already in the persisted order).
+//
+// "activity" and "ownMessage" read `timeByKey`; ties keep the incoming (manual) order, which the
+// structure already made deterministic.
 export function sortSidebarProjects(input: {
   projects: SidebarProjectEntry[];
   workspaceSort: SidebarWorkspaceSort;
   labelByKey: ReadonlyMap<string, string>;
-  activityByKey: ReadonlyMap<string, number>;
+  timeByKey: ReadonlyMap<string, number>;
 }): SidebarProjectEntry[] {
   if (!isSidebarModelSort(input.workspaceSort) || input.projects.length === 0) {
     return input.projects;
@@ -630,20 +680,33 @@ export function sortSidebarProjects(input: {
       .sort((a, b) => compareByName(a.projectName, b.projectName));
   }
 
-  const activityOf = (workspaceKey: string): number => input.activityByKey.get(workspaceKey) ?? 0;
-  return input.projects
+  const timeOf = (workspaceKey: string): number => input.timeByKey.get(workspaceKey) ?? 0;
+  return orderProjectsByLatest(
+    input.projects.map((project) => ({
+      ...project,
+      workspaces: [...project.workspaces].sort(
+        (a, b) => timeOf(b.workspaceKey) - timeOf(a.workspaceKey),
+      ),
+    })),
+    timeOf,
+  );
+}
+
+/** Newest workspace first across projects; ties keep the incoming order. */
+function orderProjectsByLatest(
+  projects: SidebarProjectEntry[],
+  timeOf: (workspaceKey: string) => number | undefined,
+): SidebarProjectEntry[] {
+  return projects
     .map((project, index) => {
-      const workspaces = [...project.workspaces].sort(
-        (a, b) => activityOf(b.workspaceKey) - activityOf(a.workspaceKey),
-      );
       let latest = 0;
-      for (const workspace of workspaces) {
-        const value = activityOf(workspace.workspaceKey);
+      for (const workspace of project.workspaces) {
+        const value = timeOf(workspace.workspaceKey) ?? 0;
         if (value > latest) {
           latest = value;
         }
       }
-      return { project: { ...project, workspaces }, latest, index };
+      return { project, latest, index };
     })
     .sort((a, b) => b.latest - a.latest || a.index - b.index)
     .map((entry) => entry.project);

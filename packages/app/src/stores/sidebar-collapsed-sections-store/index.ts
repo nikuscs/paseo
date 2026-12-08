@@ -23,7 +23,7 @@ interface SidebarCollapsedSectionsState extends CollapsedProjectsState {
   toggleWorkspaceGroupCollapsed: (workspaceGroupKey: string) => void;
   togglePinnedCollapsed: () => void;
   collapseAllSections: (sections: SidebarSectionKeys) => void;
-  expandAllSections: () => void;
+  expandAllSections: (collapsedByDefaultGroupKeys?: readonly string[]) => void;
 }
 
 export const useSidebarCollapsedSectionsStore = create<SidebarCollapsedSectionsState>()(
@@ -40,7 +40,8 @@ export const useSidebarCollapsedSectionsStore = create<SidebarCollapsedSectionsS
         set((state) => toggleWorkspaceGroupCollapsed(state, workspaceGroupKey)),
       togglePinnedCollapsed: () => set((state) => togglePinnedCollapsed(state)),
       collapseAllSections: (sections) => set((state) => collapseAllSections(state, sections)),
-      expandAllSections: () => set((state) => expandAllSections(state)),
+      expandAllSections: (collapsedByDefaultGroupKeys) =>
+        set((state) => expandAllSections(state, collapsedByDefaultGroupKeys)),
     }),
     {
       name: "sidebar-collapsed-sections",

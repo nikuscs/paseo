@@ -107,7 +107,11 @@ import { ProjectLeadingVisual } from "@/components/sidebar/project-leading-visua
 import { useToast } from "@/contexts/toast-context";
 import { SidebarToastClearance } from "@/components/sidebar/sidebar-toast-region";
 import { getForgePresentation, normalizeForge } from "@/git/forge";
-import { hasVisibleOrderChanged, mergeWithRemainder } from "@/utils/sidebar-reorder";
+import {
+  hasVisibleOrderChanged,
+  mergeIntoVisibleSlots,
+  mergeWithRemainder,
+} from "@/utils/sidebar-reorder";
 import { confirmDialog } from "@/utils/confirm-dialog";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
 import { SidebarStatusWorkspaceList } from "@/components/sidebar/sidebar-status-list";
@@ -116,7 +120,10 @@ import {
   SidebarWorkspaceContextMenu,
   SidebarWorkspaceMenu,
 } from "@/components/sidebar/sidebar-workspace-menu";
-import { useLongPressDragInteraction } from "@/components/sidebar/use-long-press-drag-interaction";
+import {
+  SIDEBAR_DRAG_HOLD_MS,
+  useLongPressDragInteraction,
+} from "@/components/sidebar/use-long-press-drag-interaction";
 import { SidebarSectionHeader } from "@/components/sidebar/sidebar-section-header";
 import { SidebarGroupToggleRow } from "@/components/sidebar/sidebar-group-toggle-row";
 import {
@@ -1692,16 +1699,14 @@ function ProjectBlock({
     () => createWorkspaceVisibilityPolicy<SidebarWorkspacePlacement>(workspaceEntriesByKey),
     [workspaceEntriesByKey],
   );
-  const {
-    leadingItem: leadingWorkspace,
-    visibleItems: visibleWorkspaces,
-    canToggle: canToggleWorkspaces,
-  } = useLimitedSidebarGroup({
-    items: project.workspaces,
-    selection: selectionEnabled ? activeWorkspaceSelection : null,
-    expanded: workspacesExpanded,
-    policy: visibilityPolicy,
-  });
+  // Workspace groups keep the open row in place, so there is never a leading row to draw.
+  const { visibleItems: visibleWorkspaces, canToggle: canToggleWorkspaces } =
+    useLimitedSidebarGroup({
+      items: project.workspaces,
+      selection: selectionEnabled ? activeWorkspaceSelection : null,
+      expanded: workspacesExpanded,
+      policy: visibilityPolicy,
+    });
   const activeServerId = activeWorkspaceSelection?.serverId ?? null;
   const activeHostStatus = useHostRuntimeConnectionStatus(activeServerId ?? "");
   const preferredServerId = activeHostStatus === "online" ? activeServerId : null;
@@ -1768,7 +1773,6 @@ function ProjectBlock({
     ],
   );
 
-  const hasLeadingWorkspace = leadingWorkspace !== null;
   const renderWorkspace = useCallback(
     ({
       item,
@@ -1778,7 +1782,7 @@ function ProjectBlock({
       dragHandleProps: workspaceDragHandleProps,
     }: DraggableRenderItemInfo<SidebarWorkspacePlacement>) => {
       return (
-        <SidebarDividedRow follows={!isActive && (index > 0 || hasLeadingWorkspace)}>
+        <SidebarDividedRow follows={!isActive && index > 0}>
           {renderWorkspaceRow(item, {
             drag: workspaceDrag,
             isDragging: isActive,
@@ -1787,7 +1791,7 @@ function ProjectBlock({
         </SidebarDividedRow>
       );
     },
-    [hasLeadingWorkspace, renderWorkspaceRow],
+    [renderWorkspaceRow],
   );
 
   const handleWorkspaceDragEnd = useCallback(
@@ -1864,38 +1868,31 @@ function ProjectBlock({
   let projectChildren = null;
   if (!collapsed) {
     if (project.workspaces.length > 0) {
-      const leadingWorkspaceRow = leadingWorkspace ? renderWorkspaceRow(leadingWorkspace) : null;
       projectChildren = (
         <>
           {manualSort ? (
-            <>
-              {leadingWorkspaceRow}
-              <DraggableList
-                testID={`sidebar-workspace-list-${project.viewKey}`}
-                data={visibleWorkspaces}
-                keyExtractor={workspaceKeyExtractor}
-                renderItem={renderWorkspace}
-                onDragEnd={handleWorkspaceDragEnd}
-                extraData={activeWorkspaceSelectionKey(activeWorkspaceSelection)}
-                scrollEnabled={false}
-                useDragHandle
-                nestable={useNestable}
-                simultaneousGestureRef={parentGestureRef}
-                gestureHostPresented={dragGestureHostActive}
-                containerStyle={styles.workspaceListContainer}
-              />
-            </>
+            <DraggableList
+              testID={`sidebar-workspace-list-${project.viewKey}`}
+              data={visibleWorkspaces}
+              keyExtractor={workspaceKeyExtractor}
+              renderItem={renderWorkspace}
+              onDragEnd={handleWorkspaceDragEnd}
+              extraData={activeWorkspaceSelectionKey(activeWorkspaceSelection)}
+              scrollEnabled={false}
+              useDragHandle
+              dragHoldDelayMs={SIDEBAR_DRAG_HOLD_MS}
+              nestable={useNestable}
+              simultaneousGestureRef={parentGestureRef}
+              gestureHostPresented={dragGestureHostActive}
+              containerStyle={styles.workspaceListContainer}
+            />
           ) : (
             <View
               testID={`sidebar-workspace-list-${project.viewKey}`}
               style={styles.workspaceListContainer}
             >
-              {leadingWorkspaceRow}
               {visibleWorkspaces.map((item, index) => (
-                <SidebarDividedRow
-                  key={item.workspaceKey}
-                  follows={index > 0 || hasLeadingWorkspace}
-                >
+                <SidebarDividedRow key={item.workspaceKey} follows={index > 0}>
                   {renderWorkspaceRow(item)}
                 </SidebarDividedRow>
               ))}
@@ -2367,13 +2364,12 @@ function ProjectModeList({
         if (current.collapsedProjectKeys.has(project.viewKey) || project.workspaces.length === 0) {
           continue;
         }
-        const { leadingItem, visibleItems } = selectSidebarGroupVisibility({
+        const { visibleItems } = selectSidebarGroupVisibility({
           items: project.workspaces,
           selection,
           expanded: current.expandedProjectKeys.has(project.viewKey),
           policy,
         });
-        if (leadingItem) keys.push(leadingItem.workspaceKey);
         for (const item of visibleItems) {
           keys.push(item.workspaceKey);
         }
@@ -2477,9 +2473,10 @@ function ProjectModeList({
         return;
       }
 
+      // Show less can leave hidden rows between visible ones; they keep their slots.
       setWorkspaceOrder(
         projectViewKey,
-        mergeWithRemainder({
+        mergeIntoVisibleSlots({
           currentOrder: currentWorkspaceOrder,
           reorderedVisibleKeys: reorderedWorkspaceKeys,
         }),
@@ -2669,6 +2666,7 @@ function ProjectModeList({
         extraData={activeWorkspaceSelectionKey(activeWorkspaceSelection)}
         scrollEnabled={false}
         useDragHandle
+        dragHoldDelayMs={SIDEBAR_DRAG_HOLD_MS}
         enabled={reorderEnabled}
         nestable={platformIsNative}
         simultaneousGestureRef={parentGestureRef}
@@ -2699,6 +2697,7 @@ function ProjectModeList({
                 extraData={activeWorkspaceSelectionKey(activeWorkspaceSelection)}
                 scrollEnabled={false}
                 useDragHandle
+                dragHoldDelayMs={SIDEBAR_DRAG_HOLD_MS}
                 nestable={platformIsNative}
                 simultaneousGestureRef={parentGestureRef}
                 gestureHostPresented={dragGestureHostActive}
@@ -2863,7 +2862,8 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.surfaceSidebarSelected,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    transform: [{ scale: 1.02 }],
+    // Web's SortableItem wrapper already applies scale(1.02); only scale here on native.
+    ...(platformIsNative ? { transform: [{ scale: 1.02 }] } : null),
     zIndex: 3,
     ...theme.shadow.md,
   },
@@ -3016,7 +3016,8 @@ const styles = StyleSheet.create((theme) => ({
     backgroundColor: theme.colors.surfaceSidebarSelected,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    transform: [{ scale: 1.02 }],
+    // Web's SortableItem wrapper already applies scale(1.02); only scale here on native.
+    ...(platformIsNative ? { transform: [{ scale: 1.02 }] } : null),
     zIndex: 3,
     ...theme.shadow.md,
   },

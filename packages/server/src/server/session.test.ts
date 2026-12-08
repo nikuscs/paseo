@@ -337,7 +337,7 @@ interface SessionForTestOptions {
     getWorkspaceGitMetadata?: ReturnType<typeof vi.fn>;
     getProjectSlug?: ReturnType<typeof vi.fn>;
   };
-  workspaceRegistry?: { get: ReturnType<typeof vi.fn> };
+  workspaceRegistry?: { get: ReturnType<typeof vi.fn>; update?: ReturnType<typeof vi.fn> };
   projectRegistry?: Partial<SessionOptions["projectRegistry"]>;
   terminalManager?: SessionOptions["terminalManager"];
   scriptRuntimeStore?: SessionOptions["scriptRuntimeStore"];
@@ -7824,6 +7824,68 @@ describe("session agent_update and agent_stream ordering", () => {
           activeTurnBehavior: "queue",
         },
       });
+    } finally {
+      await session.cleanup();
+      await agentMessages.close();
+      rmSync(receiptDir, { recursive: true, force: true });
+    }
+  });
+
+  test("records the workspace's last message time for the user's own messages only", async () => {
+    const receiptDir = mkdtempSync(join(tmpdir(), "paseo-own-message-time-"));
+    const agentMessages = createAgentMessageDelivery({
+      store: createMemoryAgentMessageQueueStore(),
+      paseoHome: receiptDir,
+      isRunning: () => true,
+      canSteer: () => true,
+      dispatch: async () => "steered",
+      onError: (error) => {
+        throw error;
+      },
+    });
+    const record = { workspaceId: "ws-1", lastUserAuthoredMessageAt: null as string | null };
+    const update = vi.fn(async (_id: string, updater: (existing: typeof record) => typeof record) =>
+      Object.assign(record, updater(record)),
+    );
+    const messages: SessionOutboundMessage[] = [];
+    const session = createSessionForTest({
+      messages,
+      agentMessages,
+      messageReceipts: new MessageReceipts(receiptDir),
+      paseoHome: receiptDir,
+      workspaceRegistry: { get: vi.fn(), update },
+      agentManager: {
+        getAgent: (id: string) => ({ id, status: "running", config: { title: id } }) as never,
+        waitForAgentClose: async () => {},
+      },
+      agentStorage: {
+        get: async (id: string) =>
+          ({ id, title: id, lastUserMessageAt: null, workspaceId: "ws-1" }) as never,
+      },
+    });
+    session.updateClientCapabilities({ agent_active_turn_behaviors: true });
+
+    try {
+      await session.handleMessage({
+        type: "send_agent_message_request",
+        requestId: "req-agent",
+        agentId: "agent-1",
+        sourceAgentId: "sender-1",
+        text: "From another agent",
+        messageId: "msg-agent",
+      });
+      expect(update).not.toHaveBeenCalled();
+
+      await session.handleMessage({
+        type: "send_agent_message_request",
+        requestId: "req-user",
+        agentId: "agent-1",
+        text: "From the user",
+        messageId: "msg-user",
+        activeTurnBehavior: "queue",
+      });
+      await expect.poll(() => record.lastUserAuthoredMessageAt).toEqual(expect.any(String));
+      expect(update).toHaveBeenCalledTimes(1);
     } finally {
       await session.cleanup();
       await agentMessages.close();

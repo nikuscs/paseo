@@ -133,10 +133,12 @@ export function splitPinnedSidebarGroups(input: {
     unpinnedProjects.push(projectWithoutPinnedWorkspaces(project, pinnedWorkspaceKeySet));
   }
 
-  pinnedChats.sort((a, b) =>
-    (keys.pinnedAtByKey[b.workspaceKey] ?? "").localeCompare(
-      keys.pinnedAtByKey[a.workspaceKey] ?? "",
-    ),
+  // Two pins in the same instant keep a fixed order, not whatever order the sort left them in.
+  pinnedChats.sort(
+    (a, b) =>
+      (keys.pinnedAtByKey[b.workspaceKey] ?? "").localeCompare(
+        keys.pinnedAtByKey[a.workspaceKey] ?? "",
+      ) || a.workspaceKey.localeCompare(b.workspaceKey),
   );
 
   return {

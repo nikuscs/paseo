@@ -4558,6 +4558,8 @@ export const ServerInfoStatusPayloadSchema = z
         frameCodecs: z.array(z.string().min(1)).optional(),
         workspaceSetupObservation: z.boolean().optional(),
         workspaceSortTimes: z.boolean().optional(),
+        // COMPAT(workspaceOwnMessageTimes): added in the nikuscs fork, remove gate after 2027-06-08.
+        workspaceOwnMessageTimes: z.boolean().optional(),
         // COMPAT(canonicalSubmittedPrompts): added in v0.2.6, remove gate after 2027-01-30.
         canonicalSubmittedPrompts: z.boolean().optional(),
         agentMessageProvenance: z.boolean().optional(),
@@ -4952,6 +4954,10 @@ export const WorkspaceDescriptorPayloadSchema = z
     activityAt: z.string().nullable(),
     createdAt: z.string().optional(),
     lastUserMessageAt: z.string().nullable().optional(),
+    // COMPAT(workspaceOwnMessageTimes): added in the nikuscs fork, remove optional after 2027-06-08.
+    // The newest message the user sent from a Paseo client to an agent in this workspace. Messages
+    // from agents, schedules and change-request updates leave it alone. Null until the first one.
+    lastUserAuthoredMessageAt: z.string().nullable().optional(),
     diffStat: z
       .object({
         additions: z.number(),

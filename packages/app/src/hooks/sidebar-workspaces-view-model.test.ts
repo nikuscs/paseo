@@ -13,6 +13,7 @@ import {
   createSidebarWorkspaceEntry,
   deriveProjectStatusBucket,
   deriveSidebarLoadingState,
+  selectSidebarWorkspaceSessions,
   sortSidebarProjects,
   type ProjectStatusSession,
   type SidebarProjectEntry,
@@ -1024,9 +1025,44 @@ describe("sortSidebarProjects", () => {
         projects,
         workspaceSort: "manual",
         labelByKey: NO_LABELS,
-        activityByKey: NO_ACTIVITY,
+        timeByKey: NO_ACTIVITY,
       }),
     ).toBe(projects);
+  });
+
+  it("leaves last prompt to the host, which orders workspaces inside each project only", () => {
+    const projects = [projectEntry("bravo", ["b"]), projectEntry("alpha", ["a"])];
+    expect(
+      sortSidebarProjects({
+        projects,
+        workspaceSort: "lastPrompt",
+        labelByKey: NO_LABELS,
+        timeByKey: NO_ACTIVITY,
+      }),
+    ).toBe(projects);
+  });
+
+  it("moves workspaces and projects by your newest message in own message mode", () => {
+    const projects = [
+      projectEntry("alpha", ["a-old", "a-new"]),
+      projectEntry("bravo", ["b-newest"]),
+      projectEntry("charlie", ["c-none"]),
+    ];
+    const sorted = sortSidebarProjects({
+      projects,
+      workspaceSort: "ownMessage",
+      labelByKey: NO_LABELS,
+      timeByKey: new Map([
+        ["srv:a-old", 100],
+        ["srv:a-new", 200],
+        ["srv:b-newest", 300],
+      ]),
+    });
+    expect(sorted.map((entry) => entry.projectName)).toEqual(["bravo", "alpha", "charlie"]);
+    expect(sorted[1]?.workspaces.map((placementEntry) => placementEntry.name)).toEqual([
+      "a-new",
+      "a-old",
+    ]);
   });
 
   it("sorts by displayed label in name mode", () => {
@@ -1038,7 +1074,7 @@ describe("sortSidebarProjects", () => {
         ["srv:ws-a", "zeta"],
         ["srv:ws-b", "alpha"],
       ]),
-      activityByKey: NO_ACTIVITY,
+      timeByKey: NO_ACTIVITY,
     });
     expect(sorted.map((entry) => entry.projectName)).toEqual(["alpha", "bravo"]);
     expect(sorted[1]?.workspaces.map((entry) => entry.workspaceKey)).toEqual([
@@ -1053,7 +1089,7 @@ describe("sortSidebarProjects", () => {
       projects,
       workspaceSort: "activity",
       labelByKey: NO_LABELS,
-      activityByKey: new Map([
+      timeByKey: new Map([
         ["srv:old-ws", 100],
         ["srv:stale", 200],
         ["srv:fresh", 900],
@@ -1068,7 +1104,7 @@ describe("sortSidebarProjects", () => {
       projects: [projectEntry("first", ["a"]), projectEntry("second", ["b"])],
       workspaceSort: "activity",
       labelByKey: NO_LABELS,
-      activityByKey: new Map([
+      timeByKey: new Map([
         ["srv:a", 42],
         ["srv:b", 42],
       ]),
@@ -1079,7 +1115,7 @@ describe("sortSidebarProjects", () => {
       projects: [projectEntry("p", ["active", "unknown"])],
       workspaceSort: "activity",
       labelByKey: NO_LABELS,
-      activityByKey: new Map([["srv:active", 500]]),
+      timeByKey: new Map([["srv:active", 500]]),
     });
     expect(sorted[0]?.workspaces.map((entry) => entry.name)).toEqual(["active", "unknown"]);
   });
@@ -1111,4 +1147,53 @@ it("prepends newly discovered manual workspaces without dropping filtered saved 
   expect(
     computeSidebarOrderUpdates({ projects, persistedProjectOrder: ["p"] }).workspaceOrders,
   ).toEqual([]);
+});
+
+describe("open agents knowledge", () => {
+  const descriptor = workspaceWithForge(undefined, "https://github.com/acme/app/pull/1");
+  const activity = new Map([
+    [
+      descriptor.id,
+      { agentId: "a", status: "done" as const, enteredAt: null, activityAt: new Date(0) },
+    ],
+  ]);
+
+  it("counts an open agent as proof before the agent list is known", () => {
+    const entry = createSidebarWorkspaceEntry({
+      serverId: "srv",
+      workspace: descriptor,
+      workspaceAgentActivity: activity,
+    });
+    expect(entry.hasOpenAgents).toBe(true);
+  });
+
+  it("calls a workspace empty only once the agent list is known", () => {
+    expect(
+      createSidebarWorkspaceEntry({ serverId: "srv", workspace: descriptor }).hasOpenAgents,
+    ).toBeNull();
+    expect(
+      createSidebarWorkspaceEntry({
+        serverId: "srv",
+        workspace: descriptor,
+        isAgentListKnown: true,
+      }).hasOpenAgents,
+    ).toBe(false);
+  });
+
+  it("trusts a restored cache that held agents, but not an empty one", () => {
+    const base = { workspaces: new Map(), workspaceAgentActivity: new Map() };
+    const [cached, empty, live] = selectSidebarWorkspaceSessions(
+      {
+        cached: { ...base, hasRestoredCachedDirectory: true, agents: new Map([["a", {}]]) },
+        empty: { ...base, hasRestoredCachedDirectory: true, agents: new Map() },
+        live: { ...base, hasHydratedAgents: true, agents: new Map() },
+      },
+      ["cached", "empty", "live"],
+    );
+    expect([cached?.isAgentListKnown, empty?.isAgentListKnown, live?.isAgentListKnown]).toEqual([
+      true,
+      false,
+      true,
+    ]);
+  });
 });

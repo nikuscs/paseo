@@ -33,7 +33,7 @@ function selectionFor(item: SidebarGroupItem): ActiveWorkspaceSelection {
 }
 
 describe("selectSidebarGroupVisibility", () => {
-  it("leads with a hidden open row while keeping the baseline order", () => {
+  it("keeps a hidden open row in its original position", () => {
     const items = rows(Array(9).fill("done"));
     const result = selectSidebarGroupVisibility({
       items,
@@ -42,9 +42,23 @@ describe("selectSidebarGroupVisibility", () => {
       selection: selectionFor(items[8]!),
     });
 
-    expect(result.leadingItem).toBe(items[8]);
-    expect(result.visibleItems).toEqual(items.slice(0, 7));
+    expect(result.leadingItem).toBeNull();
+    expect(result.visibleItems).toEqual([...items.slice(0, 7), items[8]]);
     expect(result.canToggle).toBe(true);
+  });
+
+  it("keeps the collapsed order a subsequence of the expanded order", () => {
+    const items = rows([...Array(8).fill("done"), "running", "done", "done", "running"]);
+    const collapsed = selectSidebarGroupVisibility({
+      items,
+      expanded: false,
+      policy: workspacePolicy,
+      selection: selectionFor(items[9]!),
+    });
+
+    expect(collapsed.leadingItem).toBeNull();
+    expect(collapsed.visibleItems).toEqual([...items.slice(0, 7), items[8], items[9], items[11]]);
+    expect(collapsed.canToggle).toBe(true);
   });
 
   it("leaves selected rows in place when they are already in the baseline", () => {

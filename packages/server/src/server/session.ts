@@ -4888,6 +4888,7 @@ export class Session {
 
     const promptText = options?.spokenInput ? wrapSpokenInput(text) : text;
     const prompt = buildAgentPrompt(promptText, images, attachments);
+    await this.recordUserAuthoredMessage(await this.agentStorage.get(agentId));
 
     try {
       await sendPromptToAgent({
@@ -5349,6 +5350,12 @@ export class Session {
         },
       );
       createdAgentId = snapshot.id;
+      if (hasInitialCreationPrompt(msg) && !msg.callerAgentId) {
+        await this.recordUserAuthoredMessage({
+          workspaceId: resolvedIntent.intent.workspaceId,
+          background: resolvedIntent.background,
+        });
+      }
       // `snapshot` predates the initial prompt; subscribers keep the last state they receive.
       await this.agentUpdates.forwardLiveAgent(
         this.agentManager.getAgent(snapshot.id) ?? liveSnapshot,
@@ -6668,6 +6675,7 @@ export class Session {
       name: this.resolveWorkspaceDescriptorName(workspace, { includeGitData: false }),
       title: workspace.title,
       pinnedAt: workspace.pinnedAt,
+      lastUserAuthoredMessageAt: workspace.lastUserAuthoredMessageAt,
       ...(workspace.labels && workspace.labels.length > 0 ? { labels: workspace.labels } : {}),
       metadata: workspace.metadata,
       background: workspace.background,
@@ -6765,6 +6773,7 @@ export class Session {
       }),
       title: result.workspace.title,
       pinnedAt: result.workspace.pinnedAt,
+      lastUserAuthoredMessageAt: result.workspace.lastUserAuthoredMessageAt,
       ...(result.workspace.labels && result.workspace.labels.length > 0
         ? { labels: result.workspace.labels }
         : {}),
@@ -9898,6 +9907,7 @@ export class Session {
     }
   }
 
+  /** Runs before every message the user sends from a client; agent senders skip it. */
   private async prepareAgentMessage(agentId: string, text: string): Promise<void> {
     await ensureAgentLoaded(agentId, {
       agentManager: this.agentManager,
@@ -9908,6 +9918,32 @@ export class Session {
     if (stored && !stored.title && !stored.lastUserMessageAt) {
       const { provisionalTitle } = resolveCreateAgentTitles({ initialPrompt: text });
       if (provisionalTitle) await this.agentManager.setTitle(agentId, provisionalTitle);
+    }
+    await this.recordUserAuthoredMessage(stored);
+  }
+
+  /**
+   * Moves the workspace's "your last message" time. Only the user's own messages call this:
+   * agent senders, schedules, change-request updates and restart recovery never do. Hidden
+   * agents are skipped, as they are for the workspace's last prompt. Sorting is not worth failing
+   * a send over, so an error is logged and dropped.
+   */
+  private async recordUserAuthoredMessage(
+    agent: { workspaceId?: string; internal?: boolean; background?: boolean } | null,
+  ): Promise<void> {
+    const workspaceId = agent?.workspaceId;
+    if (!workspaceId || agent.internal || agent.background) return;
+    const at = new Date().toISOString();
+    try {
+      await this.workspaceRegistry.update(workspaceId, (existing) => ({
+        ...existing,
+        lastUserAuthoredMessageAt: at,
+      }));
+    } catch (error) {
+      this.sessionLogger.warn(
+        { err: error, workspaceId },
+        "Failed to record the user's last message time",
+      );
     }
   }
 
@@ -10036,6 +10072,7 @@ export class Session {
           const { provisionalTitle } = resolveCreateAgentTitles({ initialPrompt: msg.text });
           if (provisionalTitle) await this.agentManager.setTitle(agentId, provisionalTitle);
         }
+        await this.recordUserAuthoredMessage(stored);
         if (switched.disposition === "turn_started") {
           try {
             await waitForAgentRunStartWithTimeout(

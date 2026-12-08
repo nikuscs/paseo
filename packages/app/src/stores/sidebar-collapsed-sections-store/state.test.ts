@@ -56,6 +56,19 @@ describe("sidebar collapsed projects transitions", () => {
     });
   });
 
+  it("folds and opens groups that start folded through the inverse of their key", () => {
+    const opened = toggleWorkspaceGroupCollapsed(emptyState(), "inbox:settled");
+    const collapsed = collapseAllSections(opened, {
+      projectKeys: [],
+      workspaceGroupKeys: ["inbox:done"],
+      collapsedByDefaultGroupKeys: ["inbox:settled"],
+    });
+    expect(Array.from(collapsed.collapsedWorkspaceGroupKeys)).toEqual(["inbox:done"]);
+
+    const expanded = expandAllSections(collapsed, ["inbox:settled"]);
+    expect(Array.from(expanded.collapsedWorkspaceGroupKeys)).toEqual(["inbox:settled"]);
+  });
+
   it("serializes collapsed project keys for preference storage", () => {
     const state: CollapsedProjectsState = {
       collapsedProjectKeys: new Set(["project-a", "project-b"]),

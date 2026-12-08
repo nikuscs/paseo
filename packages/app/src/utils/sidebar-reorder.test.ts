@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { hasVisibleOrderChanged, mergeWithRemainder } from "./sidebar-reorder";
+import {
+  hasVisibleOrderChanged,
+  mergeIntoVisibleSlots,
+  mergeWithRemainder,
+} from "./sidebar-reorder";
 
 describe("hasVisibleOrderChanged", () => {
   it("returns false when visible order is unchanged", () => {
@@ -48,5 +52,26 @@ describe("mergeWithRemainder", () => {
         reorderedVisibleKeys: [],
       }),
     ).toEqual(["stale", "hidden"]);
+  });
+});
+
+describe("mergeIntoVisibleSlots", () => {
+  it("keeps rows hidden between visible ones in their slots", () => {
+    // w8 and w9 sit behind Show more while the open w10 stays visible after them.
+    expect(
+      mergeIntoVisibleSlots({
+        currentOrder: ["w1", "w2", "w3", "w8", "w9", "w10"],
+        reorderedVisibleKeys: ["w2", "w1", "w3", "w10"],
+      }),
+    ).toEqual(["w2", "w1", "w3", "w8", "w9", "w10"]);
+  });
+
+  it("puts visible rows the stored order does not know after the last visible slot", () => {
+    expect(
+      mergeIntoVisibleSlots({
+        currentOrder: ["a", "b", "hidden"],
+        reorderedVisibleKeys: ["new", "b", "a"],
+      }),
+    ).toEqual(["new", "b", "a", "hidden"]);
   });
 });

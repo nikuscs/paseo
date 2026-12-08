@@ -105,6 +105,13 @@ const PersistedWorkspaceRecordSchema = z.object({
     .nullable()
     .optional()
     .transform((value) => value ?? null),
+  // The newest message the user sent from a Paseo client to an agent here. See
+  // `WorkspaceDescriptorPayload.lastUserAuthoredMessageAt`.
+  lastUserAuthoredMessageAt: z
+    .string()
+    .nullable()
+    .optional()
+    .transform((value) => value ?? null),
   labels: z.array(z.string()).optional(),
   // Plugin-owned data. Paseo stores it and never reads a key.
   metadata: z.record(z.string(), z.custom<JsonValue>()).default({}),
@@ -949,6 +956,7 @@ export function createPersistedWorkspaceRecord(input: {
   archivedAt?: string | null;
   autoArchivedChangeRequestUrl?: string | null;
   pinnedAt?: string | null;
+  lastUserAuthoredMessageAt?: string | null;
   labels?: string[];
   metadata?: Record<string, JsonValue>;
   untrustedSource?: UntrustedWorkspaceSource;
@@ -968,6 +976,7 @@ export function createPersistedWorkspaceRecord(input: {
     archivedAt: input.archivedAt ?? null,
     autoArchivedChangeRequestUrl: input.autoArchivedChangeRequestUrl ?? null,
     pinnedAt: input.pinnedAt ?? null,
+    lastUserAuthoredMessageAt: input.lastUserAuthoredMessageAt ?? null,
     ...(input.metadata !== undefined
       ? { metadata: applyRecordPatch<JsonValue>({}, input.metadata) }
       : {}),

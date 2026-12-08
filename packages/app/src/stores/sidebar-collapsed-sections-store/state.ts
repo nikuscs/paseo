@@ -69,6 +69,11 @@ export function setProjectCollapsed(
 export interface SidebarSectionKeys {
   projectKeys: readonly string[];
   workspaceGroupKeys: readonly string[];
+  /**
+   * Groups that start folded. The workspace-group set holds their key while they are open, so
+   * collapsing removes it and expanding adds it.
+   */
+  collapsedByDefaultGroupKeys?: readonly string[];
 }
 
 /** Collapses the listed sections and Pinned; sections already collapsed stay collapsed. */
@@ -76,22 +81,29 @@ export function collapseAllSections(
   state: CollapsedProjectsState,
   sections: SidebarSectionKeys,
 ): CollapsedProjectsState {
+  const collapsedWorkspaceGroupKeys = new Set([
+    ...state.collapsedWorkspaceGroupKeys,
+    ...sections.workspaceGroupKeys,
+  ]);
+  for (const key of sections.collapsedByDefaultGroupKeys ?? []) {
+    collapsedWorkspaceGroupKeys.delete(key);
+  }
   return {
     ...state,
     collapsedProjectKeys: new Set([...state.collapsedProjectKeys, ...sections.projectKeys]),
-    collapsedWorkspaceGroupKeys: new Set([
-      ...state.collapsedWorkspaceGroupKeys,
-      ...sections.workspaceGroupKeys,
-    ]),
+    collapsedWorkspaceGroupKeys,
     collapsedPinned: true,
   };
 }
 
-export function expandAllSections(state: CollapsedProjectsState): CollapsedProjectsState {
+export function expandAllSections(
+  state: CollapsedProjectsState,
+  collapsedByDefaultGroupKeys: readonly string[] = [],
+): CollapsedProjectsState {
   return {
     ...state,
     collapsedProjectKeys: new Set(),
-    collapsedWorkspaceGroupKeys: new Set(),
+    collapsedWorkspaceGroupKeys: new Set(collapsedByDefaultGroupKeys),
     collapsedPinned: false,
   };
 }

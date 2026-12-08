@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import { buildStatusGroups } from "@/hooks/sidebar-status-view-model";
+import { buildInboxGroups, type InboxSortKeys } from "@/hooks/sidebar-inbox-view-model";
 import {
   splitPinnedSidebarGroups,
   type PinnedSidebarGroups,
@@ -19,7 +20,13 @@ import {
   type SidebarShortcutModel,
   type SidebarShortcutSection,
 } from "@/utils/sidebar-shortcuts";
-import { statusWorkspaceGroups, type SidebarWorkspaceGroup } from "./sidebar-labels";
+import {
+  inboxWorkspaceGroups,
+  isSidebarWorkspaceGroupCollapsed,
+  orderSidebarWorkspaceGroups,
+  statusWorkspaceGroups,
+  type SidebarWorkspaceGroup,
+} from "./sidebar-labels";
 
 export interface SidebarProjection {
   pinnedGroups: PinnedSidebarGroups;
@@ -45,6 +52,8 @@ export interface SidebarProjectionInput {
   groupMode: SidebarGroupMode;
   /** Finish times at or after this keep their own "Recently done" group; `null` is off. */
   recentlyDoneSince: number | null;
+  /** How inbox mode orders the rows inside each group. */
+  inboxSortKeys: InboxSortKeys;
   pinnedCollapsed: boolean;
   collapsedProjectKeys: ReadonlySet<string>;
   collapsedWorkspaceGroupKeys: ReadonlySet<string>;
@@ -81,7 +90,7 @@ export function buildSidebarProjection(input: SidebarProjectionInput): SidebarPr
     sections.push(
       ...workspaceGroups.map((group) => ({
         workspaces: group.rows,
-        collapsed: input.collapsedWorkspaceGroupKeys.has(group.key),
+        collapsed: isSidebarWorkspaceGroupCollapsed(group, input.collapsedWorkspaceGroupKeys),
       })),
     );
   }
@@ -94,7 +103,7 @@ export function buildSidebarProjection(input: SidebarProjectionInput): SidebarPr
   };
 }
 
-/** Project mode keeps its project headers and groups nothing; status mode groups the rows. */
+/** Project mode keeps its project headers and groups nothing; the other modes group the rows. */
 function buildWorkspaceGroups(
   input: SidebarProjectionInput,
   unpinnedWorkspaces: SidebarWorkspaceEntry[],
@@ -110,6 +119,11 @@ function buildWorkspaceGroups(
           input.t,
           input.recentlyDoneSince,
         ),
+      );
+    // Already in draw order, so every reader of these groups walks what the list shows.
+    case "inbox":
+      return orderSidebarWorkspaceGroups(
+        inboxWorkspaceGroups(buildInboxGroups(unpinnedWorkspaces, input.inboxSortKeys, input.t)),
       );
   }
 }

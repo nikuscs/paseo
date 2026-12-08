@@ -87,6 +87,8 @@ const EMPTY_PROJECT_NAMES = new Map<string, string>();
 
 export interface SidebarWorkspacesListResult {
   workspaceSortSupported: boolean;
+  /** Every visible host records the user's own message times ("Your last message" sort). */
+  ownMessageSortSupported: boolean;
   workspacePlacements: SidebarWorkspacePlacement[];
   projects: SidebarProjectEntry[];
   projectNamesByViewKey: Map<string, string>;
@@ -145,10 +147,18 @@ export function useSidebarWorkspacesList(options?: {
   const sortSupport = useHostFeatureAvailabilityMap(directoryServerIds, "workspaceSortTimes");
   // Cached workspaces are visible before their host sends server info.
   const workspaceSortSupported = ![...sortSupport.values()].includes(false);
+  const ownMessageSupport = useHostFeatureAvailabilityMap(
+    directoryServerIds,
+    "workspaceOwnMessageTimes",
+  );
+  const ownMessageSortSupported = ![...ownMessageSupport.values()].includes(false);
   // Name and activity sort in the sidebar model, on top of the manual structure.
   const structureSort = isSidebarModelSort(workspaceSort) ? "manual" : workspaceSort;
+  // Inbox mode orders rows itself, but its manual sort follows the saved drag order, so the
+  // structure keeps that order for it.
   const sort =
-    groupMode === "project" && (structureSort === "manual" || workspaceSortSupported)
+    (groupMode === "project" && (structureSort === "manual" || workspaceSortSupported)) ||
+    (groupMode === "inbox" && structureSort === "manual")
       ? structureSort
       : undefined;
   const { projects: hostProjects } = useWorkspaceStructure(directoryServerIds, sort);
@@ -210,6 +220,7 @@ export function useSidebarWorkspacesList(options?: {
   return useMemo(
     () => ({
       workspaceSortSupported,
+      ownMessageSortSupported,
       workspacePlacements,
       projects,
       projectNamesByViewKey,
@@ -220,6 +231,7 @@ export function useSidebarWorkspacesList(options?: {
     }),
     [
       workspaceSortSupported,
+      ownMessageSortSupported,
       workspacePlacements,
       projects,
       projectNamesByViewKey,

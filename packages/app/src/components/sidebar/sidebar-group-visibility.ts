@@ -16,8 +16,10 @@ export interface SidebarGroupVisibilityInput<T> {
 
 export interface SidebarGroupVisibility<T> {
   /**
-   * The open workspace when the collapsed limit would hide it. Rendered before `visibleItems`,
-   * out of group order, outside any drag list. Never also present in `visibleItems`.
+   * Pinned groups only: the open workspace when the collapsed limit would hide it. Rendered
+   * before `visibleItems`, outside the drag list, which holds a contiguous prefix of the group.
+   * Never also present in `visibleItems`. Workspace groups keep the open row in `visibleItems`
+   * at its group position, so collapsing never reorders rows.
    */
   leadingItem: T | null;
   visibleItems: T[];
@@ -38,6 +40,29 @@ export function createWorkspaceVisibilityPolicy<T extends { workspaceKey: string
     kind: "workspaces",
     getStatusBucket: (item) => entriesByKey.get(item.workspaceKey)?.statusBucket ?? "done",
   };
+}
+
+const STATUS_ROW_VISIBILITY: SidebarGroupVisibilityPolicy<{ statusBucket: SidebarStateBucket }> = {
+  kind: "workspaces",
+  getStatusBucket: (row) => row.statusBucket,
+};
+
+// Unread finished work is still finished: reading a row must not move it behind Show more.
+const READ_STATE_BLIND_ROW_VISIBILITY: SidebarGroupVisibilityPolicy<{
+  statusBucket: SidebarStateBucket;
+}> = {
+  kind: "workspaces",
+  getStatusBucket: (row) => (row.statusBucket === "attention" ? "done" : row.statusBucket),
+};
+
+/**
+ * Show less for rows that carry their own status. `capsUnreadAsDone` caps unread finished rows
+ * like read ones, for lists where reading must not hide a row.
+ */
+export function statusRowVisibilityPolicy(
+  capsUnreadAsDone: boolean,
+): SidebarGroupVisibilityPolicy<{ statusBucket: SidebarStateBucket }> {
+  return capsUnreadAsDone ? READ_STATE_BLIND_ROW_VISIBILITY : STATUS_ROW_VISIBILITY;
 }
 
 function isOpenWorkspace(
@@ -67,6 +92,7 @@ export function selectSidebarGroupVisibility<T extends SidebarGroupItem>(
       baseline.push(item);
     } else if (leadingItem === null && isOpenWorkspace(item, selection)) {
       leadingItem = item;
+      if (policy.kind === "workspaces") baseline.push(item);
     } else {
       canToggle = true;
     }
@@ -77,7 +103,7 @@ export function selectSidebarGroupVisibility<T extends SidebarGroupItem>(
   }
 
   return {
-    leadingItem,
+    leadingItem: policy.kind === "pinned" ? leadingItem : null,
     visibleItems: baseline,
     canToggle,
   };

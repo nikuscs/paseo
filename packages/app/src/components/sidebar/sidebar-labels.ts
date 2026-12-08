@@ -2,12 +2,94 @@ import { workspaceLabelKey } from "@getpaseo/protocol/workspace-labels";
 import type { SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
 import { SIDEBAR_UNLABELLED_LABEL_KEY, type SidebarLabelFilter } from "@/stores/sidebar-view-store";
 import type { StatusGroup, StatusGroupKey } from "@/hooks/sidebar-status-view-model";
+import type { InboxGroup } from "@/hooks/sidebar-inbox-view-model";
+
+/**
+ * What sits above a group's rows: the status icon and label, a muted label with a count, or
+ * nothing at all, in which case the rows are the list itself and can never be folded away.
+ */
+export type SidebarWorkspaceGroupHeader =
+  | { kind: "status"; bucket: StatusGroupKey }
+  | { kind: "minimal" }
+  | { kind: "none" };
 
 export interface SidebarWorkspaceGroup {
   key: string;
   label: string;
   rows: SidebarWorkspaceEntry[];
-  leading: { kind: "status"; bucket: StatusGroupKey };
+  header: SidebarWorkspaceGroupHeader;
+  /**
+   * Sits at the bottom of the sidebar while everything fits, scrolls with the rest after, and
+   * starts folded. The collapsed-sections store holds a docked key while the user has the group
+   * open, so read collapse state through `isSidebarWorkspaceGroupCollapsed`, never the set.
+   */
+  docked?: boolean;
+  /** Rows sit faded and gray until hovered or opened. */
+  quiet?: boolean;
+  /** Finished rows here settle with a swipe right; see `canSwipeToSettle`. */
+  swipeToSettle?: boolean;
+  /**
+   * Show less caps unread finished rows like read ones. Status mode leaves this off because
+   * its unread rows have their own group.
+   */
+  capsUnreadAsDone?: boolean;
+}
+
+/**
+ * Groups in the order they draw: docked groups after the rest, whatever order they were built
+ * in. The list, its visible-keys reader and the shortcuts all walk this one order.
+ */
+export function orderSidebarWorkspaceGroups(
+  groups: readonly SidebarWorkspaceGroup[],
+): SidebarWorkspaceGroup[] {
+  return [...groups.filter((group) => !group.docked), ...groups.filter((group) => group.docked)];
+}
+
+/** Every group that starts folded, whether or not it has rows right now. */
+export const SIDEBAR_DOCKED_GROUP_KEYS: readonly string[] = ["inbox:running", "inbox:settled"];
+
+/**
+ * Only finished work settles by swipe, as in T3: a row that is working, waiting on you or failed
+ * still has something to show, and one with no open agents is already settled.
+ */
+export function canSwipeToSettle(workspace: SidebarWorkspaceEntry): boolean {
+  return (
+    workspace.hasOpenAgents === true &&
+    (workspace.statusBucket === "done" || workspace.statusBucket === "attention")
+  );
+}
+
+export function isSidebarWorkspaceGroupCollapsed(
+  group: Pick<SidebarWorkspaceGroup, "key" | "docked" | "header">,
+  toggledKeys: ReadonlySet<string>,
+): boolean {
+  if (group.header.kind === "none") return false;
+  return toggledKeys.has(group.key) !== (group.docked === true);
+}
+
+/**
+ * Inbox keys carry their own prefix so folding a group in one mode leaves the other mode alone.
+ * Done is the list itself, so it has no header. Working and Settled ask nothing of you, so they
+ * dock under minimal headers, and Settled rows sit gray.
+ */
+export function inboxWorkspaceGroups(groups: readonly InboxGroup[]): SidebarWorkspaceGroup[] {
+  return groups.map((group) => {
+    const base = {
+      key: `inbox:${group.key}`,
+      label: group.label,
+      rows: group.rows,
+      capsUnreadAsDone: true,
+    };
+    if (group.key === "done") {
+      return { ...base, header: { kind: "none" }, swipeToSettle: true };
+    }
+    return {
+      ...base,
+      header: { kind: "minimal" },
+      docked: true,
+      quiet: group.key === "settled",
+    };
+  });
 }
 
 export function statusWorkspaceGroups(groups: readonly StatusGroup[]): SidebarWorkspaceGroup[] {
@@ -15,7 +97,7 @@ export function statusWorkspaceGroups(groups: readonly StatusGroup[]): SidebarWo
     key: group.key,
     label: group.label,
     rows: group.rows,
-    leading: { kind: "status", bucket: group.key },
+    header: { kind: "status", bucket: group.key },
   }));
 }
 
