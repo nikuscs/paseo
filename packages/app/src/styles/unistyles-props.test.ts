@@ -84,3 +84,37 @@ describe("decorative checks ring", () => {
     expect(result.stderr).not.toContain("React does not recognize");
   });
 });
+
+describe("edge fade", () => {
+  it("paints the user message fade with surfaceMessage instead of surface3", async () => {
+    const result = await renderWebProbe(`
+      import React from 'react';
+      import { renderToStaticMarkup } from 'react-dom/server';
+      import { StyleSheet, UnistylesRuntime } from 'react-native-unistyles';
+      import { EdgeFade } from './src/components/ui/edge-fade';
+      StyleSheet.configure({
+        themes: {
+          dark: { colors: { surface0: '#111111', surfaceWorkspace: '#141414', surface3: '#434645', surfaceMessage: '#1f2326' } },
+        },
+        settings: { initialTheme: 'dark' },
+      });
+      const render = () => renderToStaticMarkup(React.createElement(EdgeFade, {
+        edge: 'bottom', solidFraction: 0, backdrop: 'surfaceMessage', style: { height: 48 },
+      }));
+      const initial = render();
+      UnistylesRuntime.updateTheme('dark', (current) => ({
+        ...current,
+        colors: { ...current.colors, surfaceMessage: '#2a1e30' },
+      }));
+      const updated = render();
+      console.log(JSON.stringify({ initial, updated }));
+    `);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).not.toContain("React does not recognize");
+    const rendered = JSON.parse(result.stdout);
+    expect(rendered.initial).toContain('stop-color="#1f2326"');
+    expect(rendered.initial).not.toContain("#434645");
+    expect(rendered.updated).toContain('stop-color="#2a1e30"');
+    expect(rendered.updated).not.toContain("#1f2326");
+  });
+});
