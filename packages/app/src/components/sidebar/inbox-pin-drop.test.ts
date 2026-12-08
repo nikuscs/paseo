@@ -65,8 +65,18 @@ describe("buildInboxListItems", () => {
   });
 
   it("keeps the header but drops the rows of a folded Pinned", () => {
-    expect(keys(items({ pinnedCollapsed: true }))).toEqual([
+    expect(keys(items({ pinnedCollapsed: true, pinned: [] }))).toEqual([
       "inbox-list:pinned-header",
+      "inbox-list:workspaces-header",
+      "host:c",
+      "host:d",
+    ]);
+  });
+
+  it("keeps the open workspace under a folded Pinned", () => {
+    expect(keys(items({ pinnedCollapsed: true, pinned: [b], canTogglePinned: true }))).toEqual([
+      "inbox-list:pinned-header",
+      "host:b",
       "inbox-list:workspaces-header",
       "host:c",
       "host:d",
@@ -107,7 +117,7 @@ describe("resolveInboxDrop", () => {
   });
 
   it("pins into a folded Pinned", () => {
-    const dropped = move(items({ pinnedCollapsed: true }), "host:c", 1);
+    const dropped = move(items({ pinnedCollapsed: true, pinned: [] }), "host:c", 1);
     expect(resolveInboxDrop({ items: dropped, movedKey: "host:c", canPin })).toMatchObject({
       kind: "pin",
       workspace: c,

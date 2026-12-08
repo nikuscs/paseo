@@ -37,7 +37,10 @@ export function inboxListItemKey(item: InboxListItem): string {
 }
 
 export function buildInboxListItems(input: {
-  /** Every pinned row on screen, the open one Show less keeps included, in display order. */
+  /**
+   * Every pinned row on screen, the open one Show less keeps included, in display order. Only
+   * the open workspace while Pinned is folded.
+   */
   pinned: readonly SidebarWorkspaceEntry[];
   /** Whether anything is pinned at all; the Pinned header shows only then. */
   hasPinned: boolean;
@@ -49,10 +52,10 @@ export function buildInboxListItems(input: {
   const items: InboxListItem[] = [];
   if (input.hasPinned) {
     items.push({ kind: "pinnedHeader" });
-    if (!input.pinnedCollapsed) {
-      for (const workspace of input.pinned) items.push({ kind: "pinned", workspace });
-      if (input.canTogglePinned) items.push({ kind: "pinnedToggle" });
-    }
+    // A folded Pinned still keeps the open workspace under its header, so `pinned` holds that
+    // one row then; its Show more stays hidden.
+    for (const workspace of input.pinned) items.push({ kind: "pinned", workspace });
+    if (!input.pinnedCollapsed && input.canTogglePinned) items.push({ kind: "pinnedToggle" });
   }
   items.push({ kind: "workspacesHeader" });
   for (const workspace of input.rows) items.push({ kind: "row", workspace });

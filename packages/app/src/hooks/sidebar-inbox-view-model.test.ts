@@ -19,6 +19,9 @@ function entry(id: string, overrides: Partial<SidebarWorkspaceEntry> = {}): Side
     currentBranch: null,
     statusBucket: "done",
     statusEnteredAt: null,
+    waitingOn: 0,
+    createdAt: null,
+    lastUserMessageAt: null,
     archivingAt: null,
     diffStat: null,
     prHint: null,
@@ -76,9 +79,9 @@ describe("buildInboxGroups", () => {
   it("orders rows by last prompt, falling back to creation time", () => {
     const groups = buildInboxGroups(
       [
-        entry("old-prompt", { lastPromptAt: new Date(1_000), createdAt: new Date(10) }),
-        entry("never-prompted", { lastPromptAt: null, createdAt: new Date(2_000) }),
-        entry("new-prompt", { lastPromptAt: new Date(3_000), createdAt: new Date(10) }),
+        entry("old-prompt", { lastUserMessageAt: new Date(1_000), createdAt: new Date(10) }),
+        entry("never-prompted", { lastUserMessageAt: null, createdAt: new Date(2_000) }),
+        entry("new-prompt", { lastUserMessageAt: new Date(3_000), createdAt: new Date(10) }),
       ],
       SORT_KEYS,
       i18n.t,
@@ -94,10 +97,13 @@ describe("buildInboxGroups", () => {
     const groups = buildInboxGroups(
       [
         entry("agent-busy", {
-          lastPromptAt: new Date(9_000),
+          lastUserMessageAt: new Date(9_000),
           lastOwnMessageAt: new Date(1_000),
         }),
-        entry("you-recent", { lastPromptAt: new Date(2_000), lastOwnMessageAt: new Date(2_000) }),
+        entry("you-recent", {
+          lastUserMessageAt: new Date(2_000),
+          lastOwnMessageAt: new Date(2_000),
+        }),
       ],
       { ...SORT_KEYS, sort: "ownMessage" },
       i18n.t,

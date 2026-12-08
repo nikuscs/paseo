@@ -1,4 +1,4 @@
-import type { WorkspaceSort } from "@/projects/workspace-structure";
+import type { SidebarSort } from "@/components/sidebar/sidebar-sort";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import { persist, type StateStorage } from "zustand/middleware";
@@ -7,10 +7,11 @@ import { workspaceLabelKey } from "@getpaseo/protocol/workspace-labels";
 import { createValidatedPersistStorage } from "@/storage/validated-persist-storage";
 
 /**
- * "inbox" is the triage view: what needs you on top, finished work below it, running work docked
- * at the bottom and workspaces without open agents settled out of the way.
+ * "none" is one flat list with no group headers. "inbox" is the triage view: what needs you on
+ * top, finished work below it, running work docked at the bottom and workspaces without open
+ * agents settled out of the way.
  */
-export type SidebarGroupMode = "project" | "status" | "inbox";
+export type SidebarGroupMode = "project" | "status" | "none" | "inbox";
 
 /**
  * How project grouping orders the sidebar. The host structure sorts (`WorkspaceSort`) order
@@ -22,7 +23,7 @@ export type SidebarGroupMode = "project" | "status" | "inbox";
  * Upstream's "lastPrompt" counts every sender and stays as upstream defines it.
  */
 export type SidebarModelSort = "name" | "activity" | "ownMessage";
-export type SidebarWorkspaceSort = WorkspaceSort | SidebarModelSort;
+export type SidebarWorkspaceSort = SidebarSort;
 
 export function isSidebarModelSort(sort: SidebarWorkspaceSort): sort is SidebarModelSort {
   return sort === "name" || sort === "activity" || sort === "ownMessage";
@@ -68,7 +69,7 @@ function toggleFilterEntry(list: readonly string[], key: string): string[] {
 
 interface SidebarViewStoreState {
   groupMode: SidebarGroupMode;
-  workspaceSort: SidebarWorkspaceSort;
+  workspaceSort: SidebarSort;
   showBackground: boolean;
   // Empty means "all hosts". A non-empty list pins the sidebar to those hosts.
   hostFilters: string[];
@@ -86,7 +87,7 @@ interface SidebarViewStoreState {
   labelFilter: SidebarLabelFilter;
   toggleBackground: () => void;
   setGroupMode: (mode: SidebarGroupMode) => void;
-  setWorkspaceSort: (sort: SidebarWorkspaceSort) => void;
+  setWorkspaceSort: (sort: SidebarSort) => void;
   toggleHostFilter: (serverId: string) => void;
   clearHostFilters: () => void;
   focusHost: (serverId: string) => void;
@@ -100,20 +101,22 @@ interface SidebarViewStoreState {
 
 interface SidebarViewPersistedState {
   groupMode: SidebarGroupMode;
-  workspaceSort: SidebarWorkspaceSort;
+  workspaceSort: SidebarSort;
   showBackground: boolean;
   hostFilters: string[];
   projectFilters: string[];
   labelFilter: SidebarLabelFilter;
 }
 
-const PersistedSidebarGroupModeSchema = z.enum(["project", "status", "inbox", "label"]);
+const PersistedSidebarGroupModeSchema = z.enum(["project", "status", "none", "inbox", "label"]);
 const SidebarLabelFilterSchema = z.object({
   labels: z.array(z.string()),
 });
-const SidebarViewPersistedStateSchema = z.strictObject({
+// Not strict: a newer build saves fields this one does not know, and a strict schema would
+// reset the whole arrangement when someone goes back a version.
+const SidebarViewPersistedStateSchema = z.object({
   workspaceSort: z
-    .enum(["manual", "created", "lastPrompt", "name", "activity", "ownMessage"])
+    .enum(["manual", "created", "lastPrompt", "statusChange", "name", "activity", "ownMessage"])
     .optional(),
   showBackground: z.boolean().optional(),
   groupMode: PersistedSidebarGroupModeSchema.optional(),
@@ -137,6 +140,13 @@ function readLegacyGroupMode(persistedState: SidebarViewStorageState): SidebarGr
   const modes = Object.values(groupModeByServerId);
   if (modes.length === 0) return null;
   return modes.includes("status") ? "status" : "project";
+}
+
+// A persisted legacy `"label"` value folds to project.
+function readGroupMode(groupMode: SidebarViewStorageState["groupMode"]): SidebarGroupMode {
+  return groupMode === "status" || groupMode === "none" || groupMode === "inbox"
+    ? groupMode
+    : "project";
 }
 
 // Reads the host filter from any persisted shape: the current `hostFilters` array, or the
@@ -180,8 +190,7 @@ export function migrateSidebarViewState(persistedState: unknown): SidebarViewPer
 
   return {
     showBackground: state.showBackground ?? false,
-    groupMode:
-      state.groupMode === "status" || state.groupMode === "inbox" ? state.groupMode : "project",
+    groupMode: readGroupMode(state.groupMode),
     workspaceSort: readWorkspaceSort(state),
     hostFilters: readHostFilters(state),
     projectFilters: state.projectFilters ?? [],

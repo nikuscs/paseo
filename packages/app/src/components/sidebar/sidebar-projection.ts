@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import { buildStatusGroups } from "@/hooks/sidebar-status-view-model";
 import { buildInboxGroups, type InboxSortKeys } from "@/hooks/sidebar-inbox-view-model";
+import { sortUngroupedWorkspaces } from "@/hooks/sidebar-ungrouped-view-model";
 import {
   splitPinnedSidebarGroups,
   type PinnedSidebarGroups,
@@ -27,6 +28,9 @@ import {
   statusWorkspaceGroups,
   type SidebarWorkspaceGroup,
 } from "./sidebar-labels";
+import { resolveUngroupedSortForHosts, type SidebarSort } from "./sidebar-sort";
+
+const UNGROUPED_GROUP_KEY = "all";
 
 export interface SidebarProjection {
   pinnedGroups: PinnedSidebarGroups;
@@ -50,11 +54,16 @@ export interface SidebarProjectionInput {
   workspaceEntriesByKey: ReadonlyMap<string, SidebarWorkspaceEntry>;
   projectNamesByViewKey: Map<string, string>;
   groupMode: SidebarGroupMode;
+  workspaceSort: SidebarSort;
+  /** False when a host predates the Created and Last prompt times. */
+  workspaceSortSupported: boolean;
   /** Finish times at or after this keep their own "Recently done" group; `null` is off. */
   recentlyDoneSince: number | null;
   /** How inbox mode orders the rows inside each group. */
   inboxSortKeys: InboxSortKeys;
   pinnedCollapsed: boolean;
+  /** The Workspaces section is folded to its header, so none of its rows are reachable. */
+  workspacesCollapsed: boolean;
   collapsedProjectKeys: ReadonlySet<string>;
   collapsedWorkspaceGroupKeys: ReadonlySet<string>;
   t: TFunction;
@@ -79,20 +88,9 @@ export function buildSidebarProjection(input: SidebarProjectionInput): SidebarPr
   if (!input.pinnedCollapsed) {
     sections.push({ workspaces: pinnedGroups.pinnedChats });
   }
-  if (input.groupMode === "project") {
-    sections.push(
-      ...pinnedGroups.unpinnedProjects.map((project) => ({
-        workspaces: project.workspaces,
-        collapsed: input.collapsedProjectKeys.has(project.viewKey),
-      })),
-    );
-  } else {
-    sections.push(
-      ...workspaceGroups.map((group) => ({
-        workspaces: group.rows,
-        collapsed: isSidebarWorkspaceGroupCollapsed(group, input.collapsedWorkspaceGroupKeys),
-      })),
-    );
+  // Nothing under a folded Workspaces header is on screen to walk to.
+  if (!input.workspacesCollapsed) {
+    sections.push(...workspaceSections(input, pinnedGroups, workspaceGroups));
   }
 
   return {
@@ -103,7 +101,28 @@ export function buildSidebarProjection(input: SidebarProjectionInput): SidebarPr
   };
 }
 
-/** Project mode keeps its project headers and groups nothing; the other modes group the rows. */
+function workspaceSections(
+  input: SidebarProjectionInput,
+  pinnedGroups: SidebarProjection["pinnedGroups"],
+  workspaceGroups: SidebarWorkspaceGroup[],
+): SidebarShortcutSection[] {
+  if (input.groupMode === "project") {
+    return pinnedGroups.unpinnedProjects.map((project) => ({
+      workspaces: project.workspaces,
+      collapsed: input.collapsedProjectKeys.has(project.viewKey),
+    }));
+  }
+  return workspaceGroups.map((group) => ({
+    workspaces: group.rows,
+    // A headerless group has no control to collapse it.
+    collapsed: isSidebarWorkspaceGroupCollapsed(group, input.collapsedWorkspaceGroupKeys),
+  }));
+}
+
+/**
+ * Project mode keeps its project headers and groups nothing; status and inbox mode group the
+ * rows; no grouping puts every row in one group that has no header.
+ */
 function buildWorkspaceGroups(
   input: SidebarProjectionInput,
   unpinnedWorkspaces: SidebarWorkspaceEntry[],
@@ -125,5 +144,20 @@ function buildWorkspaceGroups(
       return orderSidebarWorkspaceGroups(
         inboxWorkspaceGroups(buildInboxGroups(unpinnedWorkspaces, input.inboxSortKeys, input.t)),
       );
+    case "none":
+      return unpinnedWorkspaces.length === 0
+        ? []
+        : [
+            {
+              key: UNGROUPED_GROUP_KEY,
+              label: "",
+              rows: sortUngroupedWorkspaces(
+                unpinnedWorkspaces,
+                resolveUngroupedSortForHosts(input.workspaceSort, input.workspaceSortSupported),
+                input.projectNamesByViewKey,
+              ),
+              header: { kind: "none" },
+            },
+          ];
   }
 }

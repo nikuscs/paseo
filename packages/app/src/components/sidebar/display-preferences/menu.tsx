@@ -20,10 +20,12 @@ import Diff from "lucide-react-native/icons/diff";
 import EyeOff from "lucide-react-native/icons/eye-off";
 import Folder from "lucide-react-native/icons/folder";
 import Inbox from "lucide-react-native/icons/inbox";
+import List from "lucide-react-native/icons/list";
 import GitBranch from "lucide-react-native/icons/git-branch";
 import GitPullRequest from "lucide-react-native/icons/git-pull-request";
 import Globe from "lucide-react-native/icons/globe";
 import GripVertical from "lucide-react-native/icons/grip-vertical";
+import History from "lucide-react-native/icons/history";
 import Hourglass from "lucide-react-native/icons/hourglass";
 import MessageSquare from "lucide-react-native/icons/message-square";
 import MessageSquareText from "lucide-react-native/icons/message-square-text";
@@ -59,10 +61,15 @@ import {
   hasActiveSidebarLabelFilter,
   SIDEBAR_UNLABELLED_LABEL_KEY,
   type SidebarGroupMode,
-  type SidebarWorkspaceSort,
 } from "@/stores/sidebar-view-store";
 import { workspaceLabelKey, type WorkspaceLabelColor } from "@getpaseo/protocol/workspace-labels";
 import type { WorkspaceTitleSource } from "@/hooks/use-settings";
+import {
+  offeredSidebarSorts,
+  resolveSidebarSort,
+  sortNeedsHostSortTimes,
+  type SidebarSort,
+} from "../sidebar-sort";
 import { SIDEBAR_CHECKS_DISPLAYS, type SidebarChecksDisplay } from "./checks-display";
 import { useSidebarDisplayPreferences, type SidebarTrailingChoice } from "./model";
 import {
@@ -108,16 +115,18 @@ type OptionIcon = ComponentType<{
 const GROUPING_ICONS: Record<SidebarGroupMode, OptionIcon> = {
   project: withUnistyles(Folder),
   status: withUnistyles(CircleDashed),
+  none: withUnistyles(List),
   inbox: withUnistyles(Inbox),
 };
 
-const SORT_ICONS: Record<SidebarWorkspaceSort, OptionIcon> = {
+const SORT_ICONS: Record<SidebarSort, OptionIcon> = {
   manual: withUnistyles(GripVertical),
   name: withUnistyles(ArrowDownAZ),
   activity: withUnistyles(Clock),
   created: withUnistyles(CalendarPlus),
   lastPrompt: withUnistyles(MessageSquare),
   ownMessage: withUnistyles(MessageSquareText),
+  statusChange: withUnistyles(History),
 };
 
 const TITLE_SOURCE_ICONS: Record<WorkspaceTitleSource, OptionIcon> = {
@@ -134,6 +143,7 @@ const ROW_ITEM_ICONS: Record<SidebarRowItem, OptionIcon> = {
   changeRequest: withUnistyles(GitPullRequest),
   services: withUnistyles(Globe),
   labels: withUnistyles(Tag),
+  waitingCount: withUnistyles(Hourglass),
 };
 
 // These mark how much of the row an option spends, not what CI is, so they are the shapes each
@@ -162,27 +172,25 @@ const ROW_DENSITY_LABEL_KEYS: Record<SidebarRowDensity, string> = {
   dense: "sidebar.display.density.dense",
 };
 
-const GROUPING_MODES: readonly SidebarGroupMode[] = ["project", "status", "inbox"];
-// The client sorts work on any host. The host sorts need its sort times, so they sit under a
-// separator and turn into an update notice when a host is too old.
-const CLIENT_SORTS: readonly SidebarWorkspaceSort[] = ["manual", "name", "activity"];
-const HOST_SORTS: readonly SidebarWorkspaceSort[] = ["created", "lastPrompt"];
+const GROUPING_MODES: readonly SidebarGroupMode[] = ["project", "status", "none", "inbox"];
 const TITLE_SOURCES: readonly WorkspaceTitleSource[] = ["title", "branch"];
 const TRAILING_CHOICES: readonly SidebarTrailingChoice[] = ["diff", "timestamp"];
 
 const GROUPING_LABEL_KEYS: Record<SidebarGroupMode, string> = {
   project: "sidebar.display.grouping.project",
   status: "sidebar.display.grouping.status",
+  none: "sidebar.display.grouping.none",
   inbox: "sidebar.display.grouping.inbox",
 };
 
-const SORT_LABEL_KEYS: Record<SidebarWorkspaceSort, string> = {
+const SORT_LABEL_KEYS: Record<SidebarSort, string> = {
   manual: "sidebar.display.sort.manual",
   name: "sidebar.display.sort.name",
   activity: "sidebar.display.sort.activity",
   created: "sidebar.display.sort.created",
   lastPrompt: "sidebar.display.sort.lastPrompt",
   ownMessage: "sidebar.display.sort.ownMessage",
+  statusChange: "sidebar.display.sort.statusChange",
 };
 
 const TITLE_SOURCE_LABEL_KEYS: Record<WorkspaceTitleSource, string> = {
@@ -197,6 +205,7 @@ const ROW_ITEM_LABEL_KEYS: Record<SidebarRowItem, string> = {
   changeRequest: "sidebar.display.show.changeRequest",
   services: "sidebar.display.show.services",
   labels: "sidebar.display.show.labels",
+  waitingCount: "sidebar.display.show.waitingCount",
 };
 
 const CHECKS_DISPLAY_LABEL_KEYS: Record<SidebarChecksDisplay, string> = {
@@ -227,6 +236,9 @@ function recentlyDoneLabelKey(minutes: SidebarRecentlyDoneWindowMinutes): string
  * shape is deliberate — every option of every decision on one surface is what this menu used to
  * be, and it grew a row for each host on top of that.
  */
+/** The trigger's square box; the header that holds it centres it on the trailing glyph rail. */
+export const SIDEBAR_DISPLAY_MENU_TRIGGER_SIZE = 28;
+
 export function SidebarDisplayPreferencesMenu(): ReactElement {
   const { t } = useTranslation();
   const preferences = useSidebarDisplayPreferences();
@@ -274,14 +286,14 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
     [],
   );
 
+  const sortChoice = resolveSidebarSort(preferences.grouping, preferences.workspaceSort);
   const showHostFilter = hosts.length > 1;
   // Grouping picks which of the next two rows there is anything to decide. Status mode orders its
-  // rows by when they changed state, so only project and inbox mode take a sort, and status mode
-  // is the only one that draws the Recently done group.
-  const showSorting = preferences.grouping !== "status";
+  // rows by when they changed state, so it takes no sort, and it is the only one that draws the
+  // Recently done group.
   const showRecentlyDone = preferences.grouping === "status";
   const sortLabel = resolveSortLabel({
-    sort: preferences.workspaceSort,
+    sort: sortChoice,
     workspaceSortSupported,
     ownMessageSortSupported,
     t,
@@ -358,14 +370,16 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
       },
     ];
 
-    if (showSorting) {
+    if (sortChoice !== null) {
       definitions.push({
         id: "sort",
         title: t("sidebar.display.sort.label"),
         content: (
           <SortPage
-            preferences={preferences}
-            automaticSortSupported={workspaceSortSupported}
+            grouping={preferences.grouping}
+            selectedSort={sortChoice}
+            onSelect={preferences.setWorkspaceSort}
+            hostSortTimesSupported={workspaceSortSupported}
             ownMessageSortSupported={ownMessageSortSupported}
           />
         ),
@@ -411,12 +425,12 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
   }, [
     t,
     preferences,
+    sortChoice,
     workspaceSortSupported,
     ownMessageSortSupported,
     hosts,
     showHostFilter,
     showProjectFilter,
-    showSorting,
     showRecentlyDone,
     allProjects,
     resolvedProjectFilters,
@@ -454,7 +468,7 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
           >
             {t("sidebar.display.grouping.label")}
           </MenuSubTrigger>
-          {showSorting ? (
+          {sortChoice !== null ? (
             <MenuSubTrigger id="sort" value={sortLabel} testID="sidebar-display-sort">
               {t("sidebar.display.sort.label")}
             </MenuSubTrigger>
@@ -560,53 +574,72 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
 
 /** The current sort's name, or the update notice when a host cannot sort that way yet. */
 function resolveSortLabel(input: {
-  sort: SidebarWorkspaceSort;
+  sort: SidebarSort | null;
   workspaceSortSupported: boolean;
   ownMessageSortSupported: boolean;
   t: (key: string) => string;
-}): string {
+}): string | undefined {
+  if (input.sort === null) return undefined;
   if (input.sort === "ownMessage" && !input.ownMessageSortSupported) {
     return input.t("sidebar.display.sort.ownMessageUpdateHost");
   }
-  if (HOST_SORTS.includes(input.sort) && !input.workspaceSortSupported) {
+  if (sortNeedsHostSortTimes(input.sort) && !input.workspaceSortSupported) {
     return input.t("sidebar.display.sort.updateHost");
   }
   return input.t(SORT_LABEL_KEYS[input.sort]);
 }
 
 function SortPage({
-  preferences,
-  automaticSortSupported,
+  grouping,
+  selectedSort,
+  onSelect,
+  hostSortTimesSupported,
   ownMessageSortSupported,
 }: {
-  preferences: Preferences;
-  automaticSortSupported: boolean;
+  grouping: SidebarGroupMode;
+  selectedSort: SidebarSort;
+  onSelect: (sort: SidebarSort) => void;
+  hostSortTimesSupported: boolean;
   ownMessageSortSupported: boolean;
 }): ReactElement {
   const { t } = useTranslation();
-  const renderOption = (sort: SidebarWorkspaceSort) => (
+  const offered = offeredSidebarSorts(grouping);
+  const renderOption = (sort: SidebarSort) => (
     <OptionItem
       key={sort}
       value={sort}
       icon={SORT_ICONS[sort]}
       label={t(SORT_LABEL_KEYS[sort])}
-      selected={preferences.workspaceSort === sort}
-      onSelect={preferences.setWorkspaceSort}
+      selected={selectedSort === sort}
+      onSelect={onSelect}
       testID={`sidebar-sort-${sort}`}
     />
   );
+  // The client sorts work on any host. The host sorts need its sort times, so they sit under a
+  // separator and turn into one update notice when a host is too old.
+  const clientSorts = offered.filter(
+    (sort) => !sortNeedsHostSortTimes(sort) && sort !== "ownMessage",
+  );
+  const hostSorts = offered.filter(sortNeedsHostSortTimes);
+  const offersOwnMessage = offered.includes("ownMessage");
+  let hostSortItems: ReactNode = null;
+  if (hostSorts.length > 0) {
+    hostSortItems = hostSortTimesSupported ? (
+      hostSorts.map(renderOption)
+    ) : (
+      <MenuItem disabled>{t("sidebar.display.sort.updateHost")}</MenuItem>
+    );
+  }
   return (
     <>
-      {CLIENT_SORTS.map(renderOption)}
-      <MenuSeparator />
-      {automaticSortSupported ? (
-        HOST_SORTS.map(renderOption)
-      ) : (
-        <MenuItem disabled>{t("sidebar.display.sort.updateHost")}</MenuItem>
-      )}
-      {ownMessageSortSupported ? renderOption("ownMessage") : null}
+      {clientSorts.map(renderOption)}
+      {clientSorts.length > 0 && (hostSorts.length > 0 || offersOwnMessage) ? (
+        <MenuSeparator />
+      ) : null}
+      {hostSortItems}
+      {offersOwnMessage && ownMessageSortSupported ? renderOption("ownMessage") : null}
       {/* One update notice is enough when the host has neither kind of sort time. */}
-      {automaticSortSupported && !ownMessageSortSupported ? (
+      {offersOwnMessage && hostSortTimesSupported && !ownMessageSortSupported ? (
         <MenuItem disabled>{t("sidebar.display.sort.ownMessageUpdateHost")}</MenuItem>
       ) : null}
     </>
@@ -1032,8 +1065,8 @@ function HostFilterPage({
 
 const styles = StyleSheet.create((theme) => ({
   trigger: {
-    width: 28,
-    height: 28,
+    width: SIDEBAR_DISPLAY_MENU_TRIGGER_SIZE,
+    height: SIDEBAR_DISPLAY_MENU_TRIGGER_SIZE,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: theme.borderRadius.md,

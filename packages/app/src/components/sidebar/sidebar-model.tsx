@@ -24,6 +24,7 @@ import type { SidebarShortcutModel } from "@/utils/sidebar-shortcuts";
 import { resolveRecentlyDoneTickMs } from "./display-preferences/recently-done";
 import { useNowTick } from "@/hooks/use-now-tick";
 import { buildSidebarProjection } from "./sidebar-projection";
+import { resolveProjectSort } from "./sidebar-sort";
 import type { SidebarProjectIconTarget } from "@/utils/sidebar-project-row-model";
 import { filterWorkspacesByLabels, type SidebarWorkspaceGroup } from "./sidebar-labels";
 import { filterWorkspacesByProjects, resolveActiveProjectFilters } from "./sidebar-project-filter";
@@ -95,6 +96,8 @@ export function SidebarModelProvider({
   const showBackground = useSidebarViewStore((state) => state.showBackground);
   const groupMode = useSidebarViewStore((state) => state.groupMode);
   const workspaceSort = useSidebarViewStore((state) => state.workspaceSort);
+  // Project and inbox grouping order by this; a stored sort they do not offer reads as Created.
+  const projectSort = resolveProjectSort(workspaceSort);
   const labelFilter = useSidebarViewStore((state) => state.labelFilter);
   const projectFilters = useSidebarViewStore((state) => state.projectFilters);
   const reconcileLabelFilter = useSidebarViewStore((state) => state.reconcileLabelFilter);
@@ -106,6 +109,9 @@ export function SidebarModelProvider({
     (state) => state.collapsedWorkspaceGroupKeys,
   );
   const pinnedCollapsed = useSidebarCollapsedSectionsStore((state) => state.collapsedPinned);
+  const workspacesCollapsed = useSidebarCollapsedSectionsStore(
+    (state) => state.collapsedWorkspaces,
+  );
   const pinnedWorkspaceOrder = useSidebarOrderStore((state) => state.pinnedWorkspaceOrder);
   const toggleProjectCollapsed = useSidebarCollapsedSectionsStore(
     (state) => state.toggleProjectCollapsed,
@@ -136,7 +142,7 @@ export function SidebarModelProvider({
   // for a filter that does not need it costs a retained-but-inactive sidebar real work.
   // Hardware keyboard navigation needs the same filtered targets while the sidebar is hidden.
   const needsWorkspaceEntries =
-    groupMode !== "project" || hasActiveLabelFilter || isSidebarModelSort(workspaceSort);
+    groupMode !== "project" || hasActiveLabelFilter || isSidebarModelSort(projectSort);
   const workspaceEntriesByKey = useSidebarWorkspaceEntries(
     list.workspacePlacements,
     modelActive || needsWorkspaceEntries,
@@ -188,7 +194,7 @@ export function SidebarModelProvider({
   // Only the active sort's keys are built; the other sorts read none of them.
   const labelByKey = useMemo(() => {
     const labels = new Map<string, string>();
-    if (workspaceSort !== "name") return labels;
+    if (projectSort !== "name") return labels;
     for (const [workspaceKey, entry] of filteredWorkspaceEntriesByKey) {
       labels.set(
         workspaceKey,
@@ -196,10 +202,10 @@ export function SidebarModelProvider({
       );
     }
     return labels;
-  }, [filteredWorkspaceEntriesByKey, workspaceSort, workspaceTitleSource]);
+  }, [filteredWorkspaceEntriesByKey, projectSort, workspaceTitleSource]);
   const sortedProjects = useMemo(() => {
     const timeByKey = new Map<string, number>();
-    const timeOf = sidebarSortTime(workspaceSort);
+    const timeOf = sidebarSortTime(projectSort);
     if (timeOf) {
       for (const [workspaceKey, entry] of filteredWorkspaceEntriesByKey) {
         // A pinned workspace shows in Pinned, not under its project, so it cannot move it.
@@ -208,23 +214,23 @@ export function SidebarModelProvider({
     }
     return sortSidebarProjects({
       projects: filteredProjects,
-      workspaceSort,
+      workspaceSort: projectSort,
       labelByKey,
       timeByKey,
     });
-  }, [filteredProjects, workspaceSort, filteredWorkspaceEntriesByKey, labelByKey]);
+  }, [filteredProjects, projectSort, filteredWorkspaceEntriesByKey, labelByKey]);
   const inboxSortKeys = useMemo(() => {
     if (groupMode !== "inbox") return EMPTY_INBOX_SORT_KEYS;
     const manualIndexByKey = new Map<string, number>();
-    if (workspaceSort === "manual") {
+    if (projectSort === "manual") {
       for (const project of sortedProjects) {
         for (const workspace of project.workspaces) {
           manualIndexByKey.set(workspace.workspaceKey, manualIndexByKey.size);
         }
       }
     }
-    return { sort: workspaceSort, labelByKey, manualIndexByKey };
-  }, [groupMode, labelByKey, sortedProjects, workspaceSort]);
+    return { sort: projectSort, labelByKey, manualIndexByKey };
+  }, [groupMode, labelByKey, sortedProjects, projectSort]);
   const pinnedKeys = usePinnedSidebarKeys(sortedProjects);
   // Only status mode draws the group, so project mode schedules no timer and re-groups nothing.
   const windowMs = sidebarRecentlyDoneWindowMinutes * 60_000;
@@ -242,7 +248,10 @@ export function SidebarModelProvider({
       groupMode,
       recentlyDoneSince,
       inboxSortKeys,
+      workspaceSort,
+      workspaceSortSupported: list.workspaceSortSupported,
       pinnedCollapsed,
+      workspacesCollapsed,
       collapsedProjectKeys,
       collapsedWorkspaceGroupKeys,
       t,
@@ -252,9 +261,12 @@ export function SidebarModelProvider({
       collapsedWorkspaceGroupKeys,
       groupMode,
       inboxSortKeys,
+      workspaceSort,
+      list.workspaceSortSupported,
       list.projectNamesByViewKey,
       sortedProjects,
       pinnedCollapsed,
+      workspacesCollapsed,
       pinnedKeys,
       pinnedWorkspaceOrder,
       recentlyDoneSince,

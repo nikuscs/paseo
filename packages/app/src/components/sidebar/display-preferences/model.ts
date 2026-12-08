@@ -1,3 +1,4 @@
+import type { SidebarSort } from "../sidebar-sort";
 import { useCallback, useMemo } from "react";
 import {
   useAppSettings,
@@ -8,7 +9,6 @@ import {
   useSidebarViewStore,
   type SidebarGroupMode,
   type SidebarLabelFilter,
-  type SidebarWorkspaceSort,
 } from "@/stores/sidebar-view-store";
 import { useInstalledPlugins } from "@/plugins/registry";
 import {
@@ -28,8 +28,8 @@ export interface SidebarDisplayPreferences {
   showBackground: boolean;
   toggleBackground: () => void;
   grouping: SidebarGroupMode;
-  workspaceSort: SidebarWorkspaceSort;
-  setWorkspaceSort: (sort: SidebarWorkspaceSort) => void;
+  workspaceSort: SidebarSort;
+  setWorkspaceSort: (sort: SidebarSort) => void;
   setGrouping: (mode: SidebarGroupMode) => void;
   titleSource: WorkspaceTitleSource;
   setTitleSource: (source: WorkspaceTitleSource) => void;

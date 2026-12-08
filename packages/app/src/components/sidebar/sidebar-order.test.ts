@@ -90,8 +90,9 @@ function makeEntries(seed: number, count = 24): SidebarWorkspaceEntry[] {
       currentBranch: null,
       statusBucket: STATUSES[Math.floor(random() * STATUSES.length)]!,
       statusEnteredAt: pickTime(random),
+      waitingOn: 0,
       activityAt: pickTime(random),
-      lastPromptAt: pickTime(random),
+      lastUserMessageAt: pickTime(random),
       lastOwnMessageAt: pickTime(random, 0.4),
       createdAt: pickTime(random, 0.1),
       hasOpenAgents: random() < 0.7,
@@ -161,6 +162,9 @@ function inboxInput(input: {
     workspaceEntriesByKey: new Map(input.entries.map((entry) => [entry.workspaceKey, entry])),
     projectNamesByViewKey: new Map(input.projects.map((p) => [p.viewKey, p.projectName])),
     groupMode: "inbox",
+    workspaceSort: input.sort,
+    workspaceSortSupported: true,
+    workspacesCollapsed: false,
     recentlyDoneSince: null,
     inboxSortKeys: { sort: input.sort, labelByKey, manualIndexByKey: manualIndex(input.projects) },
     pinnedCollapsed: false,
@@ -214,6 +218,7 @@ function cappedKeys(
     selectSidebarGroupVisibility({
       items: rows,
       expanded: false,
+      collapsed: false,
       policy: statusRowVisibilityPolicy(capsUnreadAsDone),
       selection,
     }).visibleItems,
@@ -231,6 +236,7 @@ function expectShowLessCaps(
   const capped = selectSidebarGroupVisibility({
     items: rows,
     expanded: false,
+    collapsed: false,
     policy,
     selection,
   });
@@ -246,6 +252,7 @@ function expectShowLessCaps(
   const expanded = selectSidebarGroupVisibility({
     items: rows,
     expanded: true,
+    collapsed: false,
     policy,
     selection,
   });

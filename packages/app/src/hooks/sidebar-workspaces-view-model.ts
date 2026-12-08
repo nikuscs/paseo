@@ -37,15 +37,18 @@ export interface SidebarWorkspacePlacement {
 export interface SidebarStatusWorkspacePlacement extends SidebarWorkspacePlacement {
   statusBucket: SidebarStateBucket;
   statusEnteredAt: Date | null;
+  /** Everything the workspace's agents wait on, from the descriptor. 0 from an older daemon. */
+  waitingOn: number;
 }
 
 export interface SidebarWorkspaceEntry extends SidebarStatusWorkspacePlacement {
   activityAt?: Date | null;
-  /** The host's time for the newest prompt sent to any agent in the workspace, by anyone. */
-  lastPromptAt?: Date | null;
   /** The newest message the user sent here; agents and schedules leave it alone. */
   lastOwnMessageAt?: Date | null;
-  createdAt?: Date | null;
+  // The times the Created and Last prompt sorts order by. Null from a host that predates them.
+  // Last prompt is the newest prompt sent to any agent in the workspace, by anyone.
+  createdAt: Date | null;
+  lastUserMessageAt: Date | null;
   /**
    * Whether the workspace has an open (unarchived, foreground) agent. Null until the host's agent
    * list has loaded, so a cold start never reads every workspace as empty.
@@ -226,10 +229,11 @@ export function createSidebarWorkspaceEntry(input: {
     currentBranch: normalizeCurrentBranch(input.workspace.gitRuntime?.currentBranch),
     statusBucket: effectiveStatus.status,
     statusEnteredAt: effectiveStatus.enteredAt,
+    waitingOn: input.workspace.waitingOn ?? 0,
     activityAt: resolveWorkspaceActivityAt(input.workspace, agentActivity),
-    lastPromptAt: input.workspace.lastUserMessageAt,
     lastOwnMessageAt: input.workspace.lastUserAuthoredMessageAt ?? null,
     createdAt: input.workspace.createdAt,
+    lastUserMessageAt: input.workspace.lastUserMessageAt,
     // The activity index holds one entry per workspace with an open root agent.
     hasOpenAgents: resolveHasOpenAgents(agentActivity, input.isAgentListKnown),
     archivingAt: input.workspace.archivingAt,

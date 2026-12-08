@@ -20,7 +20,7 @@ nav: API 参考
 - 消息 Composer 中的斜杠命令、[控件](#composer-items)、胶囊和可搜索的外部资源；
 - 工作区标题栏中的[按钮](#header-buttons)，以及新建工作区界面上的[字段](#new-workspace-items)；
 - [设置界面](#settings-screens)，以及 **设置 → 外观** 中的浅色和深色主题；
-- 经过转换的、以及由 daemon 推送的 Agent 时间线行；
+- 经过转换的、以及由 daemon 推送的 Agent 时间线行，以及随对话滚动的[聊天底部栏项](#chat-footer-items)；
 - 面向活跃客户端或移动推送的[通知](#notifications)以及自定义点击处理函数；
 - 在 daemon 旁运行、经过 schema 校验的 RPC 处理函数和事件流；
 - 修改或观察工作区、worktree 和 Agent 操作的[钩子](/docs/plugins/hooks)；
@@ -62,7 +62,10 @@ my-plugin/
   shared/greeting.ts
   package.json
   tsconfig.json
+  .gitignore
 ```
+
+当插件只在 daemon 上运行时，传入 `--server-only` 以省略 `index.client.tsx`、`client/`、`shared/` 和 React 依赖。
 
 必需的根 manifest 是 `paseo-plugin.json`：
 
@@ -1437,6 +1440,79 @@ client.addWorkspacePanel({ id: "review", title: "Review", icon: { svg: reviewIco
 
 早于此 API 的应用没有 `ProjectIcon`，该导出为 undefined。请先检查 `typeof ProjectIcon === "function"`，否则绘制你自己的占位图标。
 
+## 聊天底部栏项 {#chat-footer-items}
+
+`client.addChatFooterItem({ id, Component })` 会在插件所在主机上每个可交互的滚动聊天底部注册一个按 Agent 渲染的组件，并返回一个清理函数。适用于随对话一起滚动、而不是固定悬停在 Composer 上方的实时 Agent 状态、后续提示或操作卡片。
+
+`Component` 接收 `PluginChatFooterItemProps`：
+
+| 字段                      | 含义                                                                    |
+| ------------------------- | ----------------------------------------------------------------------- |
+| `theme`、`host`、`layout` | 同 `PluginScreenProps`。                                                |
+| `agentId`                 | 当前对话的 Agent ID。                                                   |
+| `openScreen(input)`       | 打开此插件的某个界面：`{ screenId, params? }`。未知界面 ID 会抛出错误。 |
+
+宿主为每一项提供与聊天列等宽的原始受限画布，不施加横向内边距或卡片外框。请自行设置间距和样式，或在无需显示时返回 `null`（返回 `null` 会完整保留空聊天提示）。
+
+插件底部栏项按注册顺序渲染在 Paseo 的回合状态行、待处理权限卡片和 Composer 底部留白之前，从而让 Paseo 自身的审批操作始终最贴近 Composer。每一项都运行在独立的错误边界内；某一项抛出错误不会影响其他插件或聊天内容。可交互的 Agent 标签页、弹窗面板和 `<AgentChat />` 嵌入视图都会渲染底部栏项，只读子 Agent 视图则会省略它们。
+
+请在组件内部通过 `useAgent(agentId, selector)` 或插件 RPC 与订阅读取响应式状态。早于此 API 的应用没有 `addChatFooterItem`，调用前请使用 `if (!client.addChatFooterItem) return () => {};`（或返回之前的清理函数）进行保护。不要使用带 `else` 分支的 `typeof client.addChatFooterItem === "function"`，因为 `PluginClientContext` 上的 `addChatFooterItem` 是必填属性，TypeScript 会把该 `else` 分支收窄为 `never`：
+
+```tsx
+import {
+  useAgent,
+  type PluginChatFooterItemProps,
+  type PluginClientContext,
+  type PluginScreenProps,
+} from "@getpaseo/plugin/client";
+import { Pressable, Text, View } from "react-native";
+
+function DetailsScreen({ theme, params }: PluginScreenProps) {
+  return (
+    <View style={{ flex: 1, padding: 24, backgroundColor: theme.colors.surface0 }}>
+      <Text style={{ color: theme.colors.foreground }}>Agent {params.agentId ?? "unknown"}</Text>
+    </View>
+  );
+}
+
+function AgentFooter({ agentId, theme, openScreen }: PluginChatFooterItemProps) {
+  const status = useAgent(agentId, (agent) => agent.status);
+  if (status !== "running") return null;
+
+  return (
+    <View
+      style={{
+        marginTop: 8,
+        padding: 12,
+        borderRadius: 8,
+        backgroundColor: theme.colors.surface1,
+      }}
+    >
+      <Pressable onPress={() => openScreen({ screenId: "details", params: { agentId } })}>
+        <Text style={{ color: theme.colors.foreground }}>Agent is running. View details</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+export default function contribute(client: PluginClientContext) {
+  const stopScreen = client.addScreen({
+    id: "details",
+    title: "Agent details",
+    Component: DetailsScreen,
+  });
+  if (!client.addChatFooterItem) return stopScreen;
+  const stopFooter = client.addChatFooterItem({
+    id: "run-status",
+    Component: AgentFooter,
+  });
+  return () => {
+    stopFooter();
+    stopScreen();
+  };
+}
+```
+
 ## 时间线条目 {#timeline-items}
 
 插件可以用自己的数据和 React Native 渲染器替换 Agent 时间线中的条目。两项注册都是客户端贡献。Paseo 在构建渲染模型时应用转换器，包括每一次实时的流式更新。
@@ -1874,23 +1950,23 @@ const [state, setState] = useTabState(tab, schema, { view: "preview" });
 
 工作区快照字段：
 
-| 字段                 | 类型                                                              |
-| -------------------- | ----------------------------------------------------------------- |
-| `id`                 | `string`                                                          |
-| `projectId`          | `string`                                                          |
-| `projectDisplayName` | `string`                                                          |
-| `projectRootPath`    | `string`                                                          |
-| `directory`          | `string`                                                          |
-| `projectKind`        | `"git" \| "non_git" \| "directory"`                               |
-| `kind`               | `"directory" \| "local_checkout" \| "checkout" \| "worktree"`     |
-| `name`               | `string`                                                          |
-| `title`              | `string \| null`                                                  |
-| `status`             | `"needs_input" \| "failed" \| "running" \| "attention" \| "done"` |
-| `statusEnteredAt`    | ISO 时间戳或 `null`                                               |
-| `archivingAt`        | ISO 时间戳或 `null`                                               |
-| `diffStat`           | `{ additions: number; deletions: number } \| null`                |
-| `parentWorkspace`    | `WorkspaceRef \| null`                                            |
-| `metadata`           | `Readonly<Record<string, JsonValue>>`                             |
+| 字段                 | 类型                                                                           |
+| -------------------- | ------------------------------------------------------------------------------ |
+| `id`                 | `string`                                                                       |
+| `projectId`          | `string`                                                                       |
+| `projectDisplayName` | `string`                                                                       |
+| `projectRootPath`    | `string`                                                                       |
+| `directory`          | `string`                                                                       |
+| `projectKind`        | `"git" \| "non_git" \| "directory"`                                            |
+| `kind`               | `"directory" \| "local_checkout" \| "checkout" \| "worktree"`                  |
+| `name`               | `string`                                                                       |
+| `title`              | `string \| null`                                                               |
+| `status`             | `"needs_input" \| "failed" \| "running" \| "waiting" \| "attention" \| "done"` |
+| `statusEnteredAt`    | ISO 时间戳或 `null`                                                            |
+| `archivingAt`        | ISO 时间戳或 `null`                                                            |
+| `diffStat`           | `{ additions: number; deletions: number } \| null`                             |
+| `parentWorkspace`    | `WorkspaceRef \| null`                                                         |
+| `metadata`           | `Readonly<Record<string, JsonValue>>`                                          |
 
 Agent 快照字段：
 
@@ -3050,6 +3126,8 @@ function PullRequestAction({ theme }: PluginSurfaceProps) {
 
 如果要运行用户不需要看到的辅助任务，例如分类或摘要，请在已有工作区中把它创建为[后台 Agent](/docs/sdk/agents#run-a-helper-as-a-background-agent)。
 
+如需唤醒 Agent 或发送后续消息而不中断正在运行的轮次，请调用 `paseo.agents.ref(agentId).send(message, { activeTurnBehavior: "queue" })`。省略 `activeTurnBehavior` 时，插件等非 Agent 调用方默认使用 `"interrupt"`。不支持非 Agent 排队的旧版主机即使在 Agent 空闲时也会拒绝 `{ activeTurnBehavior: "queue" }` 并返回更新主机错误。
+
 ### 发现主机并指定另一台主机 {#discover-hosts-and-target-another-host}
 
 使用 `useHosts()` 显示已配置的主机，并在操作回调中使用 `getPaseoClient(serverId)` 对其中一台主机
@@ -3540,6 +3618,7 @@ daemon 在一个隔离的目录中安装每个候选包及其生产依赖。激�
 
 ```bash
 paseo plugin init /absolute/path/to/plugin
+paseo plugin init /absolute/path/to/plugin --server-only
 paseo plugin install /absolute/path/to/plugin
 paseo plugin install /absolute/path/to/plugin --id another-runtime-id
 paseo plugin add owner/slug

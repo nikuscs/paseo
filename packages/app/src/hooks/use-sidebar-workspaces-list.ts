@@ -7,6 +7,7 @@ import { useWorkspaceDirectoryServerIds } from "@/stores/session-store-hooks";
 import { workspaceEqualityFns } from "@/stores/session-store-hooks/selectors";
 import { useWorkspaceStructure } from "@/stores/session-store-hooks";
 import { getHostRuntimeStore, useHostRegistryLoaded, useHosts } from "@/runtime/host-runtime";
+import { resolveProjectSort } from "@/components/sidebar/sidebar-sort";
 import { useSidebarOrderStore } from "@/stores/sidebar-order-store";
 import { isSidebarModelSort, useSidebarViewStore } from "@/stores/sidebar-view-store";
 import {
@@ -152,8 +153,9 @@ export function useSidebarWorkspacesList(options?: {
     "workspaceOwnMessageTimes",
   );
   const ownMessageSortSupported = ![...ownMessageSupport.values()].includes(false);
+  const projectSort = resolveProjectSort(workspaceSort);
   // Name and activity sort in the sidebar model, on top of the manual structure.
-  const structureSort = isSidebarModelSort(workspaceSort) ? "manual" : workspaceSort;
+  const structureSort = isSidebarModelSort(projectSort) ? "manual" : projectSort;
   // Inbox mode orders rows itself, but its manual sort follows the saved drag order, so the
   // structure keeps that order for it.
   const sort =

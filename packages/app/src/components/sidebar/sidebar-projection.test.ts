@@ -7,6 +7,7 @@ import type {
 } from "@/hooks/use-sidebar-workspaces-list";
 import type { SidebarGroupMode } from "@/stores/sidebar-view-store";
 import { buildSidebarProjection } from "./sidebar-projection";
+import type { SidebarSort } from "./sidebar-sort";
 
 function makeWorkspace(
   id: string,
@@ -32,6 +33,9 @@ function makeWorkspace(
     currentBranch: null,
     statusBucket,
     statusEnteredAt: null,
+    waitingOn: 0,
+    createdAt: null,
+    lastUserMessageAt: null,
     archivingAt: null,
     diffStat: null,
     prHint: null,
@@ -73,7 +77,9 @@ const EMPTY_INBOX_SORT_KEYS = {
 
 function projectionInput(options?: {
   groupMode?: SidebarGroupMode;
+  workspaceSort?: SidebarSort;
   pinnedCollapsed?: boolean;
+  workspacesCollapsed?: boolean;
   recentlyDoneSince?: number | null;
 }) {
   const pinned = makeWorkspace("pinned", "running");
@@ -91,7 +97,10 @@ function projectionInput(options?: {
     ]),
     projectNamesByViewKey: new Map([["project", "Project"]]),
     groupMode: options?.groupMode ?? ("project" as const),
+    workspaceSort: options?.workspaceSort ?? ("created" as const),
+    workspaceSortSupported: true,
     pinnedCollapsed: options?.pinnedCollapsed ?? false,
+    workspacesCollapsed: options?.workspacesCollapsed ?? false,
     collapsedProjectKeys: new Set<string>(),
     collapsedWorkspaceGroupKeys: new Set<string>(),
     t: i18n.t,
@@ -122,10 +131,14 @@ function twoProjectInput(groupMode: SidebarGroupMode) {
   };
 }
 
+function rowIds(rows: readonly { workspaceId: string }[] | undefined): string[] {
+  return (rows ?? []).map((entry) => entry.workspaceId);
+}
+
 describe("buildSidebarProjection", () => {
   // The rule that outlived the bug it was written for: a project icon is fetched per project, so
   // whatever a mode groups by, the rows it produces can only reference projects already covered.
-  for (const groupMode of ["project", "status", "inbox"] as const) {
+  for (const groupMode of ["project", "status", "none", "inbox"] as const) {
     it(`covers every row ${groupMode} grouping renders with a project icon target`, () => {
       const projection = buildSidebarProjection(twoProjectInput(groupMode));
       const covered = new Set(projection.projectIconTargets.map((target) => target.projectViewKey));
@@ -167,9 +180,7 @@ describe("buildSidebarProjection", () => {
     const projection = buildSidebarProjection(projectionInput({ groupMode: "status" }));
 
     expect(projection.workspaceGroups.map((group) => group.key)).toEqual(["needs_input"]);
-    expect(projection.workspaceGroups[0]?.rows.map((entry) => entry.workspaceId)).toEqual([
-      "unpinned",
-    ]);
+    expect(rowIds(projection.workspaceGroups[0]?.rows)).toEqual(["unpinned"]);
     expect(projection.shortcutModel.shortcutTargets).toEqual([
       { serverId: "srv", workspaceId: "pinned" },
       { serverId: "srv", workspaceId: "unpinned" },
@@ -235,6 +246,80 @@ describe("buildSidebarProjection", () => {
     expect(projection.shortcutModel.shortcutTargets).toContainEqual({
       serverId: "srv",
       workspaceId: "done",
+    });
+  });
+
+  // The open workspace's row stays under a folded header, but like every row a fold hides, it
+  // takes no number: Cmd+1 to 9 walk the rows of open containers only.
+  for (const groupMode of ["project", "status", "none", "inbox"] as const) {
+    it(`does not number any row under a folded Workspaces section in ${groupMode} grouping`, () => {
+      const projection = buildSidebarProjection(
+        projectionInput({ groupMode, workspacesCollapsed: true }),
+      );
+
+      expect(projection.shortcutModel.shortcutTargets).toEqual([
+        { serverId: "srv", workspaceId: "pinned" },
+      ]);
+    });
+  }
+
+  describe("ungrouped", () => {
+    function ungroupedInput(workspaceSort: SidebarSort) {
+      const pinned = makeWorkspace("pinned", "running");
+      const old = makeWorkspace("old", "done");
+      const recent = makeWorkspace("recent", "done");
+      old.entry.name = "alpha";
+      recent.entry.name = "zulu";
+      old.entry.createdAt = new Date("2026-01-01T00:00:00Z");
+      old.entry.statusEnteredAt = new Date("2026-03-02T00:00:00Z");
+      recent.entry.createdAt = new Date("2026-02-01T00:00:00Z");
+      recent.entry.statusEnteredAt = new Date("2026-03-01T00:00:00Z");
+      return {
+        ...projectionInput({ groupMode: "none", workspaceSort }),
+        projects: [makeProject([pinned.placement, old.placement, recent.placement])],
+        pinnedKeys: {
+          pinnedWorkspaceKeys: [pinned.placement.workspaceKey],
+          pinnedAtByKey: { [pinned.placement.workspaceKey]: "2026-07-12T12:00:00.000Z" },
+        },
+        workspaceEntriesByKey: new Map(
+          [pinned, old, recent].map(({ entry }) => [entry.workspaceKey, entry]),
+        ),
+      };
+    }
+
+    it("is one headerless list of the unpinned workspaces, with pinned chats above it", () => {
+      const projection = buildSidebarProjection(ungroupedInput("created"));
+
+      expect(projection.workspaceGroups).toHaveLength(1);
+      expect(projection.workspaceGroups[0]?.header).toEqual({ kind: "none" });
+      expect(rowIds(projection.workspaceGroups[0]?.rows)).toEqual(["recent", "old"]);
+      expect(rowIds(projection.pinnedGroups.pinnedChats)).toEqual(["pinned"]);
+      expect(projection.shortcutModel.shortcutTargets).toEqual([
+        { serverId: "srv", workspaceId: "pinned" },
+        { serverId: "srv", workspaceId: "recent" },
+        { serverId: "srv", workspaceId: "old" },
+      ]);
+    });
+
+    it("orders the list by the stored sort", () => {
+      const byStatusChange = buildSidebarProjection(ungroupedInput("statusChange"));
+
+      expect(rowIds(byStatusChange.workspaceGroups[0]?.rows)).toEqual(["old", "recent"]);
+    });
+
+    it("orders by name when a host cannot supply the sort times", () => {
+      const projection = buildSidebarProjection({
+        ...ungroupedInput("created"),
+        workspaceSortSupported: false,
+      });
+
+      expect(rowIds(projection.workspaceGroups[0]?.rows)).toEqual(["old", "recent"]);
+    });
+
+    it("reads a stored sort this grouping does not offer as Created", () => {
+      const projection = buildSidebarProjection(ungroupedInput("manual"));
+
+      expect(rowIds(projection.workspaceGroups[0]?.rows)).toEqual(["recent", "old"]);
     });
   });
 });

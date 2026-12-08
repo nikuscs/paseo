@@ -54,6 +54,7 @@ function installedWithView(serverId: string, pluginId: string, viewId: string): 
     clientSlashCommands: [],
     attachmentSources: [],
     themes: [],
+    chatFooterItems: [],
     timelineTransformers: [],
     timelineRenderers: [],
     notificationOpenHandlers: [],

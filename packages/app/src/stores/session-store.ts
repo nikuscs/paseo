@@ -82,6 +82,8 @@ export interface Agent {
   provider: AgentProvider;
   status: AgentLifecycleStatus;
   backgroundWork?: AgentBackgroundWorkSummary;
+  /** Everything the agent waits on once its turn ends. Absent from older daemons. */
+  waitingOn?: number;
   turn: TurnLiveness;
   createdAt: Date;
   updatedAt: Date;
@@ -145,6 +147,8 @@ export interface WorkspaceDescriptor {
   status: WorkspaceDescriptorPayload["status"];
   statusEnteredAt: Date | null;
   activityAt?: Date | null;
+  /** What the workspace's agents wait on in total. Absent from older daemons. */
+  waitingOn?: number;
   archivingAt: string | null;
   diffStat: { additions: number; deletions: number } | null;
   scripts: WorkspaceDescriptorPayload["scripts"];
@@ -197,6 +201,7 @@ export function normalizeWorkspaceDescriptor(
     status: payload.status,
     statusEnteredAt: normalizeWorkspaceDate(payload.statusEnteredAt),
     activityAt: normalizeWorkspaceDate(payload.activityAt),
+    waitingOn: payload.waitingOn,
     archivingAt: payload.archivingAt ?? null,
     diffStat: payload.diffStat ?? null,
     scripts: (payload.scripts ?? []).map((s) => Object.assign({}, s)),

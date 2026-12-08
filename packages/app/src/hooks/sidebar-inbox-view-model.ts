@@ -34,7 +34,9 @@ export interface InboxSortKeys {
 
 export function resolveInboxGroupKey(workspace: SidebarWorkspaceEntry): InboxGroupKey {
   switch (workspace.statusBucket) {
+    // Waiting on background work or other agents is still working, not back with you.
     case "running":
+    case "waiting":
       return "running";
     // Waiting on you is back with you, like finished work.
     case "needs_input":
@@ -94,9 +96,11 @@ function createInboxRowComparator(
     case "created":
       return newestFirst((row) => row.createdAt, byKey);
     case "lastPrompt":
-      return newestFirst((row) => row.lastPromptAt ?? row.createdAt, byKey);
+      return newestFirst((row) => row.lastUserMessageAt ?? row.createdAt, byKey);
     case "ownMessage":
       return newestFirst((row) => row.lastOwnMessageAt ?? row.createdAt, byKey);
+    case "statusChange":
+      return newestFirst((row) => row.statusEnteredAt, byKey);
   }
 }
 
