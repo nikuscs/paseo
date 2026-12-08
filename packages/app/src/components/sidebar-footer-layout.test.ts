@@ -141,9 +141,10 @@ describe("resolveSidebarFooterRow", () => {
     ["plugin:notes:inbox", { id: "notes", button: { visible: false } }],
   ]);
 
-  function row(items: SidebarListItem<SidebarFooterIconId, Group>[]) {
+  function row(items: SidebarListItem<SidebarFooterIconId, Group>[], usageItemShown = false) {
     return resolveSidebarFooterRow<Group, Entry>({
       items,
+      usageItemShown,
       selectPluginIcon: (group) => {
         const entry = entries.get(group.id);
         if (!entry) throw new Error(`No entry for ${group.id}`);
@@ -201,5 +202,20 @@ describe("resolveSidebarFooterRow", () => {
     ]);
     expect(result.actions).toEqual(["settings"]);
     expect(result.pluginIcons.size).toBe(0);
+  });
+
+  const defaultIcons: SidebarListItem<SidebarFooterIconId, Group>[] = [
+    { kind: "builtin", key: "add-project", id: "add-project", visible: true },
+    { kind: "builtin", key: "usage", id: "usage", visible: true },
+    { kind: "builtin", key: "hosts", id: "hosts", visible: true },
+    { kind: "builtin", key: "help", id: "help", visible: true },
+  ];
+
+  it("leaves Usage off the icon row while the sidebar Usage item opens it", () => {
+    expect(row(defaultIcons, true).actions).toEqual(["add-project", "hosts", "help", "settings"]);
+  });
+
+  it("keeps the Usage icon when the sidebar Usage item is off", () => {
+    expect(row(defaultIcons, false).actions).toEqual([...SIDEBAR_FOOTER_ACTIONS]);
   });
 });

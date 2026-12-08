@@ -301,6 +301,7 @@ const CODEX_APP_SERVER_CAPABILITIES: AgentCapabilityFlags = {
   supportsSessionListing: true,
   supportsDynamicModes: false,
   supportsMcpServers: true,
+  supportsAppendSystemPrompt: true,
   supportsReasoningStream: true,
   supportsToolInvocations: true,
   supportsRewindConversation: true,
@@ -4579,12 +4580,13 @@ export class CodexAppServerAgentSession implements AgentSession {
   private async readThreadHistory(
     client: CodexAppServerClientLike | null,
   ): Promise<CodexThreadHistory> {
-    if (!client || !this.currentThreadId) {
+    const threadId = this.savedCurrentThreadId();
+    if (!client || !threadId) {
       return { timeline: [], providerSubagentEvents: [] };
     }
     const { timeline, subAgentRoutes } = await loadCodexThreadHistoryTimeline({
       client,
-      threadId: this.currentThreadId,
+      threadId,
       cwd: this.config.cwd ?? null,
     });
     this.subAgentCallsByCallId.clear();

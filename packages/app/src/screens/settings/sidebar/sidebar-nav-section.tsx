@@ -12,7 +12,6 @@ import CircleGauge from "lucide-react-native/icons/circle-gauge";
 import CircleHelp from "lucide-react-native/icons/circle-question-mark";
 import FolderPlus from "lucide-react-native/icons/folder-plus";
 import Gauge from "lucide-react-native/icons/gauge";
-import History from "lucide-react-native/icons/rotate-ccw-clock";
 import Plus from "lucide-react-native/icons/plus";
 import Search from "lucide-react-native/icons/search";
 import Server from "lucide-react-native/icons/server";
@@ -52,7 +51,6 @@ const moveDownIcon = <ThemedArrowDown size={ICON_SIZE.sm} uniProps={mutedColorMa
 const BUILTIN_ICONS: Record<BuiltinSidebarItemId, LucideIcon> = {
   "new-workspace": Plus,
   "new-agent": SquarePen,
-  history: History,
   search: Search,
   schedules: CalendarClock,
   usage: Gauge,

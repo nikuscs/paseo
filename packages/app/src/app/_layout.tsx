@@ -885,7 +885,6 @@ function AppWithSidebar({ children }: { children: ReactNode }) {
     (pathname === "/open-project" ||
       pathname === "/new" ||
       pathname === "/new-agent" ||
-      pathname === "/sessions" ||
       pathname === "/schedules" ||
       routeHasKnownHost);
 

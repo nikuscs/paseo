@@ -158,16 +158,12 @@ function SidebarHeaderLabelRow({
           aria-selected={isActive}
           style={getButtonStyle(variant, rowDensity)}
         >
-          {icon ? (
-            <DensityIcon
-              icon={icon}
-              size={iconSize}
-              color={isHighlighted ? "foreground" : "foregroundMuted"}
-            />
-          ) : (
-            <View style={variant === "header" ? styles.iconSpacer : styles.iconSpacerCompact} />
-          )}
-          <Text style={[styles.label, isHighlighted && styles.labelHighlighted]}>{label}</Text>
+          <SidebarRowLabel
+            icon={icon}
+            label={label}
+            iconSize={iconSize}
+            isHighlighted={isHighlighted}
+          />
         </Pressable>
         {right === null ? null : (
           <Pressable
@@ -183,6 +179,37 @@ function SidebarHeaderLabelRow({
         )}
       </View>
     </View>
+  );
+}
+
+/**
+ * A sidebar row's icon and label, muted until the row is highlighted. A row with its own button
+ * lays them out in a row with a `theme.spacing[2]` gap.
+ */
+export function SidebarRowLabel({
+  icon,
+  label,
+  iconSize = "sm",
+  isHighlighted,
+}: {
+  icon: SidebarRowIcon | null;
+  label: string;
+  iconSize?: "sm" | "md";
+  isHighlighted: boolean;
+}) {
+  return (
+    <>
+      {icon ? (
+        <DensityIcon
+          icon={icon}
+          size={iconSize}
+          color={isHighlighted ? "foreground" : "foregroundMuted"}
+        />
+      ) : (
+        <View style={iconSize === "md" ? styles.iconSpacer : styles.iconSpacerCompact} />
+      )}
+      <Text style={[styles.label, isHighlighted && styles.labelHighlighted]}>{label}</Text>
+    </>
   );
 }
 

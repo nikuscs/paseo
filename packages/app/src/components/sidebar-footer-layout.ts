@@ -94,7 +94,8 @@ export interface SidebarFooterRow<Entry> {
 /**
  * The row's icons from the user's list: visible items in list order, then Settings, which is always
  * there. A plugin icon draws the registration `selectPluginIcon` picks, and drops out while that
- * registration hides itself.
+ * registration hides itself. While the sidebar Usage item is on it is the way to Usage, so the row
+ * leaves its own Usage icon out instead of offering a second one right below it.
  */
 export function resolveSidebarFooterRow<
   Group,
@@ -102,12 +103,14 @@ export function resolveSidebarFooterRow<
 >(input: {
   items: readonly SidebarListItem<SidebarFooterIconId, Group>[];
   selectPluginIcon: (group: Group) => Entry;
+  usageItemShown: boolean;
 }): SidebarFooterRow<Entry> {
   const actions: SidebarFooterAction[] = [];
   const pluginIcons = new Map<SidebarFooterAction, Entry>();
   for (const item of input.items) {
     if (!item.visible) continue;
     if (item.kind === "builtin") {
+      if (item.id === "usage" && input.usageItemShown) continue;
       actions.push(item.id);
       continue;
     }

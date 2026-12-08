@@ -155,9 +155,9 @@ test.describe("Workspace back history", () => {
         });
       });
 
-      await test.step("leaving a non-workspace sidebar screen (History/Sessions) to a workspace lets Back return and Forward return", async () => {
-        await page.getByTestId("sidebar-sessions").filter({ visible: true }).first().click();
-        await expect(page).toHaveURL(/\/sessions$/, { timeout: 30_000 });
+      await test.step("leaving a non-workspace sidebar screen (Schedules) to a workspace lets Back return and Forward return", async () => {
+        await page.getByTestId("sidebar-schedules").filter({ visible: true }).first().click();
+        await expect(page).toHaveURL(/\/schedules$/, { timeout: 30_000 });
 
         await selectWorkspaceInSidebar(page, workspaceA.workspaceId);
         await expect(page).toHaveURL(routeA, { timeout: 30_000 });
@@ -172,7 +172,7 @@ test.describe("Workspace back history", () => {
         });
 
         await page.goBack();
-        await expect(page).toHaveURL(/\/sessions$/, { timeout: 30_000 });
+        await expect(page).toHaveURL(/\/schedules$/, { timeout: 30_000 });
 
         await page.goForward();
         await expect(page).toHaveURL(routeA, { timeout: 30_000 });

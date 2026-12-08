@@ -1,5 +1,5 @@
-import { buildSessionsRoute } from "@/utils/host-routes";
-import { router } from "expo-router";
+import { COMMAND_CENTER_ARCHIVED_SUBLIST_ID } from "@/command-center/sublist";
+import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import {
   useCallback,
   useMemo,
@@ -277,7 +277,13 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
     () => expandAllSections(SIDEBAR_DOCKED_GROUP_KEYS),
     [expandAllSections],
   );
-  const openHistory = useCallback(() => router.push(buildSessionsRoute()), []);
+  const openArchived = useCallback(
+    () =>
+      useKeyboardShortcutsStore
+        .getState()
+        .setCommandCenterOpen(true, { sublistId: COMMAND_CENTER_ARCHIVED_SUBLIST_ID }),
+    [],
+  );
   const { labels } = useWorkspaceLabelProjection();
   const [managerOpen, setManagerOpen] = useState(false);
   const openManager = useCallback(() => setManagerOpen(true), []);
@@ -571,9 +577,9 @@ export function SidebarDisplayPreferencesMenu(): ReactElement {
             {t("sidebar.display.expandAll")}
           </MenuItem>
           <MenuSeparator />
-          {/* Archived agents live in History; this fork keeps upstream's Archived group off the
-              sidebar so docked groups keep its bottom edge. */}
-          <MenuItem onSelect={openHistory} testID="sidebar-display-view-archived">
+          {/* Archived workspaces open in Command Center; this fork keeps upstream's Archived group
+              off the sidebar so docked groups keep its bottom edge. */}
+          <MenuItem onSelect={openArchived} testID="sidebar-display-view-archived">
             {t("sidebar.display.viewArchived")}
           </MenuItem>
         </MenuSurface>

@@ -1,6 +1,5 @@
 import { router, usePathname } from "expo-router";
 import CalendarClock from "lucide-react-native/icons/calendar-clock";
-import History from "lucide-react-native/icons/rotate-ccw-clock";
 import Plus from "lucide-react-native/icons/plus";
 import Search from "lucide-react-native/icons/search";
 import SquarePen from "lucide-react-native/icons/square-pen";
@@ -45,7 +44,6 @@ import {
   buildNewAgentRoute,
   buildNewWorkspaceRoute,
   buildSchedulesRoute,
-  buildSessionsRoute,
 } from "@/utils/host-routes";
 
 interface SidebarNavRowProps {
@@ -226,26 +224,6 @@ function SidebarNewAgentRow({ onBeforeNavigate, variant = "compact" }: SidebarNa
   );
 }
 
-function SidebarHistoryRow({ onBeforeNavigate, variant = "compact" }: SidebarNavRowProps) {
-  const { t } = useTranslation();
-  const pathname = usePathname();
-  const handlePress = useCallback(() => {
-    onBeforeNavigate?.();
-    router.push(buildSessionsRoute());
-  }, [onBeforeNavigate]);
-
-  return (
-    <SidebarHeaderRow
-      icon={History}
-      label={t(builtinSidebarNavLabelKey("history"))}
-      onPress={handlePress}
-      isActive={pathname.includes("/sessions")}
-      testID="sidebar-sessions"
-      variant={variant}
-    />
-  );
-}
-
 function SidebarSearchRow({ variant = "compact" }: SidebarNavRowProps) {
   const { t } = useTranslation();
   const shortcutKeys = useShortcutKeys(builtinSidebarNavShortcutAction("search"));
@@ -289,7 +267,6 @@ function SidebarSchedulesRow({ onBeforeNavigate, variant = "compact" }: SidebarN
 const BUILTIN_ROWS: Record<BuiltinSidebarNavId, ComponentType<SidebarNavRowProps>> = {
   "new-workspace": SidebarNewWorkspaceRow,
   "new-agent": SidebarNewAgentRow,
-  history: SidebarHistoryRow,
   search: SidebarSearchRow,
   schedules: SidebarSchedulesRow,
 };

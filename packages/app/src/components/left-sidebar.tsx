@@ -112,7 +112,12 @@ import { MobilePanelOverlay } from "@/mobile-panels/presentation";
 import { buildSettingsHostSectionRoute, buildSettingsSectionRoute } from "@/utils/host-routes";
 import { useActiveWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
 import { openSettingsFromSidebar } from "@/navigation/settings-navigation";
-import { UsageSidebarItem, UsageSidebarRoot, useUsageSummary, useOpenSidebarUsage } from "@/usage";
+import {
+  UsageSidebarItem,
+  UsageSidebarRoot,
+  useOpenSidebarUsage,
+  useUsageInSidebar,
+} from "@/usage";
 import { SidebarAgentListSkeleton } from "./sidebar-agent-list-skeleton";
 import { SidebarCalloutSlot } from "./sidebar-callout-slot";
 import { SidebarWorkspaceList } from "./sidebar-workspace-list";
@@ -479,13 +484,15 @@ function SidebarFooter({
   const isCompactLayout = useIsCompactFormFactor();
   const { items, pinned } = useSidebarFooterIcons();
   const currentHostId = hostIdFromPathname(usePathname());
+  const { inSidebar: usageItemShown } = useUsageInSidebar();
   const { actions, pluginIcons } = useMemo(
     () =>
       resolveSidebarFooterRow({
         items: [...items, ...pinned],
         selectPluginIcon: (group) => selectPluginSidebarFooterIcon(group, currentHostId),
+        usageItemShown,
       }),
-    [currentHostId, items, pinned],
+    [currentHostId, items, pinned, usageItemShown],
   );
   const [rowWidth, setRowWidth] = useState(0);
   const handleRowLayout = useCallback((event: LayoutChangeEvent) => {
@@ -538,8 +545,9 @@ function SidebarFooter({
     }
   }
 
-  // One line of icons in the user's Settings > Sidebar order, then Help and Settings at the end.
-  // Actions that don't fit move behind a caret before Settings.
+  // One line of icons in the user's Settings > Sidebar order (Usage left out while the Usage item
+  // above opens it), then Help and Settings at the end. Actions that don't fit move behind a caret
+  // before Settings.
   return (
     <UsageSidebarRoot>
       <View
@@ -595,16 +603,13 @@ function SidebarUsageIcon({ label }: { label: string }) {
 }
 
 /**
- * The footer rows in the user's `sidebarFooterItems` order: the Usage item and plugin rows. The
- * Usage item is left out while it has no summary to show.
+ * The footer rows in the user's `sidebarFooterItems` order: the Usage item and plugin rows. Each
+ * row the user keeps on is there from the first frame, whatever its data.
  */
 function SidebarFooterRows({ onBeforeNavigate }: { onBeforeNavigate?: () => void }) {
   const { items } = useSidebarNavItems("footer");
-  const usageSummary = useUsageSummary();
   const rowsRef = useRef<View | null>(null);
-  const visibleItems = items.filter(
-    (item) => item.visible && (item.kind === "plugin" || usageSummary.length > 0),
-  );
+  const visibleItems = items.filter((item) => item.visible);
   if (visibleItems.length === 0) return null;
   return (
     <>
@@ -619,7 +624,7 @@ function SidebarFooterRows({ onBeforeNavigate }: { onBeforeNavigate?: () => void
               onBeforeNavigate={onBeforeNavigate}
             />
           ) : (
-            <UsageSidebarItem key={item.key} sources={usageSummary} />
+            <UsageSidebarItem key={item.key} />
           ),
         )}
       </View>
@@ -711,7 +716,7 @@ function MobileSidebar({
       closeGesture={closeGesture}
       panelStyle={mobileSidebarInsetStyle}
     >
-      <View style={styles.sidebarContent} pointerEvents="auto">
+      <View style={styles.sidebarContent}>
         <WindowChromeSafeArea placement="below" />
         <SidebarNavScroll closeGestureRef={closeGestureRef}>{navRows}</SidebarNavScroll>
 
