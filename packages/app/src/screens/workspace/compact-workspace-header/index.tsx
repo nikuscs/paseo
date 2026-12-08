@@ -1,7 +1,10 @@
 import { Fragment, useMemo, type ReactNode } from "react";
 import { usePanelStore } from "@/stores/panel-store";
 import { CompactHeader } from "@/components/headers/compact-header";
-import { WorkspaceHeaderProjectRow } from "@/screens/workspace/workspace-header-project-row";
+import {
+  WorkspaceHeaderProjectIcon,
+  WorkspaceHeaderProjectRow,
+} from "@/screens/workspace/workspace-header-project-row";
 import {
   useWindowLayout,
   resolveWorkspaceActionPlacement,
@@ -53,10 +56,19 @@ export function CompactWorkspaceHeader({
         subtitle={subtitle}
         isSubtitleDistinct={isSubtitleDistinct}
         serverId={serverId}
-        workspaceId={workspaceId}
       />
     ),
-    [subtitle, isSubtitleDistinct, serverId, workspaceId],
+    [subtitle, isSubtitleDistinct, serverId],
+  );
+  const titleLeading = useMemo(
+    () => (
+      <WorkspaceHeaderProjectIcon
+        serverId={serverId}
+        workspaceId={workspaceId}
+        fallbackLabel={subtitle || title}
+      />
+    ),
+    [serverId, workspaceId, subtitle, title],
   );
   const symbols = {
     "tab-count": tabSwitcher,
@@ -76,6 +88,7 @@ export function CompactWorkspaceHeader({
         <CompactHeader
           navigation="menu"
           inDesktopTitlebar={inDesktopTitlebar}
+          titleLeading={titleLeading}
           title={title}
           titleTestID="workspace-header-title"
           subtitle={projectRow}

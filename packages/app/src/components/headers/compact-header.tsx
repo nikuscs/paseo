@@ -32,6 +32,8 @@ interface CompactHeaderProps {
   inDesktopTitlebar?: boolean;
   /** Back button action. Defaults to navigating back. */
   onBack?: () => void;
+  /** Optional leading glyph placed right before the title (e.g. project icon). */
+  titleLeading?: ReactNode;
   title?: string;
   titleTestID?: string;
   /** A line under the title. */
@@ -54,6 +56,7 @@ export function CompactHeader({
   navigation,
   inDesktopTitlebar = false,
   onBack,
+  titleLeading,
   title,
   titleTestID,
   subtitle,
@@ -89,6 +92,7 @@ export function CompactHeader({
               <View style={styles.island}>
                 {navigation === "menu" ? <SidebarMenuToggle /> : <BackButton onBack={onBack} />}
               </View>
+              {!loading && titleLeading ? titleLeading : null}
               <View style={styles.titleGroup}>
                 <CompactHeaderTitle
                   loading={loading}

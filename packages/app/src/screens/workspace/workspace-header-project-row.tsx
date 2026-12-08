@@ -12,11 +12,11 @@ import { createProjectViewKey } from "@/projects/workspace-structure";
 import { useSessionStore } from "@/stores/session-store";
 import { projectIconPlaceholderLabelFromDisplayName } from "@/utils/project-display-name";
 
-const HEADER_PROJECT_ICON_SIZE = 14;
-const COMPACT_HEADER_PROJECT_ICON_SIZE = 12;
-const INITIAL_FONT_SIZE = 8;
+const HEADER_PROJECT_ICON_SIZE = 16;
+const COMPACT_HEADER_PROJECT_ICON_SIZE = 14;
+const INITIAL_FONT_SIZE = 9;
 
-function HeaderProjectIcon({
+function HeaderProjectIconContent({
   serverId,
   workspaceId,
   fallbackLabel,
@@ -72,6 +72,29 @@ function HeaderProjectIcon({
   );
 }
 
+/** Leading project icon for the workspace header, gated by the Appearance layout toggle. */
+export function WorkspaceHeaderProjectIcon({
+  serverId,
+  workspaceId,
+  fallbackLabel,
+}: {
+  serverId: string;
+  workspaceId?: string;
+  fallbackLabel: string;
+}) {
+  const isCompact = useIsCompactFormFactor();
+  const { settings } = useAppSettings();
+  if (!settings.workspaceHeaderProjectIcon || !workspaceId) return null;
+  return (
+    <HeaderProjectIconContent
+      serverId={serverId}
+      workspaceId={workspaceId}
+      fallbackLabel={fallbackLabel}
+      size={isCompact ? COMPACT_HEADER_PROJECT_ICON_SIZE : HEADER_PROJECT_ICON_SIZE}
+    />
+  );
+}
+
 /**
  * Which project the workspace belongs to, and which machine it runs on.
  *
@@ -85,38 +108,23 @@ export function WorkspaceHeaderProjectRow({
   subtitle,
   isSubtitleDistinct,
   serverId,
-  workspaceId,
 }: {
   subtitle: string;
   isSubtitleDistinct: boolean;
   serverId: string;
-  workspaceId?: string;
 }) {
   const isCompact = useIsCompactFormFactor();
-  const { settings } = useAppSettings();
   const hostBadge = useHostBadges({ enabled: isCompact }).get(serverId) ?? null;
   const showProject = isSubtitleDistinct || isCompact;
-  const showProjectIcon =
-    showProject && settings.workspaceHeaderProjectIcon && Boolean(workspaceId) && Boolean(subtitle);
   if (!showProject && !hostBadge) {
     return null;
   }
   return (
     <View style={styles.row}>
       {showProject ? (
-        <View style={styles.projectGroup}>
-          {showProjectIcon && workspaceId ? (
-            <HeaderProjectIcon
-              serverId={serverId}
-              workspaceId={workspaceId}
-              fallbackLabel={subtitle}
-              size={isCompact ? COMPACT_HEADER_PROJECT_ICON_SIZE : HEADER_PROJECT_ICON_SIZE}
-            />
-          ) : null}
-          <Text testID="workspace-header-subtitle" style={styles.project} numberOfLines={1}>
-            {subtitle}
-          </Text>
-        </View>
+        <Text testID="workspace-header-subtitle" style={styles.project} numberOfLines={1}>
+          {subtitle}
+        </Text>
       ) : null}
       {showProject && hostBadge ? <Text style={styles.separator}>·</Text> : null}
       {hostBadge ? <HostBadge badge={hostBadge} /> : null}
@@ -128,13 +136,6 @@ const styles = StyleSheet.create((theme) => ({
   // The compact header stretches this row to its available title width. Within that width,
   // the project truncates and HostBadge yields its label while retaining its fixed icon.
   row: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[1.5],
-    minWidth: 0,
-    flexShrink: 1,
-  },
-  projectGroup: {
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[1.5],
