@@ -16,6 +16,8 @@ interface SidebarRowMetrics {
   control: { height?: number };
   /** The row's vertical padding, for overlays that sit on its first line. */
   paddingVertical: number;
+  /** The space between a row's leading icon box and its title. */
+  leadingGap: number;
   /** The space under an expanded project or status group. */
   groupGap: number;
 }
@@ -40,6 +42,7 @@ export function sidebarRowMetrics(theme: Theme, density: SidebarRowDensity): Sid
         stackedRow: {},
         control: {},
         paddingVertical: theme.spacing[2],
+        leadingGap: theme.spacing[2],
         groupGap: theme.spacing[3],
       };
     case "compact": {
@@ -49,7 +52,8 @@ export function sidebarRowMetrics(theme: Theme, density: SidebarRowDensity): Sid
         stackedRow: row,
         control: {},
         paddingVertical: theme.spacing[1],
-        groupGap: theme.spacing[3],
+        leadingGap: theme.spacing[1],
+        groupGap: theme.spacing[2],
       };
     }
     case "dense": {
@@ -63,6 +67,7 @@ export function sidebarRowMetrics(theme: Theme, density: SidebarRowDensity): Sid
         stackedRow: { ...row, gap: theme.spacing[0.5] },
         control: { height: 20 },
         paddingVertical: theme.spacing[0],
+        leadingGap: theme.spacing[1],
         groupGap: theme.spacing[1],
       };
     }

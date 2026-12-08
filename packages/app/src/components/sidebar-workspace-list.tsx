@@ -39,6 +39,7 @@ import type { Theme } from "@/styles/theme";
 import type { SidebarSurfaceBackdrop } from "@/styles/surface-backdrop";
 import type { SidebarRowDensity } from "@/components/sidebar/display-preferences/row-density";
 import { SidebarDividedRow } from "@/components/sidebar/sidebar-row-divider";
+import { SidebarTreeBranch, SidebarTreeGutter } from "@/components/sidebar/sidebar-tree-branch";
 import { sidebarRowMetrics } from "@/components/sidebar/sidebar-row-metrics";
 import { getSidebarRowBackdrop } from "@/components/sidebar/sidebar-row-backdrop";
 import { type GestureType } from "react-native-gesture-handler";
@@ -395,6 +396,15 @@ export function PrBadge({ hint, style }: { hint: PrHint; style?: StyleProp<ViewS
         {hint.number}
       </Text>
     </Pressable>
+  );
+}
+
+function isSelectedPlacement(
+  placement: SidebarWorkspacePlacement,
+  selection: ActiveWorkspaceSelection | null,
+): boolean {
+  return (
+    selection?.serverId === placement.serverId && selection?.workspaceId === placement.workspaceId
   );
 }
 
@@ -1782,16 +1792,22 @@ function ProjectBlock({
       dragHandleProps: workspaceDragHandleProps,
     }: DraggableRenderItemInfo<SidebarWorkspacePlacement>) => {
       return (
-        <SidebarDividedRow follows={!isActive && index > 0}>
-          {renderWorkspaceRow(item, {
-            drag: workspaceDrag,
-            isDragging: isActive,
-            dragHandleProps: workspaceDragHandleProps,
-          })}
-        </SidebarDividedRow>
+        <SidebarTreeBranch
+          first={index === 0}
+          last={index === visibleWorkspaces.length - 1}
+          highlighted={isActive || isSelectedPlacement(item, activeWorkspaceSelection)}
+        >
+          <SidebarDividedRow follows={!isActive && index > 0}>
+            {renderWorkspaceRow(item, {
+              drag: workspaceDrag,
+              isDragging: isActive,
+              dragHandleProps: workspaceDragHandleProps,
+            })}
+          </SidebarDividedRow>
+        </SidebarTreeBranch>
       );
     },
-    [renderWorkspaceRow],
+    [activeWorkspaceSelection, renderWorkspaceRow, visibleWorkspaces.length],
   );
 
   const handleWorkspaceDragEnd = useCallback(
@@ -1892,18 +1908,27 @@ function ProjectBlock({
               style={styles.workspaceListContainer}
             >
               {visibleWorkspaces.map((item, index) => (
-                <SidebarDividedRow key={item.workspaceKey} follows={index > 0}>
-                  {renderWorkspaceRow(item)}
-                </SidebarDividedRow>
+                <SidebarTreeBranch
+                  key={item.workspaceKey}
+                  first={index === 0}
+                  last={index === visibleWorkspaces.length - 1}
+                  highlighted={isSelectedPlacement(item, activeWorkspaceSelection)}
+                >
+                  <SidebarDividedRow follows={index > 0}>
+                    {renderWorkspaceRow(item)}
+                  </SidebarDividedRow>
+                </SidebarTreeBranch>
               ))}
             </View>
           )}
           {canToggleWorkspaces ? (
-            <SidebarGroupToggleRow
-              expanded={workspacesExpanded}
-              onPress={handleToggleWorkspacesExpanded}
-              testID={`sidebar-project-show-more-${project.viewKey}`}
-            />
+            <SidebarTreeGutter>
+              <SidebarGroupToggleRow
+                expanded={workspacesExpanded}
+                onPress={handleToggleWorkspacesExpanded}
+                testID={`sidebar-project-show-more-${project.viewKey}`}
+              />
+            </SidebarTreeGutter>
           ) : null}
         </>
       );

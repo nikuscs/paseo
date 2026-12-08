@@ -23,6 +23,9 @@ import {
   type SidebarWorkspaceTrailing,
 } from "@/components/sidebar/workspace-trailing";
 import { useAppSettings } from "@/hooks/use-settings";
+import { useSidebarRowDensity } from "@/components/sidebar/display-preferences/model";
+import type { SidebarRowDensity } from "@/components/sidebar/display-preferences/row-density";
+import { sidebarRowMetrics } from "@/components/sidebar/sidebar-row-metrics";
 import { densityIconBox } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
@@ -158,6 +161,7 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
     settings: { workspaceTitleSource },
   } = useAppSettings();
   const workspaceLabel = resolveSidebarWorkspacePrimaryLabel({ workspace, workspaceTitleSource });
+  const rowDensity = useSidebarRowDensity();
   // The workspace carries label names; their colors live in its host's catalog, so the row is
   // where the two meet — the meta line is handed finished definitions.
   const labels = useWorkspaceLabelDefinitions(workspace.serverId, workspace.labels);
@@ -209,7 +213,7 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
 
   return (
     <View style={styles.workspaceRowContent}>
-      <View style={styles.workspaceRowMain}>
+      <View style={[styles.workspaceRowMain, styles.workspaceRowMainDensity(rowDensity)]}>
         <View style={leadingWrapperStyle}>{leadingVisual}</View>
         <View style={styles.workspaceContentColumn}>
           <View style={styles.workspaceTitleRow}>
@@ -646,9 +650,11 @@ const styles = StyleSheet.create((theme) => ({
   workspaceRowMain: {
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: theme.spacing[2],
     width: "100%",
   },
+  workspaceRowMainDensity: (rowDensity: SidebarRowDensity) => ({
+    gap: sidebarRowMetrics(theme, rowDensity).leadingGap,
+  }),
   leadingVisualWrapper: {
     flexShrink: 0,
   },

@@ -3,6 +3,9 @@ import { View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useAppSettings } from "@/hooks/use-settings";
 import { densityIconSize } from "@/styles/density";
+import { useSidebarRowDensity } from "@/components/sidebar/display-preferences/model";
+import type { SidebarRowDensity } from "@/components/sidebar/display-preferences/row-density";
+import { sidebarRowMetrics } from "@/components/sidebar/sidebar-row-metrics";
 
 /**
  * A workspace row with the soft divider above it, when the user turned row dividers on and the
@@ -25,6 +28,7 @@ export function SidebarDividedRow({
   const {
     settings: { sidebarRowDividers },
   } = useAppSettings();
+  const rowDensity = useSidebarRowDensity();
   if (!sidebarRowDividers) return children;
   return (
     <View>
@@ -32,7 +36,7 @@ export function SidebarDividedRow({
         <View
           pointerEvents="none"
           accessibilityRole="none"
-          style={[styles.divider, indented && styles.dividerIndented]}
+          style={[styles.divider, styles.dividerDensity(rowDensity, indented)]}
           testID="sidebar-row-divider"
         />
       ) : null}
@@ -49,8 +53,6 @@ const styles = StyleSheet.create((theme, rt) => {
     divider: {
       position: "absolute",
       top: -(gap + 1) / 2,
-      // The row's left padding, its leading icon box and the gap before its title.
-      left: theme.spacing[2] + densityIconSize(rt, "md") + theme.spacing[2],
       right: theme.spacing[3],
       height: 1,
       opacity: 0.22,
@@ -58,9 +60,15 @@ const styles = StyleSheet.create((theme, rt) => {
       experimental_backgroundImage: fade,
       _web: { backgroundImage: fade },
     },
-    // Kept in step with `rowIndented` in sidebar-workspace-row-content.tsx.
-    dividerIndented: {
-      left: theme.spacing[2] + theme.spacing[2] + densityIconSize(rt, "md") + theme.spacing[2],
-    },
+    // The row's left padding (one step more under a status header, kept in step with
+    // `rowIndented` in sidebar-workspace-row-content.tsx), its leading icon box and the gap
+    // before its title.
+    dividerDensity: (rowDensity: SidebarRowDensity, indented: boolean) => ({
+      left:
+        theme.spacing[2] +
+        (indented ? theme.spacing[2] : 0) +
+        densityIconSize(rt, "md") +
+        sidebarRowMetrics(theme, rowDensity).leadingGap,
+    }),
   };
 });
