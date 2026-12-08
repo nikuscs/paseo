@@ -8,7 +8,12 @@ import {
   type AssistantFileLinkSource,
 } from "@/assistant-file-links";
 import { useStableEvent } from "@/hooks/use-stable-event";
-import { matchCommandLink, useAgentCommandHints, type CommandHints } from "@/agent-commands";
+import {
+  matchCommandLink,
+  useAgentCommandHints,
+  useAgentSkillNames,
+  type CommandHints,
+} from "@/agent-commands";
 import { openMentionTag } from "@/composer/mention-ui";
 import { parseMentionTagLink, type MentionTagKind } from "@/composer/mentions";
 import { useForgeShorthand } from "@/git/forge-shorthand";
@@ -143,7 +148,8 @@ interface MarkdownPartProps extends MarkdownRendererProps {
 
 const CommandMarkdownPart = memo(function CommandMarkdownPart(props: MarkdownPartProps) {
   const commandHints = useAgentCommandHints();
-  return <MarkdownPart {...props} commandHints={commandHints} />;
+  const skillNames = useAgentSkillNames();
+  return <MarkdownPart {...props} commandHints={commandHints} skillNames={skillNames} />;
 });
 
 type ReadMarkdownLink =
@@ -192,9 +198,13 @@ const MarkdownPart = memo(function MarkdownPart({
   forgeShorthand = true,
   softBreaks = "break",
   commandHints = null,
+  skillNames = null,
   imageOccurrence,
   ...imageContext
-}: MarkdownPartProps & { commandHints?: CommandHints | null }) {
+}: MarkdownPartProps & {
+  commandHints?: CommandHints | null;
+  skillNames?: ReadonlySet<string> | null;
+}) {
   const httpsOnly = destinations === "https";
   const environment = useAssistantFileLinkEnvironment();
   const actions = useAssistantFileLinkActions();
@@ -222,10 +232,11 @@ const MarkdownPart = memo(function MarkdownPart({
         ? null
         : {
             commandNames: commandHints?.names ?? null,
+            skillNames,
             serverId: environment.serverId ?? undefined,
             workspaceRoot: environment.workspaceRoot,
           },
-    [httpsOnly, commandHints?.names, environment.serverId, environment.workspaceRoot],
+    [httpsOnly, commandHints?.names, skillNames, environment.serverId, environment.workspaceRoot],
   );
   const { t } = useTranslation();
   const toast = useOptionalToast();

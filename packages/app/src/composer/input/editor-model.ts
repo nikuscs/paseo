@@ -1,5 +1,6 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { NativeSyntheticEvent, TextInputKeyPressEventData } from "react-native";
+import { findSvgIconProblem } from "@getpaseo/plugin";
 import { z } from "zod";
 import type { EditingTextInputHandle, EditingTextInputProps } from "@/components/ui/text-input";
 import {
@@ -344,7 +345,10 @@ export function buildBadgeNodeJson(badge: ComposerBadgeSpec): ComposerInlineNode
 const ComposerBadgeIconSchema: z.ZodType<ComposerBadgeIcon> = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("emoji"), emoji: z.string() }),
   z.object({ kind: z.literal("lucide"), name: z.string() }),
-  z.object({ kind: z.literal("svg"), svg: z.string() }),
+  z.object({
+    kind: z.literal("svg"),
+    svg: z.string().refine((svg) => findSvgIconProblem(svg) === null),
+  }),
 ]);
 
 function parseBadgeIconAttr(value: unknown): ComposerBadgeIcon | undefined {

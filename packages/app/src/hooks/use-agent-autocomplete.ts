@@ -950,23 +950,21 @@ export function useAgentAutocomplete(input: UseAgentAutocompleteInput): AgentAut
     enabled: isAgentMenuOpen,
   });
   const { profiles } = useAgentProfiles(isAgentMenuOpen ? serverId : null);
+  const isCommandOrAgentMenuOpen = activeSlashCommand !== null || isAgentMenuOpen;
   const commandsQuery = useAutocompleteCommands({
     serverId,
     agentId,
-    enabled: (activeSlashCommand !== null || isAgentMenuOpen) && canLoadCommands && canListCommands,
+    enabled: isCommandOrAgentMenuOpen && canLoadCommands && canListCommands,
     draftConfig: queryDraftConfig,
   });
   // Only the open `/` or `$` menu reads the picks: a pick elsewhere re-renders no other composer.
   const commandPicks = useCommandPickCountStore((state) =>
-    activeSlashCommand !== null || isAgentMenuOpen ? state.picks : NO_COMMAND_PICKS,
+    isCommandOrAgentMenuOpen ? state.picks : NO_COMMAND_PICKS,
   );
   // Scored once as the menu opens, so rows hold still while the user types.
   const commandPickScores = useMemo(
-    () =>
-      activeSlashCommand !== null || isAgentMenuOpen
-        ? decayedPickScores(commandPicks, Date.now())
-        : {},
-    [activeSlashCommand, commandPicks, isAgentMenuOpen],
+    () => (isCommandOrAgentMenuOpen ? decayedPickScores(commandPicks, Date.now()) : {}),
+    [commandPicks, isCommandOrAgentMenuOpen],
   );
   const mentionEntries = useMemo(
     () =>

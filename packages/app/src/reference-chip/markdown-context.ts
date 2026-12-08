@@ -7,7 +7,7 @@ import type { LinkReferenceInput } from "./describe";
  */
 export type MarkdownReferences = Pick<
   LinkReferenceInput,
-  "commandNames" | "serverId" | "workspaceRoot"
+  "commandNames" | "skillNames" | "serverId" | "workspaceRoot"
 >;
 
 export const MarkdownReferencesContext = createContext<MarkdownReferences | null>(null);

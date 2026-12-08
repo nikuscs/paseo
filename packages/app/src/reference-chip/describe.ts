@@ -18,6 +18,8 @@ export interface LinkReferenceInput {
   /** What the link shows; a markdown link's own words stay the chip's label. */
   text?: string;
   commandNames?: ReadonlySet<string> | null;
+  /** The commands that are skills; a `/name` link to one is a skill chip, not a command chip. */
+  skillNames?: ReadonlySet<string> | null;
   serverId?: string;
   workspaceRoot?: string;
 }
@@ -58,7 +60,8 @@ export function describeLinkReference(input: LinkReferenceInput): ComposerBadgeS
     return input.serverId ? { ...spec, serverId: input.serverId } : spec;
   }
   if (input.commandNames && matchCommandLink(url, sourceType, input.commandNames)) {
-    return { kind: "command", label: url.slice(1), text: url };
+    const name = url.slice(1);
+    return { kind: input.skillNames?.has(name) ? "skill" : "command", label: name, text: url };
   }
   const explicitLink = sourceType === undefined || sourceType === "markdown";
   const classification = classifyAssistantFileLink(url, {

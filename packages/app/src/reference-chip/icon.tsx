@@ -1,6 +1,7 @@
 import Bot from "lucide-react-native/icons/bot";
 import Folder from "lucide-react-native/icons/folder";
 import ImageIcon from "lucide-react-native/icons/image";
+import Puzzle from "lucide-react-native/icons/puzzle";
 import Sparkles from "lucide-react-native/icons/sparkles";
 import SquareSlash from "lucide-react-native/icons/square-slash";
 import { withUnistyles } from "react-native-unistyles";
@@ -10,6 +11,8 @@ import { useProviderIcon } from "@/components/provider-icons";
 import { MentionProjectIcon } from "@/composer/mention-ui";
 import { formatBadgeTooltip, splitMentionTags, type ComposerBadgeSpec } from "@/composer/mentions";
 import { useSessionStore } from "@/stores/session-store";
+import { chipAccent } from "./accent";
+import { CustomChipIcon } from "./custom-icon";
 import { baseName } from "./describe";
 import { ImageChipThumbnail } from "./image-preview";
 import type { Theme } from "@/styles/theme";
@@ -25,6 +28,9 @@ const CommandIcon = withUnistyles(SquareSlash, (theme: Theme) => ({
   color: theme.colors.chip.command,
 }));
 const FolderIcon = withUnistyles(Folder, (theme: Theme) => ({ color: theme.colors.chip.file }));
+const PluginFallbackIcon = withUnistyles(Puzzle, (theme: Theme) => ({
+  color: theme.colors.chip.plugin,
+}));
 const AgentFallbackIcon = withUnistyles(Bot, (theme: Theme) => ({
   color: theme.colors.chip.agent,
 }));
@@ -100,6 +106,23 @@ function fileNameOf(badge: ComposerBadgeSpec): string {
   return baseName(path) || badge.label;
 }
 
+function ThemedCustomIconBase({
+  badge,
+  size,
+  colors,
+}: {
+  badge: ComposerBadgeSpec;
+  size: number;
+  colors: Theme["colors"];
+}) {
+  if (!badge.customIcon) return null;
+  return <CustomChipIcon icon={badge.customIcon} size={size} color={chipAccent(colors, badge)} />;
+}
+
+const ThemedCustomIcon = withUnistyles(ThemedCustomIconBase, (theme: Theme) => ({
+  colors: theme.colors,
+}));
+
 function TintedChipIcon({
   badge,
   size,
@@ -110,6 +133,9 @@ function TintedChipIcon({
   color: string;
 }) {
   const { kind, provider, serverId } = badge;
+  if (badge.customIcon && kind !== "image") {
+    return <CustomChipIcon icon={badge.customIcon} size={size} color={color} inline />;
+  }
   if ((kind === "model" || kind === "agent" || kind === "profile") && provider) {
     return (
       <ProviderMark
@@ -124,6 +150,7 @@ function TintedChipIcon({
   if (kind === "agent") return <AgentIcon badge={badge} size={size} color={color} />;
   if (kind === "skill" || kind === "profile") return <Sparkles size={size} color={color} />;
   if (kind === "command") return <SquareSlash size={size} color={color} />;
+  if (kind === "plugin") return <Puzzle size={size} color={color} />;
   if (kind === "directory" || kind === "project" || kind === "workspace") {
     return <Folder size={size} color={color} />;
   }
@@ -149,6 +176,7 @@ export function ReferenceChipIcon({
     return <TintedChipIcon badge={badge} size={size} color={color} />;
   }
   const { kind, provider, serverId, projectRootPath, label } = badge;
+  if (badge.customIcon && kind !== "image") return <ThemedCustomIcon badge={badge} size={size} />;
   if ((kind === "project" || kind === "workspace") && projectRootPath && serverId) {
     return (
       <MentionProjectIcon serverId={serverId} rootPath={projectRootPath} name={label} size={size} />
@@ -174,6 +202,7 @@ export function ReferenceChipIcon({
   }
   if (kind === "skill") return <SkillIcon size={size} />;
   if (kind === "command") return <CommandIcon size={size} />;
+  if (kind === "plugin") return <PluginFallbackIcon size={size} />;
   if (kind === "directory") return <FolderIcon size={size} />;
   if (kind === "image") return <ImageChipThumbnail badge={badge} size={size} />;
   return <MaterialFileIcon fileName={fileNameOf(badge)} size={size} />;
