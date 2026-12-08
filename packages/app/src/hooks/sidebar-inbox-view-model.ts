@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import type { SidebarWorkspaceEntry } from "@/hooks/sidebar-workspaces-view-model";
-import type { SidebarWorkspaceSort } from "@/stores/sidebar-view-store";
+import type { ProjectSort } from "@/components/sidebar/sidebar-sort";
+import { workspaceSortTime } from "@/projects/workspace-structure";
 
 /**
  * Inbox grouping, as T3 lays its list out: one list of everything that is back with you, then
@@ -26,7 +27,7 @@ export interface InboxGroup {
 
 /** The keys a row is ordered by. Name and manual order need the sidebar model, so it hands them in. */
 export interface InboxSortKeys {
-  sort: SidebarWorkspaceSort;
+  sort: ProjectSort;
   labelByKey: ReadonlyMap<string, string>;
   /** Position in the project-mode list, for the manual sort. */
   manualIndexByKey: ReadonlyMap<string, number>;
@@ -92,21 +93,21 @@ function createInboxRowComparator(
       return (a, b) => indexOf(a) - indexOf(b) || byKey(a, b);
     }
     case "activity":
-      return newestFirst((row) => row.activityAt, byKey);
+      return newestFirst((row) => row.activityAt?.getTime() ?? 0, byKey);
+    // Created and Last prompt read the same times, with the same fallback, as project grouping.
     case "created":
-      return newestFirst((row) => row.createdAt, byKey);
-    case "lastPrompt":
-      return newestFirst((row) => row.lastUserMessageAt ?? row.createdAt, byKey);
+    case "lastPrompt": {
+      const sort = keys.sort;
+      return newestFirst((row) => workspaceSortTime(row, sort), byKey);
+    }
     case "ownMessage":
-      return newestFirst((row) => row.lastOwnMessageAt ?? row.createdAt, byKey);
-    case "statusChange":
-      return newestFirst((row) => row.statusEnteredAt, byKey);
+      return newestFirst((row) => (row.lastOwnMessageAt ?? row.createdAt)?.getTime() ?? 0, byKey);
   }
 }
 
 function newestFirst(
-  timeOf: (row: SidebarWorkspaceEntry) => Date | null | undefined,
+  timeOf: (row: SidebarWorkspaceEntry) => number,
   tieBreak: (a: SidebarWorkspaceEntry, b: SidebarWorkspaceEntry) => number,
 ): (a: SidebarWorkspaceEntry, b: SidebarWorkspaceEntry) => number {
-  return (a, b) => (timeOf(b)?.getTime() ?? 0) - (timeOf(a)?.getTime() ?? 0) || tieBreak(a, b);
+  return (a, b) => timeOf(b) - timeOf(a) || tieBreak(a, b);
 }

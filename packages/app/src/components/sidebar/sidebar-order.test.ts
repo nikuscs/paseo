@@ -8,7 +8,7 @@ import type {
 import { sortSidebarProjects } from "@/hooks/sidebar-workspaces-view-model";
 import { buildWorkspaceStructureProjects } from "@/projects/workspace-structure";
 import type { ProjectDescriptor, WorkspaceDescriptor } from "@/stores/session-store";
-import type { SidebarWorkspaceSort } from "@/stores/sidebar-view-store";
+import type { ProjectSort } from "./sidebar-sort";
 import {
   selectSidebarGroupVisibility,
   statusRowVisibilityPolicy,
@@ -22,7 +22,7 @@ import { buildSidebarProjection, type SidebarProjectionInput } from "./sidebar-p
  * workspace is read, must survive Show less as a pure cap, and must be what the shortcuts walk.
  */
 
-const SORTS: readonly SidebarWorkspaceSort[] = [
+const SORTS: readonly ProjectSort[] = [
   "manual",
   "name",
   "activity",
@@ -150,7 +150,7 @@ function manualIndex(projects: readonly SidebarProjectEntry[]): Map<string, numb
 
 function inboxInput(input: {
   entries: readonly SidebarWorkspaceEntry[];
-  sort: SidebarWorkspaceSort;
+  sort: ProjectSort;
   projects: readonly SidebarProjectEntry[];
   collapsedWorkspaceGroupKeys?: ReadonlySet<string>;
 }): SidebarProjectionInput {
