@@ -92,14 +92,14 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
       style,
       testID,
       lineHeight,
-      badgeLook: baseBadgeLook,
+      badgeLook,
     },
     ref,
   ) {
     const inputRef = useRef<EnrichedTextInputInstance>(null);
-    // Plugin decorations are part of how a chip looks: a change takes new snapshots like a theme.
+    // Keep `badgeLook` free of `mentionRevision` so untouched chips reuse their cached PNGs;
+    // `snapshotKey` already hashes `decorateBadge(badge).customIcon`.
     const mentionRevision = useMentionRevision();
-    const badgeLook = `${baseBadgeLook}|${mentionRevision}`;
     const snapshots = useBadgeSnapshots(badgeLook);
     const { missing, ensure, image } = snapshots;
 
@@ -150,6 +150,13 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
      * Shows a document whose badges all have snapshots and places the selection (sent-text
      * offsets). Programmatic writes report no text change, like web and `EditingTextInput`.
      */
+    // Snapshot URIs last written to the native input, so a plugin update only rewrites when
+    // at least one chip in this composer actually changed icon.
+    const appliedUrisRef = useRef<readonly (string | null)[]>(
+      badgesIn(initial.segments).map((badge) =>
+        initial.absent.includes(badge) ? null : image(badge).uri,
+      ),
+    );
     const apply = useCallback(
       (
         segments: NativeComposerSegment[],
@@ -160,6 +167,9 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
         const text = serializeSegments(segments);
         writtenTextsRef.current.add(text);
         if (!reportsTextChange) textRef.current = text;
+        appliedUrisRef.current = badgesIn(segments).map((badge) =>
+          missing([badge]).length === 0 ? image(badge).uri : null,
+        );
         inputRef.current?.setValue(segmentsToHtml(segments, image));
         const start = textToDisplayOffset(segments, selection.start);
         const end = textToDisplayOffset(segments, selection.end);
@@ -167,7 +177,7 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
         inputRef.current?.setSelection(start, end);
         publish();
       },
-      [image, publish],
+      [image, missing, publish],
     );
 
     /** Replaces the whole document: at once when its snapshots exist, else once they land. */
@@ -194,15 +204,27 @@ const ComposerEditorNative = forwardRef<ComposerEditorHandle, ComposerEditorNati
       [apply, ensure, missing],
     );
 
-    // Badges of the initial draft that had no snapshot yet, and every new look (theme, font).
+    // Badges of the initial draft that had no snapshot yet, new looks (theme, font), and
+    // plugin decoration updates that changed an active chip's snapshot.
     const appliedLookRef = useRef(badgeLook);
+    const pendingInitialAbsentRef = useRef(initial.absent.length > 0);
     useEffect(() => {
       const lookChanged = appliedLookRef.current !== badgeLook;
       appliedLookRef.current = badgeLook;
-      if (!lookChanged && initial.absent.length === 0) return;
-      if (badgesIn(segmentsRef.current).length === 0) return;
-      writeDocument(segmentsRef.current, lookChanged ? textSelection() : undefined);
-    }, [badgeLook, initial, textSelection, writeDocument]);
+      const needsInitial = pendingInitialAbsentRef.current;
+      pendingInitialAbsentRef.current = false;
+      const currentBadges = badgesIn(segmentsRef.current);
+      if (currentBadges.length === 0) return;
+      const currentUris = currentBadges.map((badge) =>
+        missing([badge]).length === 0 ? image(badge).uri : null,
+      );
+      const urisChanged =
+        currentUris.length !== appliedUrisRef.current.length ||
+        currentUris.some((uri, index) => uri !== appliedUrisRef.current[index]);
+      if (!lookChanged && !urisChanged && !needsInitial) return;
+      writeDocument(segmentsRef.current, lookChanged || urisChanged ? textSelection() : undefined);
+      // `mentionRevision` triggers the re-check when a plugin updates icons.
+    }, [badgeLook, image, mentionRevision, missing, textSelection, writeDocument]);
 
     const insertBadges = useCallback(
       (

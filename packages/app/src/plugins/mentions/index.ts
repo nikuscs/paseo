@@ -3,6 +3,7 @@ import type { PluginMentionDecoration, PluginMentionTarget } from "@getpaseo/plu
 import type { AgentMentionEntry, ComposerBadgeSpec } from "@/composer/mentions";
 import { pluginRegistry } from "../registry";
 import type { InstalledPlugin } from "../types";
+import { mentionDecorationStorage } from "./decoration-storage";
 import {
   badgeMentionTarget,
   collectPluginMentionEntries,
@@ -12,13 +13,24 @@ import {
   entryMentionTarget,
   resolvePluginSourceBadgeIcon,
 } from "./model";
+import {
+  createSavedDecorationCache,
+  fromSavedDecorationRecord,
+  savedDecorationKey,
+  toSavedDecorationRecord,
+} from "./saved-decorations";
 
 /*
  * Plugin mentions for the composer, chips and replies. One revision counter moves whenever the
  * installed plugins change or a source or decorator says its answers changed, so open menus,
  * sent messages and Markdown re-read them. Contribution `subscribe` hooks are held only while
- * something listens.
+ * something listens. Last-known decorations stay on-device so cold boots keep emojis without
+ * flashing default icons while plugins load.
  */
+
+const savedDecorations = createSavedDecorationCache(mentionDecorationStorage);
+const publishedDecoratorHosts = new Set<string>();
+const publishedSourceHosts = new Set<string>();
 
 let revision = 0;
 const listeners = new Set<() => void>();
@@ -42,16 +54,74 @@ function releaseAll(): void {
   releaseContributions = [];
 }
 
+function hostHasSubscribableDecorators(
+  plugins: readonly InstalledPlugin[],
+  serverId: string,
+): boolean {
+  return plugins.some(
+    (plugin) =>
+      plugin.serverId === serverId &&
+      plugin.mentionDecorators.some((decorator) => typeof decorator.subscribe === "function"),
+  );
+}
+
+function hostHasSubscribableSources(
+  plugins: readonly InstalledPlugin[],
+  serverId: string,
+): boolean {
+  return plugins.some(
+    (plugin) =>
+      plugin.serverId === serverId &&
+      plugin.mentionSources.some((source) => typeof source.subscribe === "function"),
+  );
+}
+
 function attachContributions(): void {
   const plugins = pluginRegistry.getSnapshot();
   if (plugins === attachedPlugins) return;
+  const previous = attachedPlugins;
   attachedPlugins = plugins;
   releaseAll();
+
+  const touchedHosts = new Set<string>();
+  for (const plugin of previous ?? []) touchedHosts.add(plugin.serverId);
+  for (const plugin of plugins) touchedHosts.add(plugin.serverId);
+  for (const serverId of touchedHosts) {
+    publishedDecoratorHosts.delete(serverId);
+    publishedSourceHosts.delete(serverId);
+    if (pluginRegistry.getCatalogStatus(serverId) === "ready") {
+      if (!plugins.some((p) => p.serverId === serverId && p.mentionDecorators.length > 0)) {
+        savedDecorations.pruneServer(serverId, (kind) => kind !== "plugin");
+      }
+      if (!plugins.some((p) => p.serverId === serverId && p.mentionSources.length > 0)) {
+        savedDecorations.pruneServer(serverId, (kind) => kind === "plugin");
+      }
+    }
+  }
+
   for (const plugin of plugins) {
-    for (const contribution of [...plugin.mentionSources, ...plugin.mentionDecorators]) {
-      if (typeof contribution.subscribe !== "function") continue;
+    for (const source of plugin.mentionSources) {
+      if (typeof source.subscribe !== "function") continue;
       try {
-        releaseContributions.push(contribution.subscribe(bump));
+        releaseContributions.push(
+          source.subscribe(() => {
+            publishedSourceHosts.add(plugin.serverId);
+            bump();
+          }),
+        );
+      } catch (error) {
+        console.warn(`[Plugins] Mention subscribe failed in ${plugin.id}`, error);
+      }
+    }
+    for (const decorator of plugin.mentionDecorators) {
+      if (typeof decorator.subscribe !== "function") continue;
+      try {
+        releaseContributions.push(
+          decorator.subscribe(() => {
+            publishedDecoratorHosts.add(plugin.serverId);
+            bump();
+          }),
+        );
       } catch (error) {
         console.warn(`[Plugins] Mention subscribe failed in ${plugin.id}`, error);
       }
@@ -64,8 +134,9 @@ function subscribeMentions(listener: () => void): () => void {
   if (listeners.size === 1) {
     attachContributions();
     releaseRegistry = pluginRegistry.subscribe(() => {
-      if (pluginRegistry.getSnapshot() === attachedPlugins) return;
-      attachContributions();
+      if (pluginRegistry.getSnapshot() !== attachedPlugins) {
+        attachContributions();
+      }
       bump();
     });
   }
@@ -88,12 +159,37 @@ export function useMentionRevision(): number {
   return useSyncExternalStore(subscribeMentions, getRevision, getRevision);
 }
 
-/** What the decorators say about a mention now, without subscribing. */
+function shouldUseDecoratorStandIn(plugins: readonly InstalledPlugin[], serverId: string): boolean {
+  if (pluginRegistry.getCatalogStatus(serverId) !== "ready") return true;
+  return hostHasSubscribableDecorators(plugins, serverId) && !publishedDecoratorHosts.has(serverId);
+}
+
+function shouldUseSourceStandIn(plugins: readonly InstalledPlugin[], serverId: string): boolean {
+  if (pluginRegistry.getCatalogStatus(serverId) !== "ready") return true;
+  return hostHasSubscribableSources(plugins, serverId) && !publishedSourceHosts.has(serverId);
+}
+
+/** What the decorators say about a mention now, falling back to the on-device cache while loading. */
 export function decorateMention(
   serverId: string,
   target: PluginMentionTarget,
 ): PluginMentionDecoration {
-  return decorateMentionTarget(pluginRegistry.getSnapshot(), serverId, target);
+  const plugins = pluginRegistry.getSnapshot();
+  const live = decorateMentionTarget(plugins, serverId, target);
+  const cacheKey = savedDecorationKey(serverId, target.kind, target.id);
+  const record = toSavedDecorationRecord(live);
+  if (record) {
+    publishedDecoratorHosts.add(serverId);
+    savedDecorations.set(cacheKey, record);
+    return live;
+  }
+  if (shouldUseDecoratorStandIn(plugins, serverId)) {
+    const cached = savedDecorations.get(cacheKey);
+    if (cached) return fromSavedDecorationRecord(cached);
+  } else {
+    savedDecorations.delete(cacheKey);
+  }
+  return live;
 }
 
 /** The pill with its plugin-given icon, without subscribing: for snapshots taken outside render. */
@@ -103,12 +199,21 @@ export function decorateBadge(badge: ComposerBadgeSpec): ComposerBadgeSpec {
   if (!target) return badge;
   const decorated = decorateBadgeSpec(badge, decorateMention(badge.serverId, target));
   if (decorated.customIcon || decorated.kind !== "plugin") return decorated;
-  const sourceIcon = resolvePluginSourceBadgeIcon(
-    pluginRegistry.getSnapshot(),
-    badge.serverId,
-    target.id,
-  );
-  return sourceIcon ? { ...decorated, customIcon: sourceIcon } : decorated;
+  const plugins = pluginRegistry.getSnapshot();
+  const sourceIcon = resolvePluginSourceBadgeIcon(plugins, badge.serverId, target.id);
+  const cacheKey = savedDecorationKey(badge.serverId, "plugin", target.id);
+  if (sourceIcon) {
+    publishedSourceHosts.add(badge.serverId);
+    savedDecorations.set(cacheKey, { icon: sourceIcon });
+    return { ...decorated, customIcon: sourceIcon };
+  }
+  if (shouldUseSourceStandIn(plugins, badge.serverId)) {
+    const cachedIcon = savedDecorations.get(cacheKey)?.icon;
+    if (cachedIcon) return { ...decorated, customIcon: cachedIcon };
+  } else {
+    savedDecorations.delete(cacheKey);
+  }
+  return decorated;
 }
 
 /** The pill as the active decorators draw it; draws again when they change. */

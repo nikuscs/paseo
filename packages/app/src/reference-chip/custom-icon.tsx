@@ -1,8 +1,10 @@
-import { createElement, useMemo, type CSSProperties } from "react";
+import { createElement, useContext, useEffect, useMemo, type CSSProperties } from "react";
 import { Text, type TextStyle } from "react-native";
 import type { ComposerBadgeIcon } from "@/composer/mentions";
 import { isWeb } from "@/constants/platform";
-import { PluginIconView } from "@/plugins/icons";
+import { isLucideIconName, PluginIconView } from "@/plugins/icons";
+import { useLucideIcon } from "@/plugins/lucide-catalog";
+import { SnapshotReadyContext } from "./image-preview";
 
 /*
  * A badge's `customIcon`: an emoji, a Lucide name or an SVG a plugin chose. Plugins validate
@@ -36,16 +38,24 @@ function EmojiIcon({ emoji, size, inline }: { emoji: string; size: number; inlin
   );
 }
 
-function VectorIcon({
-  icon,
-  size,
-  color,
-}: {
-  icon: Exclude<ComposerBadgeIcon, { kind: "emoji" }>;
-  size: number;
-  color: string;
-}) {
-  const pluginIcon = useMemo(() => (icon.kind === "svg" ? { svg: icon.svg } : icon.name), [icon]);
+/**
+ * Holds offscreen native Skia captures (`SnapshotReadyContext`) until the lazy Lucide catalog
+ * chunk resolves, so the first Lucide chip on mobile never snapshots as a blank box.
+ */
+function LucideChipIcon({ name, size, color }: { name: string; size: number; color: string }) {
+  const Lucide = useLucideIcon(name);
+  const snapshotReady = useContext(SnapshotReadyContext);
+  const waiting = Lucide === null && isLucideIconName(name);
+  useEffect(() => {
+    if (!waiting || !snapshotReady) return undefined;
+    return snapshotReady.register();
+  }, [snapshotReady, waiting]);
+  if (!Lucide) return null;
+  return createElement(Lucide, { size, color });
+}
+
+function SvgChipIcon({ svg, size, color }: { svg: string; size: number; color: string }) {
+  const pluginIcon = useMemo(() => ({ svg }), [svg]);
   return <PluginIconView icon={pluginIcon} size={size} color={color} />;
 }
 
@@ -62,5 +72,6 @@ export function CustomChipIcon({
   inline?: boolean;
 }) {
   if (icon.kind === "emoji") return <EmojiIcon emoji={icon.emoji} size={size} inline={inline} />;
-  return <VectorIcon icon={icon} size={size} color={color} />;
+  if (icon.kind === "lucide") return <LucideChipIcon name={icon.name} size={size} color={color} />;
+  return <SvgChipIcon svg={icon.svg} size={size} color={color} />;
 }
