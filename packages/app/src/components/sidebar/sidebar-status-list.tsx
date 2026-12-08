@@ -26,7 +26,11 @@ import {
   isSidebarWorkspaceGroupCollapsed,
   type SidebarWorkspaceGroup,
 } from "@/components/sidebar/sidebar-labels";
-import { SwipeToSettle, useIsSwipingRow } from "@/components/sidebar/swipe-to-settle";
+import {
+  SwipeToSettle,
+  useIsSwipingRow,
+  useSwipeDefersPressDown,
+} from "@/components/sidebar/swipe-to-settle";
 import { statusRowVisibilityPolicy } from "@/components/sidebar/sidebar-group-visibility";
 import { useArchiveWorkspaceAgents } from "@/workspace/archive-workspace-agents";
 import { SidebarFilterEmptyState } from "@/components/sidebar/empty-states";
@@ -1114,10 +1118,11 @@ function StatusWorkspaceRowInnerContent({
     selected,
   });
 
+  const defersPressDown = useSwipeDefersPressDown();
   const { onPress: handleRowPress, onPressIn: handleRowPressIn } = useWorkspaceSelectionPress({
     workspaceKey: workspace.workspaceKey,
     onNavigate: handleNavigatePress,
-    onNavigatePressIn: handleNavigatePressIn,
+    onNavigatePressIn: defersPressDown ? undefined : handleNavigatePressIn,
     onPressIn: startDragPress,
   });
 

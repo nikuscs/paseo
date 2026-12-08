@@ -33,7 +33,7 @@ const RESTORE_AFTER_MS = 1500;
 /** Before the row has been measured, it still slides this far off. */
 const FALLBACK_SLIDE_DISTANCE = 320;
 /**
- * A touch that lets go of a swipe can still reach the row as a press on touch browsers. Presses
+ * A touch or mouse button that lets go of a swipe can still reach the row as a press. Presses
  * this soon after a swipe ends are ignored.
  */
 const PRESS_AFTER_SWIPE_MS = 300;
@@ -42,20 +42,38 @@ const ThemedArchive = withUnistyles(Archive);
 const mutedIconProps = densityIconProps("sm", (theme) => ({ color: theme.colors.foregroundMuted }));
 const armedIconProps = densityIconProps("sm", (theme) => ({ color: theme.colors.foreground }));
 
-const SwipePressGuardContext = createContext<() => boolean>(() => false);
+interface SwipePressGuard {
+  /** Whether the row was just swiped, so its press should be ignored. */
+  isSwiping: () => boolean;
+  /**
+   * The row opens on release, not on mouse-down: a mouse press on a swipeable row may be the
+   * start of a swipe, and opening the workspace first would leave the swipe settling the open one.
+   */
+  defersPressDown: boolean;
+}
+
+const SwipePressGuardContext = createContext<SwipePressGuard>({
+  isSwiping: () => false,
+  defersPressDown: false,
+});
 
 /** Whether the row was just swiped, so its press should be ignored. False outside a swipe row. */
 export function useIsSwipingRow(): () => boolean {
-  return useContext(SwipePressGuardContext);
+  return useContext(SwipePressGuardContext).isSwiping;
+}
+
+/** Whether the row must open on release because a mouse press on it may start a swipe. */
+export function useSwipeDefersPressDown(): boolean {
+  return useContext(SwipePressGuardContext).defersPressDown;
 }
 
 /**
- * Swipe a row right to settle its workspace, by touch or a two-finger trackpad swipe. The row
+ * Swipe a row right to settle its workspace, by touch, mouse drag or a two-finger trackpad swipe. The row
  * slides over the sidebar's own background: no colored panel, just a muted archive mark and
  * "Settle" uncovered in the gap, at full contrast once letting go will act. Letting go there
  * slides the row off and runs `onSettle`; anywhere else it springs back. Right only, because a
- * left swipe closes the compact sidebar. A mouse drag never swipes: a docked desktop row opens
- * on mouse-down, before a drag could become a swipe.
+ * left swipe closes the compact sidebar. A swipeable row opens on release rather than on
+ * mouse-down, so a mouse drag can become a swipe before the row opens.
  */
 export function SwipeToSettle({
   enabled,
@@ -130,7 +148,8 @@ export function SwipeToSettle({
         .failOffsetX(-12)
         .failOffsetY([-12, 12])
         .onTouchesDown((event, stateManager) => {
-          if (event.pointerType !== PointerType.TOUCH) stateManager.fail();
+          const pointer = event.pointerType;
+          if (pointer !== PointerType.TOUCH && pointer !== PointerType.MOUSE) stateManager.fail();
         })
         .onStart(() => {
           swiping.value = true;
@@ -161,6 +180,10 @@ export function SwipeToSettle({
   const isSwipingRow = useCallback(
     () => swiping.value || Date.now() - swipeEndedAt.value < PRESS_AFTER_SWIPE_MS,
     [swipeEndedAt, swiping],
+  );
+  const pressGuard = useMemo(
+    () => ({ isSwiping: isSwipingRow, defersPressDown: enabled }),
+    [enabled, isSwipingRow],
   );
 
   const handleLayout = useCallback(
@@ -211,7 +234,7 @@ export function SwipeToSettle({
       </Animated.View>
       <GestureDetector gesture={pan}>
         <Animated.View style={rowStyle}>
-          <SwipePressGuardContext.Provider value={isSwipingRow}>
+          <SwipePressGuardContext.Provider value={pressGuard}>
             {children}
           </SwipePressGuardContext.Provider>
         </Animated.View>
