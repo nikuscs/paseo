@@ -175,7 +175,7 @@ export const SidebarWorkspaceRowContent = memo(function SidebarWorkspaceRowConte
     [showArchiveIndicator],
   );
   const metaWrapperStyle = useMemo(
-    () => (showArchiveIndicator ? styles.archivingDimmed : undefined),
+    () => (showArchiveIndicator ? styles.archivingDimmed : styles.metaRowMuted),
     [showArchiveIndicator],
   );
 
@@ -654,6 +654,10 @@ const styles = StyleSheet.create((theme) => ({
   },
   archivingDimmed: {
     opacity: 0.55,
+  },
+  // The meta line sits a step behind the title without changing the theme's colors.
+  metaRowMuted: {
+    opacity: 0.8,
   },
   archivingSpinnerSlot: {
     width: 18,
