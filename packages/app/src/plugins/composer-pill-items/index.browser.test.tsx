@@ -116,6 +116,8 @@ function makePlugin(
     timelineTransformers: [],
     timelineRenderers: [],
     notificationOpenHandlers: [],
+    mentionSources: [],
+    mentionDecorators: [],
     ...overrides,
   };
 }

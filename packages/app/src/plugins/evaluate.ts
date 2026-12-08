@@ -46,9 +46,12 @@ import type {
   PluginWorkspacePanelContribution,
   PluginWorkspaceRowBadgeItemContribution,
   PluginComposerPillItemContribution,
+  PluginMentionDecoratorContribution,
+  PluginMentionSourceContribution,
 } from "./types";
 import type { ComponentType } from "react";
 import { parsePluginIcon, parseSerializablePluginIcon } from "./icons";
+import { parseMentionIcon } from "./mentions/icon";
 import { parsePluginThemeContribution } from "./themes";
 import { evaluatePluginSource } from "./uncaught-errors";
 import { createPluginShortcutRuntime, requireBareId } from "./shortcuts";
@@ -198,6 +201,8 @@ export function runPluginClientBundle(
     timelineTransformers: [],
     timelineRenderers: [],
     notificationOpenHandlers: [],
+    mentionSources: [],
+    mentionDecorators: [],
   };
   const surfaceIds = new Set<string>();
   const sidebarViewIds = new Set<string>();
@@ -217,6 +222,8 @@ export function runPluginClientBundle(
   const keybindingIds = new Set<string>();
   const clientSlashCommandNames = new Set<string>();
   const attachmentSourceIds = new Set<string>();
+  const mentionSourceIds = new Set<string>();
+  const mentionDecoratorIds = new Set<string>();
   const themeIds = new Set<string>();
   const chatFooterItemIds = new Set<string>();
   const timelineTransformerIds = new Set<string>();
@@ -805,6 +812,46 @@ export function runPluginClientBundle(
         () => chatFooterItemIds.delete(normalizedId),
       );
     },
+    addMentionSource(contribution: PluginMentionSourceContribution) {
+      const normalizedId = requireId(contribution.id, "mention source id");
+      if (mentionSourceIds.has(normalizedId)) {
+        throw new Error(`Duplicate mention source: ${normalizedId}`);
+      }
+      const title = normalizePluginText(contribution.title);
+      if (!title) throw new Error(`Mention source ${normalizedId} has no title`);
+      if (typeof contribution.getEntries !== "function") {
+        throw new Error(`Mention source ${normalizedId} has no getEntries`);
+      }
+      if (contribution.subscribe !== undefined && typeof contribution.subscribe !== "function") {
+        throw new Error(`Mention source ${normalizedId} has an invalid subscribe`);
+      }
+      const icon =
+        contribution.icon === undefined
+          ? undefined
+          : parseMentionIcon(`Mention source ${normalizedId}`, contribution.icon);
+      mentionSourceIds.add(normalizedId);
+      return register(
+        collector.mentionSources,
+        { ...contribution, id: normalizedId, title, icon },
+        () => mentionSourceIds.delete(normalizedId),
+      );
+    },
+    addMentionDecorator(contribution: PluginMentionDecoratorContribution) {
+      const normalizedId = requireId(contribution.id, "mention decorator id");
+      if (mentionDecoratorIds.has(normalizedId)) {
+        throw new Error(`Duplicate mention decorator: ${normalizedId}`);
+      }
+      if (typeof contribution.decorate !== "function") {
+        throw new Error(`Mention decorator ${normalizedId} has no decorate`);
+      }
+      if (contribution.subscribe !== undefined && typeof contribution.subscribe !== "function") {
+        throw new Error(`Mention decorator ${normalizedId} has an invalid subscribe`);
+      }
+      mentionDecoratorIds.add(normalizedId);
+      return register(collector.mentionDecorators, { ...contribution, id: normalizedId }, () =>
+        mentionDecoratorIds.delete(normalizedId),
+      );
+    },
     addTimelineTransformer(contribution: PluginTimelineTransformerContribution) {
       const normalizedId = requireId(contribution.id, "timeline transformer id");
       if (timelineTransformerIds.has(normalizedId)) {
@@ -966,5 +1013,7 @@ export function runPluginClientBundle(
     timelineTransformers: collector.timelineTransformers,
     timelineRenderers: collector.timelineRenderers,
     notificationOpenHandlers: collector.notificationOpenHandlers,
+    mentionSources: collector.mentionSources,
+    mentionDecorators: collector.mentionDecorators,
   };
 }

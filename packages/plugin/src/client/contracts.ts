@@ -38,6 +38,10 @@ import type {
 } from "../contracts.js";
 import type { PluginIconProps, PluginSerializableIcon } from "../icons.js";
 import type { PluginNotificationOpenHandler } from "./notifications.js";
+import type {
+  PluginMentionDecoratorContribution,
+  PluginMentionSourceContribution,
+} from "./mentions.js";
 
 export interface PluginHostProps {
   theme: PluginTheme;
@@ -413,6 +417,10 @@ export interface PluginClientContext extends PluginCommandCapabilities, PluginCl
   addTheme(contribution: PluginThemeContribution<PluginText>): PluginCleanup;
   addFilePanel(contribution: PluginFilePanelContribution<PluginText>): PluginCleanup;
   addChatFooterItem(contribution: PluginChatFooterItemContribution): PluginCleanup;
+  /** Rows in the composer's `$` menu, on every composer of the plugin's host. */
+  addMentionSource(contribution: PluginMentionSourceContribution<PluginText>): PluginCleanup;
+  /** Restyles the `$` and `/` rows, composer chips, sent messages and replies Paseo already shows. */
+  addMentionDecorator(contribution: PluginMentionDecoratorContribution): PluginCleanup;
   addTimelineTransformer<ItemType extends AgentTimelineItem["type"]>(
     contribution: PluginTimelineTransformerContribution<ItemType>,
   ): PluginCleanup;

@@ -59,6 +59,8 @@ function createTestPlugin(screenIds: readonly string[]): InstalledPlugin {
     timelineTransformers: [],
     timelineRenderers: [],
     notificationOpenHandlers: [],
+    mentionSources: [],
+    mentionDecorators: [],
   };
 }
 

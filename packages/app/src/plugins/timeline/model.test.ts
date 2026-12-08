@@ -51,6 +51,8 @@ function plugin(input: {
     ],
     timelineRenderers: [],
     notificationOpenHandlers: [],
+    mentionSources: [],
+    mentionDecorators: [],
     chatFooterItems: [],
   };
 }

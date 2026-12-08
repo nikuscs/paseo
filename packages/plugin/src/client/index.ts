@@ -81,6 +81,17 @@ export type {
 } from "./buttons.js";
 export type { PluginIconProps, PluginSerializableIcon, PluginSvgIcon } from "../icons.js";
 export type {
+  PluginMentionContext,
+  PluginMentionDecoration,
+  PluginMentionDecoratorContribution,
+  PluginMentionEntry,
+  PluginMentionIcon,
+  PluginMentionSelectContext,
+  PluginMentionSourceContribution,
+  PluginMentionTarget,
+  PluginMentionTargetKind,
+} from "./mentions.js";
+export type {
   PluginFile,
   PluginFileBytesState,
   PluginFileEvent,

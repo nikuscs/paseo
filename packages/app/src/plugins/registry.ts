@@ -248,6 +248,8 @@ export class PluginRegistry {
         timelineTransformers: [],
         timelineRenderers: [],
         notificationOpenHandlers: [],
+        mentionSources: [],
+        mentionDecorators: [],
       };
       const unsubscribeTranslations = installation.i18n.subscribe(() => this.publish());
       installation.lifetime.signal.addEventListener("abort", unsubscribeTranslations, {

@@ -41,6 +41,8 @@ function installedWithView(serverId: string, pluginId: string, viewId: string): 
     timelineTransformers: [],
     timelineRenderers: [],
     notificationOpenHandlers: [],
+    mentionSources: [],
+    mentionDecorators: [],
     actions: [],
     keybindings: [],
   };

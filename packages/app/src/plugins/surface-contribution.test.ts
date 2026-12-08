@@ -71,6 +71,8 @@ function installation(
     timelineTransformers: [],
     timelineRenderers: [],
     notificationOpenHandlers: [],
+    mentionSources: [],
+    mentionDecorators: [],
     chatFooterItems: [],
   };
 }

@@ -25,6 +25,8 @@ import type {
   PluginScreenContribution as SDKPluginScreenContribution,
   PluginSettingsScreenContribution as SDKPluginSettingsScreenContribution,
   PluginChatFooterItemContribution,
+  PluginMentionDecoratorContribution,
+  PluginMentionSourceContribution as SDKPluginMentionSourceContribution,
   PluginTimelineRendererContribution,
   PluginTimelineTransformerContribution,
   PluginNotificationOpenHandler,
@@ -44,6 +46,7 @@ type PluginCommandCenterItemContribution =
   | SDKPluginCommandCenterItemContribution<PluginText>
   | PluginCommandCenterActionItem;
 type PluginClientSlashCommandContribution = SDKPluginClientSlashCommandContribution<PluginText>;
+type PluginMentionSourceContribution = SDKPluginMentionSourceContribution<PluginText>;
 type PluginComposerPillContribution = SDKPluginComposerPillContribution<PluginText>;
 type PluginComposerPillItemContribution = SDKPluginComposerPillItemContribution<PluginText>;
 type PluginSidebarContribution = SDKPluginSidebarContribution<PluginText>;
@@ -120,6 +123,8 @@ export interface EvaluatedPlugin {
   timelineTransformers: PluginTimelineTransformerContribution[];
   timelineRenderers: PluginTimelineRendererContribution[];
   notificationOpenHandlers: PluginNotificationOpenHandler[];
+  mentionSources: PluginMentionSourceContribution[];
+  mentionDecorators: PluginMentionDecoratorContribution[];
 }
 
 export interface InstalledPlugin extends EvaluatedPlugin {
@@ -157,4 +162,6 @@ export type {
   PluginTimelineRendererContribution,
   PluginTimelineTransformerContribution,
   PluginNotificationOpenHandler,
+  PluginMentionDecoratorContribution,
+  PluginMentionSourceContribution,
 };

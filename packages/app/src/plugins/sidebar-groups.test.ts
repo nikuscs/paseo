@@ -52,6 +52,8 @@ function installed(
     timelineTransformers: [],
     timelineRenderers: [],
     notificationOpenHandlers: [],
+    mentionSources: [],
+    mentionDecorators: [],
     chatFooterItems: [],
   };
 }

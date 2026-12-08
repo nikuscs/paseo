@@ -102,6 +102,8 @@ function makeInstalledPlugin(input: {
     timelineRenderers: [],
     chatFooterItems: [],
     notificationOpenHandlers: input.handlers ?? [],
+    mentionSources: [],
+    mentionDecorators: [],
   };
 }
 
