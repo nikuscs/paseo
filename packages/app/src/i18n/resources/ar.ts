@@ -1938,6 +1938,7 @@ export const ar: TranslationResources = {
     projectsSection: "المشاريع",
     profilesSection: "ملفات التعريف",
     modelsSection: "النماذج",
+    skillsSection: "المهارات",
     workspaceCount_one: "{{count}} مساحة عمل",
     workspaceCount_other: "{{count}} مساحات عمل",
     wholeProject: "المشروع كاملاً",

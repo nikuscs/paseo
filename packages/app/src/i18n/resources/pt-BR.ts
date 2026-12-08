@@ -1968,6 +1968,7 @@ export const ptBR: TranslationResources = {
     projectsSection: "Projetos",
     profilesSection: "Perfis",
     modelsSection: "Modelos",
+    skillsSection: "Habilidades",
     workspaceCount_one: "{{count}} workspace",
     workspaceCount_other: "{{count}} workspaces",
     wholeProject: "Projeto inteiro",

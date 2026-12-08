@@ -164,11 +164,17 @@ function renderLeading(entry: AgentMentionEntry, serverId: string) {
   return undefined;
 }
 
+function resolveOptionIcon(entry: AgentMentionEntry): "directory" | "model" | "skill" {
+  if (entry.kind === "workspace" || entry.kind === "project") return "directory";
+  return entry.kind === "skill" ? "skill" : "model";
+}
+
 function resolveSection(entry: AgentMentionEntry, t: TFunction): string {
   if (entry.kind === "project") return t("agentAutocomplete.projectsSection");
   if (entry.kind === "workspace") return t("agentAutocomplete.workspacesSection");
   if (entry.kind === "profile") return t("agentAutocomplete.profilesSection");
   if (entry.kind === "model") return t("agentAutocomplete.modelsSection");
+  if (entry.kind === "skill") return t("agentAutocomplete.skillsSection");
   return t("agentAutocomplete.agentsSection");
 }
 
@@ -207,7 +213,7 @@ export function buildAgentMentionOptions(input: {
     type: "agent_mention",
     id: entry.id,
     label: entry.label,
-    icon: entry.kind === "workspace" || entry.kind === "project" ? "directory" : "model",
+    icon: resolveOptionIcon(entry),
     leading: renderLeading(entry, input.serverId),
     labelMatches: findHighlightRanges(highlightQuery, entry.label),
     description: resolveDescription(entry, isScoped, input.t) || undefined,

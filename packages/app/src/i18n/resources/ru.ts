@@ -1967,6 +1967,7 @@ export const ru: TranslationResources = {
     projectsSection: "Проекты",
     profilesSection: "Профили",
     modelsSection: "Модели",
+    skillsSection: "Навыки",
     workspaceCount_one: "{{count}} рабочее пространство",
     workspaceCount_other: "{{count}} рабочих пространств",
     wholeProject: "Весь проект",

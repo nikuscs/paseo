@@ -1959,6 +1959,7 @@ export const ko: TranslationResources = {
     projectsSection: "프로젝트",
     profilesSection: "프로필",
     modelsSection: "모델",
+    skillsSection: "스킬",
     workspaceCount_one: "워크스페이스 {{count}}개",
     workspaceCount_other: "워크스페이스 {{count}}개",
     wholeProject: "프로젝트 전체",

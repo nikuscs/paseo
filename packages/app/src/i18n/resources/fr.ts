@@ -1981,6 +1981,7 @@ export const fr: TranslationResources = {
     projectsSection: "Projets",
     profilesSection: "Profils",
     modelsSection: "Modèles",
+    skillsSection: "Compétences",
     workspaceCount_one: "{{count}} espace de travail",
     workspaceCount_other: "{{count}} espaces de travail",
     wholeProject: "Projet entier",

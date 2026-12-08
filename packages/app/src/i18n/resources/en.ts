@@ -1969,6 +1969,7 @@ export const en = {
     projectsSection: "Projects",
     profilesSection: "Profiles",
     modelsSection: "Models",
+    skillsSection: "Skills",
     workspaceCount_one: "{{count}} workspace",
     workspaceCount_other: "{{count}} workspaces",
     wholeProject: "Whole project",

@@ -1953,6 +1953,7 @@ export const ja: TranslationResources = {
     projectsSection: "プロジェクト",
     profilesSection: "プロファイル",
     modelsSection: "モデル",
+    skillsSection: "スキル",
     workspaceCount_one: "{{count}} 個のワークスペース",
     workspaceCount_other: "{{count}} 個のワークスペース",
     wholeProject: "プロジェクト全体",

@@ -1917,6 +1917,7 @@ export const zhCN: TranslationResources = {
     projectsSection: "项目",
     profilesSection: "配置",
     modelsSection: "模型",
+    skillsSection: "技能",
     workspaceCount_one: "{{count}} 个工作区",
     workspaceCount_other: "{{count}} 个工作区",
     wholeProject: "整个项目",

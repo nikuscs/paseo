@@ -375,7 +375,7 @@ export function applyTriggerMentionReplacement(input: ApplyTriggerMentionReplace
 // `$` agents, workspaces, projects, profiles and models
 
 export interface AgentMentionEntry {
-  kind: "agent" | "workspace" | "project" | "profile" | "model";
+  kind: "agent" | "workspace" | "project" | "profile" | "model" | "skill";
   id: string;
   label: string;
   /** Second line in the menu: where the agent runs, or the project folder. */
@@ -405,6 +405,8 @@ export interface AgentMentionEntry {
   isRunning?: boolean;
   /** Latest activity, in ms: how recently this agent, workspace or project was used. */
   lastActivityAt?: number;
+  /** Decayed usage score of a skill, shared with the `/` menu; higher ranks first. */
+  pickScore?: number;
 }
 
 export interface MentionableAgent {
@@ -796,6 +798,23 @@ export function buildProfileAndModelEntries(input: {
   return entries;
 }
 
+/** Skills are agent commands that are skills; `/` lists them too, and both menus share picks. */
+export function buildSkillMentionEntries(input: {
+  commands: readonly { name: string; description: string; kind?: string }[];
+  pickScores: Readonly<Record<string, number>>;
+}): AgentMentionEntry[] {
+  return input.commands
+    .filter((command) => command.kind === "skill")
+    .map((command) => ({
+      kind: "skill",
+      id: `skill:${command.name}`,
+      label: command.name,
+      description: command.description,
+      emitText: `/${command.name}`,
+      pickScore: input.pickScores[command.name] ?? 0,
+    }));
+}
+
 const EMPTY_QUERY_AGENT_LIMIT = 8;
 
 /** Hundreds of agents can be open across workspaces; the menu shows the best matches. */
@@ -805,6 +824,7 @@ const MAX_AGENT_MENTION_OPTIONS = 100;
 const KIND_PREFERENCE: readonly AgentMentionEntry["kind"][] = [
   "profile",
   "model",
+  "skill",
   "agent",
   "workspace",
   "project",
@@ -813,12 +833,18 @@ const KIND_PREFERENCE: readonly AgentMentionEntry["kind"][] = [
 /** With nothing typed the menu lists these kinds only; workspaces and the dozens of models wait. */
 const KINDS_WITHOUT_QUERY: ReadonlySet<AgentMentionEntry["kind"]> = new Set([
   "profile",
+  "skill",
   "agent",
   "project",
 ]);
 
-/** Latest activity first; the label settles ties so the order is stable. */
+/** Latest activity first, skills by decayed usage; the label settles ties so the order is stable. */
 function compareDefault(a: AgentMentionEntry, b: AgentMentionEntry): number {
+  if (a.kind === "skill" && b.kind === "skill") {
+    const usage = (b.pickScore ?? 0) - (a.pickScore ?? 0);
+    if (usage !== 0) return usage;
+    return a.label.localeCompare(b.label);
+  }
   const recency = (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0);
   if (recency !== 0) return recency;
   return a.label.localeCompare(b.label);
@@ -960,7 +986,9 @@ function rankAgentMentionEntries(
     return KIND_PREFERENCE.filter((kind) => KINDS_WITHOUT_QUERY.has(kind)).flatMap((kind) => {
       const ofKind = entries.filter((entry) => entry.kind === kind).sort(compareDefault);
       // A busy host has dozens of agents; the latest few lead.
-      return kind === "agent" ? ofKind.slice(0, EMPTY_QUERY_AGENT_LIMIT) : ofKind;
+      return kind === "agent" || kind === "skill"
+        ? ofKind.slice(0, EMPTY_QUERY_AGENT_LIMIT)
+        : ofKind;
     });
   }
   // Workspaces match on their own name only: every "main" lists its project in the description.
