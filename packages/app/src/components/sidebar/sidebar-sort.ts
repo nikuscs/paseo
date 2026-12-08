@@ -3,15 +3,26 @@ import type { SidebarGroupMode, SidebarModelSort } from "@/stores/sidebar-view-s
 
 /**
  * The stored Sort value. One field serves every grouping, and each grouping offers some of its
- * values: Manual only makes sense under project headers, Status change only without them.
+ * values: Manual only makes sense under project headers, Status and Status change only without them.
  * Name, Recent activity and Your last message are this fork's sorts (`SidebarModelSort`).
  */
-export type SidebarSort = WorkspaceSort | "statusChange" | SidebarModelSort;
+export type SidebarSort = WorkspaceSort | "status" | "statusChange" | SidebarModelSort;
+
+export const SIDEBAR_SORTS = [
+  "manual",
+  "created",
+  "lastPrompt",
+  "status",
+  "statusChange",
+  "name",
+  "activity",
+  "ownMessage",
+] as const satisfies readonly SidebarSort[];
 
 /** What project and inbox grouping order by. */
 export type ProjectSort = WorkspaceSort | SidebarModelSort;
 
-export type UngroupedSort = "created" | "lastPrompt" | "statusChange";
+export type UngroupedSort = "created" | "lastPrompt" | "status" | "statusChange";
 
 const PROJECT_SORTS = [
   "manual",
@@ -24,6 +35,7 @@ const PROJECT_SORTS = [
 const UNGROUPED_SORTS = [
   "created",
   "lastPrompt",
+  "status",
   "statusChange",
 ] as const satisfies readonly UngroupedSort[];
 
@@ -63,7 +75,7 @@ export function resolveSidebarSort(
 
 /**
  * Created and Last prompt read times that only hosts from v0.13.0 send, so they cannot order a
- * list on an older host. Manual and Status change need nothing newer.
+ * list on an older host. Manual, Status, and Status change need nothing newer.
  */
 export function sortNeedsHostSortTimes(sort: SidebarSort): boolean {
   return sort === "created" || sort === "lastPrompt";

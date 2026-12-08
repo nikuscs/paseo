@@ -1388,6 +1388,7 @@ export const ko: TranslationResources = {
         lastPrompt: "마지막 프롬프트",
         ownMessage: "내 마지막 메시지",
         ownMessageUpdateHost: "내 메시지로 정렬하려면 호스트를 업데이트하세요",
+        status: "상태",
         statusChange: "상태 변경",
         updateHost: "작업 공간을 정렬하려면 호스트를 업데이트하세요",
       },

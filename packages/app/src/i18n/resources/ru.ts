@@ -1400,6 +1400,7 @@ export const ru: TranslationResources = {
         lastPrompt: "Последний запрос",
         ownMessage: "Ваше последнее сообщение",
         ownMessageUpdateHost: "Обновите хосты, чтобы сортировать по вашим сообщениям",
+        status: "Статус",
         statusChange: "Смена статуса",
         updateHost: "Обновите хосты для сортировки рабочих пространств",
       },

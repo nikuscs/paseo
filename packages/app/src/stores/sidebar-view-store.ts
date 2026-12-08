@@ -1,4 +1,4 @@
-import type { SidebarSort } from "@/components/sidebar/sidebar-sort";
+import { SIDEBAR_SORTS, type SidebarSort } from "@/components/sidebar/sidebar-sort";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import { persist, type StateStorage } from "zustand/middleware";
@@ -115,9 +115,7 @@ const SidebarLabelFilterSchema = z.object({
 // Not strict: a newer build saves fields this one does not know, and a strict schema would
 // reset the whole arrangement when someone goes back a version.
 const SidebarViewPersistedStateSchema = z.object({
-  workspaceSort: z
-    .enum(["manual", "created", "lastPrompt", "statusChange", "name", "activity", "ownMessage"])
-    .optional(),
+  workspaceSort: z.enum(SIDEBAR_SORTS).optional(),
   showBackground: z.boolean().optional(),
   groupMode: PersistedSidebarGroupModeSchema.optional(),
   // Earlier builds of this sort kept name/activity in a second field; read only to migrate it.

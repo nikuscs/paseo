@@ -1411,6 +1411,7 @@ export const fr: TranslationResources = {
         lastPrompt: "Dernier prompt",
         ownMessage: "Votre dernier message",
         ownMessageUpdateHost: "Mettez à jour les hôtes pour trier par vos messages",
+        status: "Statut",
         statusChange: "Changement de statut",
         updateHost: "Mettez les hôtes à jour pour trier les espaces de travail",
       },

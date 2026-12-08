@@ -1408,6 +1408,7 @@ export const ptBR: TranslationResources = {
         lastPrompt: "Último prompt",
         ownMessage: "Sua última mensagem",
         ownMessageUpdateHost: "Atualize os hosts para ordenar pelas suas mensagens",
+        status: "Status",
         statusChange: "Mudança de status",
         updateHost: "Atualize os hosts para ordenar os espaços de trabalho",
       },

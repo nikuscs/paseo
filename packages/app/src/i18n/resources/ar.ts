@@ -1385,6 +1385,7 @@ export const ar: TranslationResources = {
         lastPrompt: "آخر طلب",
         ownMessage: "آخر رسالة منك",
         ownMessageUpdateHost: "حدّث المضيفين للترتيب حسب رسائلك",
+        status: "الحالة",
         statusChange: "تغيّر الحالة",
         updateHost: "حدّث المضيفين لترتيب مساحات العمل",
       },

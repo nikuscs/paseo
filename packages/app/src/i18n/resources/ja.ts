@@ -1394,6 +1394,7 @@ export const ja: TranslationResources = {
         lastPrompt: "最後のプロンプト",
         ownMessage: "自分の最後のメッセージ",
         ownMessageUpdateHost: "自分のメッセージで並べ替えるにはホストを更新してください",
+        status: "ステータス",
         statusChange: "ステータス変更",
         updateHost: "ワークスペースを並べ替えるにはホストを更新してください",
       },

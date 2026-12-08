@@ -126,6 +126,7 @@ const SORT_ICONS: Record<SidebarSort, OptionIcon> = {
   created: withUnistyles(CalendarPlus),
   lastPrompt: withUnistyles(MessageSquare),
   ownMessage: withUnistyles(MessageSquareText),
+  status: withUnistyles(CircleDashed),
   statusChange: withUnistyles(RotateCcwClock),
 };
 
@@ -190,6 +191,7 @@ const SORT_LABEL_KEYS: Record<SidebarSort, string> = {
   created: "sidebar.display.sort.created",
   lastPrompt: "sidebar.display.sort.lastPrompt",
   ownMessage: "sidebar.display.sort.ownMessage",
+  status: "sidebar.display.sort.status",
   statusChange: "sidebar.display.sort.statusChange",
 };
 

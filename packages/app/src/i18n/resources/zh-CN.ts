@@ -1373,6 +1373,7 @@ export const zhCN: TranslationResources = {
         lastPrompt: "最近提示词",
         ownMessage: "你的最后一条消息",
         ownMessageUpdateHost: "更新主机后即可按你的消息排序",
+        status: "状态",
         statusChange: "状态变更",
         updateHost: "请更新主机以排序工作区",
       },

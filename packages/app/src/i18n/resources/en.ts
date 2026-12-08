@@ -1392,6 +1392,7 @@ export const en = {
         lastPrompt: "Last prompt",
         ownMessage: "Your last message",
         ownMessageUpdateHost: "Update hosts to sort by your messages",
+        status: "Status",
         statusChange: "Status change",
         updateHost: "Update hosts to sort workspaces",
       },
