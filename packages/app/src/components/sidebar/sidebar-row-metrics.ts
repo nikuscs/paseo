@@ -23,15 +23,18 @@ interface SidebarRowMetrics {
    * have no gap between them; the space you see is the line heights' own leading.
    */
   metaLinePull: number;
-  /** The space under an expanded project or status group. */
-  groupGap: number;
+  /** Laid over `sidebarGroupStyles.block`: the space under a project or status group. */
+  groupBlock: { paddingBottom?: number };
+  /** Laid over `sidebarGroupStyles.header`. */
+  groupHeader: { minHeight?: number };
 }
 
 /**
  * The geometry each sidebar row density lays over the comfortable one.
  *
  * Every sidebar row that a workspace or project can occupy declares the same comfortable
- * geometry inline in its own stylesheet, so comfortable lays nothing over it. The steps down from
+ * geometry inline in its own stylesheet, and groups take theirs from `sidebarGroupStyles`, so
+ * comfortable lays nothing over either. The steps down from
  * it are shared so the surfaces cannot drift apart into slightly different compacts or denses.
  *
  * Dense keeps the text and icon sizes and takes its room out of everything around them: no
@@ -49,7 +52,8 @@ export function sidebarRowMetrics(theme: Theme, density: SidebarRowDensity): Sid
         paddingVertical: theme.spacing[2],
         leadingGap: theme.spacing[2],
         metaLinePull: 0,
-        groupGap: theme.spacing[3],
+        groupBlock: {},
+        groupHeader: {},
       };
     case "compact": {
       const row = { minHeight: 28, paddingVertical: theme.spacing[1] };
@@ -61,7 +65,8 @@ export function sidebarRowMetrics(theme: Theme, density: SidebarRowDensity): Sid
         paddingVertical: theme.spacing[1],
         leadingGap: theme.spacing[1],
         metaLinePull: 2,
-        groupGap: theme.spacing[1],
+        groupBlock: { paddingBottom: theme.spacing[1] },
+        groupHeader: { minHeight: row.minHeight },
       };
     }
     case "dense": {
@@ -77,7 +82,8 @@ export function sidebarRowMetrics(theme: Theme, density: SidebarRowDensity): Sid
         paddingVertical: theme.spacing[0],
         leadingGap: theme.spacing[1],
         metaLinePull: 3,
-        groupGap: theme.spacing[1],
+        groupBlock: { paddingBottom: theme.spacing[1] },
+        groupHeader: { minHeight: row.minHeight },
       };
     }
   }

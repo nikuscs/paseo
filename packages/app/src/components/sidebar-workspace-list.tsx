@@ -2816,12 +2816,8 @@ const styles = StyleSheet.create((theme) => ({
   projectListContainer: {
     width: "100%",
   },
-  // Comfortable keeps the shared group geometry; compact and dense close the gap under an open
-  // project like the rows, and keep it equal to the status groups' `groupBlockDensity`.
   projectBlockDensity: (rowDensity: SidebarRowDensity) =>
-    rowDensity === "comfortable"
-      ? {}
-      : { paddingBottom: sidebarRowMetrics(theme, rowDensity).groupGap },
+    sidebarRowMetrics(theme, rowDensity).groupBlock,
   workspaceListContainer: {},
   // Layered over `sidebarGroupStyles.header`: the shortcut badge is placed against this row.
   projectRow: {

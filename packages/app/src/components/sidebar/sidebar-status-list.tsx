@@ -1761,15 +1761,10 @@ const styles = StyleSheet.create((theme) => ({
   dockingBody: {
     flexGrow: 1,
   },
-  // Comfortable keeps the shared group geometry; compact and dense close it up like the rows.
   groupBlockDensity: (rowDensity: SidebarRowDensity) =>
-    rowDensity === "comfortable"
-      ? {}
-      : { paddingBottom: sidebarRowMetrics(theme, rowDensity).groupGap },
+    sidebarRowMetrics(theme, rowDensity).groupBlock,
   groupHeaderDensity: (rowDensity: SidebarRowDensity) =>
-    rowDensity === "comfortable"
-      ? {}
-      : { minHeight: sidebarRowMetrics(theme, rowDensity).row.minHeight },
+    sidebarRowMetrics(theme, rowDensity).groupHeader,
   statusWorkspaceListContainer: {},
   dockSpacer: {
     flexGrow: 1,
