@@ -4247,9 +4247,10 @@ export class AgentManager {
     if (!record || record.internal || record.archivedAt || record.requiresAttention !== true) {
       return;
     }
+    // Keep `updatedAt` intact, matching live agents above: clearing attention marks a thread
+    // read, not newly active, so it must not jump to the top of activity/status sorts.
     const nextRecord: StoredAgentRecord = {
       ...record,
-      updatedAt: this.nextStoredUpdatedAt(record),
       requiresAttention: false,
       attentionReason: null,
       attentionTimestamp: null,

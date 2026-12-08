@@ -12231,6 +12231,70 @@ test("clearAgentAttention is a no-op for live archived agents loaded for history
   expect((await storage.get(agent.id))?.requiresAttention).toBe(true);
 });
 
+test("clearAgentAttention on an unloaded agent clears attention without bumping updatedAt", async () => {
+  const workdir = mkdtempSync(join(tmpdir(), "agent-manager-stored-attention-"));
+  const storagePath = join(workdir, "agents");
+  const storage = new AgentStorage(storagePath, logger);
+  const client = new NativeArchiveRecordingClient();
+  const manager = new AgentManager({
+    clients: { codex: client },
+    registry: storage,
+    logger,
+  });
+
+  const historicalUpdatedAt = "2026-01-15T10:00:00.000Z";
+  await storage.upsert({
+    id: "stored-attention-agent",
+    provider: "codex",
+    cwd: workdir,
+    title: "Unloaded unread thread",
+    createdAt: historicalUpdatedAt,
+    updatedAt: historicalUpdatedAt,
+    lastStatus: "idle",
+    requiresAttention: true,
+    attentionReason: "finished",
+    attentionTimestamp: historicalUpdatedAt,
+    persistence: {
+      provider: "codex",
+      sessionId: "stored-session-1",
+      nativeHandle: "stored-session-1",
+      metadata: {},
+    },
+  });
+
+  const emitted: Array<{ id: string; requiresAttention: boolean; updatedAt: string }> = [];
+  const unsubscribe = manager.subscribe(
+    (event) => {
+      if (event.type === "agent_state" && event.agent.id === "stored-attention-agent") {
+        emitted.push({
+          id: event.agent.id,
+          requiresAttention: event.agent.attention.requiresAttention,
+          updatedAt: event.agent.updatedAt.toISOString(),
+        });
+      }
+    },
+    { replayState: false },
+  );
+  try {
+    await manager.clearAgentAttention("stored-attention-agent");
+  } finally {
+    unsubscribe();
+  }
+
+  const stored = await storage.get("stored-attention-agent");
+  expect(stored?.requiresAttention).toBe(false);
+  expect(stored?.attentionReason).toBeNull();
+  expect(stored?.attentionTimestamp).toBeNull();
+  expect(stored?.updatedAt).toBe(historicalUpdatedAt);
+  expect(emitted).toEqual([
+    {
+      id: "stored-attention-agent",
+      requiresAttention: false,
+      updatedAt: historicalUpdatedAt,
+    },
+  ]);
+});
+
 test("unarchiveSnapshot suppresses intermediate archived close state unless native unarchive fails", async () => {
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-unarchive-close-emit-"));
   const storagePath = join(workdir, "agents");
