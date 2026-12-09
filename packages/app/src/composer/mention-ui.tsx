@@ -8,6 +8,7 @@ import { findHighlightRanges } from "@/components/ui/highlighted-text-segments";
 import { ProjectIconView } from "@/components/project-icon-view";
 import { useProviderIcon } from "@/components/provider-icons";
 import {
+  MENTION_MATCH_OPTIONS,
   resolveAgentMentionScope,
   type AgentMentionEntry,
   type ComposerBadgeIcon,
@@ -230,7 +231,11 @@ export function buildAgentMentionOptions(input: {
     label: entry.displayLabel ?? entry.label,
     icon: resolveOptionIcon(entry),
     leading: renderLeading(entry, input.serverId),
-    labelMatches: findHighlightRanges(highlightQuery, entry.displayLabel ?? entry.label),
+    labelMatches: findHighlightRanges(
+      highlightQuery,
+      entry.displayLabel ?? entry.label,
+      MENTION_MATCH_OPTIONS,
+    ),
     description: resolveDescription(entry, isScoped, input.t) || undefined,
     // A running agent says so in the slot where the other rows say when they were last used.
     tag: resolveTag(entry, input.t),

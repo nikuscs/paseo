@@ -3,10 +3,14 @@
  * search. A match is a tier plus the offset it was found at; lower is better on
  * both, so callers sort ascending and never have to invent a scale.
  *
- * Typo tolerance is opt-in via `fuzzy`. The pickers leave it off — a combobox
- * over a known list wants exact narrowing — while history search turns it on
- * because the user is recalling a title from memory.
+ * Typo tolerance is opt-in via `fuzzy`: an edit budget per word, then
+ * Jaro-Winkler similarity (`jaro-winkler.ts`) for words the budget misses.
+ * Comboboxes leave it off, since a known list wants exact narrowing. History
+ * search and the composer's tag menu turn it on, because the user is recalling
+ * a name from memory.
  */
+
+import { jaroWinkler } from "./jaro-winkler.js";
 
 export interface MatchScore {
   tier: number;
@@ -24,7 +28,10 @@ export interface MatchOptions {
   subsequence?: boolean;
 }
 
-/** Exact tiers, best to worst. The fuzzy tier always sorts after all of them. */
+/**
+ * Exact tiers, best to worst. The typo tiers always sort after all of them: a
+ * word within the edit budget first, then a word that is only similar.
+ */
 const TIER_EXACT = 0;
 const TIER_WHOLE_WORD = 1;
 const TIER_PREFIX = 2;
@@ -32,6 +39,7 @@ const TIER_WORD_START = 3;
 const TIER_SUBSTRING = 4;
 const TIER_SUBSEQUENCE = 5;
 const TIER_FUZZY = 6;
+const TIER_SIMILAR = 7;
 
 function isWordBoundaryChar(ch: string | undefined): boolean {
   if (ch === undefined) return true;
@@ -151,13 +159,28 @@ function isAdjacentTransposition(query: string, word: string): boolean {
 export interface FuzzyPolicy {
   maxEdits: number;
   transpositionsOnly: boolean;
+  /**
+   * When no word is within `maxEdits`, a word whose Jaro-Winkler similarity to
+   * the token reaches this still matches, so "igerkile" (three slips) finds
+   * "igerslike". Omit to stop at the edit budget.
+   */
+  minSimilarity?: number;
 }
+
+/**
+ * Short words score high against unrelated short words ("main" and "mail" are
+ * 0.88), so similarity only applies from six characters, and only above 0.92.
+ */
+const SIMILARITY_MIN_TOKEN_LENGTH = 6;
+const SIMILARITY_THRESHOLD = 0.92;
 
 export function fuzzyPolicyForToken(token: string): FuzzyPolicy | null {
   if (token.length <= 3) return null;
   if (token.length === 4) return { maxEdits: 1, transpositionsOnly: true };
-  if (token.length <= 7) return { maxEdits: 1, transpositionsOnly: false };
-  return { maxEdits: 2, transpositionsOnly: false };
+  const minSimilarity =
+    token.length >= SIMILARITY_MIN_TOKEN_LENGTH ? { minSimilarity: SIMILARITY_THRESHOLD } : {};
+  if (token.length <= 7) return { maxEdits: 1, transpositionsOnly: false, ...minSimilarity };
+  return { maxEdits: 2, transpositionsOnly: false, ...minSimilarity };
 }
 
 /**
@@ -191,6 +214,29 @@ function scoreFuzzyMatch(query: string, text: string, policy: FuzzyPolicy): Matc
       }
     }
     word = wordPattern.exec(text);
+  }
+  return best ?? scoreSimilarWord(query, text, policy.minSimilarity);
+}
+
+/**
+ * The last resort, run only when no word is within the edit budget. Whole words
+ * only: against a word's leading slice, a shared start alone clears the bar.
+ */
+function scoreSimilarWord(
+  query: string,
+  text: string,
+  minSimilarity: number | undefined,
+): MatchScore | null {
+  if (minSimilarity === undefined) return null;
+  let best: MatchScore | null = null;
+  let bestSimilarity = minSimilarity;
+  for (const word of text.matchAll(/[a-z0-9]+/g)) {
+    const similarity = jaroWinkler(query, word[0]);
+    // The first word to reach the bar, then only a strictly closer one.
+    if (best ? similarity <= bestSimilarity : similarity < bestSimilarity) continue;
+    // Spread grows as similarity falls, so between hits at one offset the closer word wins.
+    best = { tier: TIER_SIMILAR, offset: word.index, spread: 1 - similarity };
+    bestSimilarity = similarity;
   }
   return best;
 }
@@ -285,7 +331,9 @@ export function matchRanges(query: string, text: string, score: MatchScore): Mat
   const t = text.toLowerCase();
 
   if (score.tier === TIER_EXACT) return [{ start: 0, length: text.length }];
-  if (score.tier === TIER_FUZZY) return [wordRangeAt(t, score.offset)];
+  if (score.tier === TIER_FUZZY || score.tier === TIER_SIMILAR) {
+    return [wordRangeAt(t, score.offset)];
+  }
   if (score.tier === TIER_SUBSEQUENCE) {
     const indices: number[] = [];
     let queryIndex = 0;

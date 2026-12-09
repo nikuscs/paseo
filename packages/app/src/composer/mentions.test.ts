@@ -615,6 +615,36 @@ describe("agent-mention-autocomplete", () => {
     ]);
   });
 
+  it("forgives typos in a name, after every exact match", () => {
+    const entries = buildAgentMentionEntries({
+      agents: [agent({ id: "kit", title: "Igerslike kit upgrade" })],
+      workspaces: new Map(),
+      projects: new Map([
+        [
+          "p-igerslike",
+          {
+            projectId: "p-igerslike",
+            projectDisplayName: "nikuscs/igerslike-effect",
+            projectCustomName: "IGERSLIKE",
+            projectRootPath: "/repo/igerslike-effect",
+          },
+        ],
+      ]),
+      currentAgentId: "me",
+      untitledAgentLabel: "Untitled agent",
+    });
+    const ids = (query: string) =>
+      filterAndRankAgentMentionEntries(entries, query)
+        .map((entry) => entry.id)
+        .sort();
+
+    // A swap, and three slips that only similarity forgives.
+    expect(ids("igerslkie")).toEqual(["agent:kit", "project:p-igerslike"]);
+    expect(ids("igerkile")).toEqual(["agent:kit", "project:p-igerslike"]);
+    // An exact hit still wins over a typo reading.
+    expect(ids("kit")).toEqual(["agent:kit"]);
+  });
+
   it("opens a project's workspaces with project/ and keeps the whole project last", () => {
     const entries = buildAgentMentionEntries({
       agents: [],

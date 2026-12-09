@@ -179,7 +179,11 @@ describe("scoreMatch typo tolerance", () => {
     expect(fuzzyPolicyForToken("pi")).toBeNull();
     expect(fuzzyPolicyForToken("main")).toEqual({ maxEdits: 1, transpositionsOnly: true });
     expect(fuzzyPolicyForToken("stipe")).toEqual({ maxEdits: 1, transpositionsOnly: false });
-    expect(fuzzyPolicyForToken("configration")).toEqual({ maxEdits: 2, transpositionsOnly: false });
+    expect(fuzzyPolicyForToken("configration")).toEqual({
+      maxEdits: 2,
+      transpositionsOnly: false,
+      minSimilarity: 0.92,
+    });
 
     // The branch typo that has to work.
     expect(scoreMatch("mian", "switch to main", { fuzzy: fuzzyPolicyForToken("mian") })?.tier).toBe(
@@ -197,6 +201,40 @@ describe("scoreMatch typo tolerance", () => {
     expect(
       scoreMatch("mian", "feat/mainline-fix", { fuzzy: fuzzyPolicyForToken("mian") })?.tier,
     ).toBe(6);
+  });
+});
+
+describe("scoreMatch similarity fallback", () => {
+  const match = (query: string, text: string) =>
+    scoreMatch(query, text, { fuzzy: fuzzyPolicyForToken(query) });
+
+  it("finds a word with more slips than the edit budget forgives", () => {
+    // Three edits from "igerslike", one over the budget for an eight-letter token.
+    expect(match("igerkile", "igerslike-effect")?.tier).toBe(7);
+    expect(match("igerkile", "IGERSLIKE")?.tier).toBe(7);
+  });
+
+  it("ranks a similar word after every edit-budget typo", () => {
+    const similar = match("igerkile", "igerslike");
+    const edited = match("igerslkie", "igerslike");
+    if (!similar || !edited) throw new Error("expected both scores");
+    expect(edited.tier).toBe(6);
+    expect(compareMatchScores(edited, similar)).toBeLessThan(0);
+  });
+
+  it("keeps short tokens and unrelated words out", () => {
+    // Under six letters similarity never applies: "paseo" and "pause" score 0.89.
+    expect(fuzzyPolicyForToken("paseo")).toEqual({ maxEdits: 1, transpositionsOnly: false });
+    expect(match("paseo", "pause")).toBeNull();
+    // A shared start alone is not enough against a shorter word.
+    expect(match("igerkile", "iger admin")).toBeNull();
+    expect(match("igerkile", "bookmarkjar")).toBeNull();
+  });
+
+  it("marks the whole similar word", () => {
+    expect(
+      markUp("igerkile", "open igerslike-effect", { fuzzy: fuzzyPolicyForToken("igerkile") }),
+    ).toBe("open [igerslike]-effect");
   });
 });
 

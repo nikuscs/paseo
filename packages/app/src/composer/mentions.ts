@@ -88,10 +88,16 @@ function compactSearchText(value: string): string {
   return value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
+/** How the tag menu matches, shared with its highlighter so a mark never claims a missed match. */
+export const MENTION_MATCH_OPTIONS = { typoTolerant: true } as const;
+
 /**
  * A query typed without spaces, `opus5.5med`, has to reach "Opus 5.5 Medium": compare
  * with spaces and punctuation dropped. Only fields that contain the whole compacted query
  * count; a letter-by-letter match across a long title is noise.
+ *
+ * Typos come last, once neither exact form matched: `igerkile` still finds "igerslike", but a
+ * typo reading never outranks the compacted exact one.
  */
 function scoreFields(query: string, fields: string[]): MatchScore | null {
   const direct = scoreTextFields(query, fields);
@@ -99,7 +105,8 @@ function scoreFields(query: string, fields: string[]): MatchScore | null {
   const compactQuery = compactSearchText(query);
   if (compactQuery.length === 0) return null;
   const containing = fields.map(compactSearchText).filter((field) => field.includes(compactQuery));
-  return containing.length > 0 ? scoreTextFields(compactQuery, containing) : null;
+  const compact = containing.length > 0 ? scoreTextFields(compactQuery, containing) : null;
+  return compact ?? scoreTextFields(query, fields, MENTION_MATCH_OPTIONS);
 }
 
 // The `[[kind:ref|name]]` tag
