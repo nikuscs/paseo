@@ -3,7 +3,15 @@ import { Text } from "react-native";
 import { withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
+import type { Theme } from "@/styles/theme";
+import Bot from "lucide-react-native/icons/bot";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
+import GitCommitHorizontal from "lucide-react-native/icons/git-commit-horizontal";
+import GitCompare from "lucide-react-native/icons/git-compare";
+import GitMerge from "lucide-react-native/icons/git-merge";
+import Layers from "lucide-react-native/icons/layers";
+import MessageSquareDiff from "lucide-react-native/icons/message-square-diff";
+import Pencil from "lucide-react-native/icons/pencil";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,6 +41,26 @@ import type { CheckoutTurn } from "@getpaseo/protocol/messages";
 import { useTimeAgo } from "@/hooks/use-time-ago";
 
 const ThemedChevronDown = withUnistyles(ChevronDown);
+const ThemedBot = withUnistyles(Bot);
+const ThemedGitCommitHorizontal = withUnistyles(GitCommitHorizontal);
+const ThemedGitCompare = withUnistyles(GitCompare);
+const ThemedGitMerge = withUnistyles(GitMerge);
+const ThemedLayers = withUnistyles(Layers);
+const ThemedMessageSquareDiff = withUnistyles(MessageSquareDiff);
+const ThemedPencil = withUnistyles(Pencil);
+
+const foregroundMutedIconColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
+const MODE_ALL_ICON = <ThemedLayers size={14} uniProps={foregroundMutedIconColorMapping} />;
+const MODE_UNCOMMITTED_ICON = <ThemedPencil size={14} uniProps={foregroundMutedIconColorMapping} />;
+const MODE_COMMITTED_ICON = <ThemedGitMerge size={14} uniProps={foregroundMutedIconColorMapping} />;
+const MODE_LAST_COMMIT_ICON = (
+  <ThemedGitCommitHorizontal size={14} uniProps={foregroundMutedIconColorMapping} />
+);
+const MODE_COMMIT_ICON = <ThemedGitCompare size={14} uniProps={foregroundMutedIconColorMapping} />;
+const MODE_LAST_TURN_ICON = <ThemedBot size={14} uniProps={foregroundMutedIconColorMapping} />;
+const MODE_TURN_ICON = (
+  <ThemedMessageSquareDiff size={14} uniProps={foregroundMutedIconColorMapping} />
+);
 
 const COMMIT_PAGE_ID = "diffModeCommit";
 const TURN_PAGE_ID = "diffModeTurn";
@@ -189,6 +217,7 @@ export function DiffModeMenu({
         testID={`${testIDPrefix}-status-menu`}
       >
         <DropdownMenuItem
+          leading={MODE_ALL_ICON}
           testID={`${testIDPrefix}-mode-all`}
           selected={comparison.kind === "all"}
           onSelect={selectAll}
@@ -197,6 +226,7 @@ export function DiffModeMenu({
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
+          leading={MODE_UNCOMMITTED_ICON}
           testID={`${testIDPrefix}-mode-uncommitted`}
           selected={comparison.kind === "uncommitted"}
           onSelect={selectUncommitted}
@@ -205,6 +235,7 @@ export function DiffModeMenu({
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem
+          leading={MODE_COMMITTED_ICON}
           testID={`${testIDPrefix}-mode-committed`}
           selected={comparison.kind === "base"}
           description={committedDescription}
@@ -216,6 +247,7 @@ export function DiffModeMenu({
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem
+              leading={MODE_LAST_COMMIT_ICON}
               testID={`${testIDPrefix}-mode-last-commit`}
               selected={comparison.kind === "lastCommit"}
               onSelect={selectLastCommit}
@@ -224,6 +256,7 @@ export function DiffModeMenu({
             </DropdownMenuItem>
             <DropdownMenuSubTrigger
               id={COMMIT_PAGE_ID}
+              leading={MODE_COMMIT_ICON}
               value={comparison.kind === "commit" ? comparison.commit.shortSha : undefined}
               testID={`${testIDPrefix}-mode-commit`}
             >
@@ -235,6 +268,7 @@ export function DiffModeMenu({
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem
+              leading={MODE_LAST_TURN_ICON}
               testID={`${testIDPrefix}-mode-last-turn`}
               selected={comparison.kind === "lastTurn"}
               onSelect={selectLastTurn}
@@ -243,6 +277,7 @@ export function DiffModeMenu({
             </DropdownMenuItem>
             <DropdownMenuSubTrigger
               id={TURN_PAGE_ID}
+              leading={MODE_TURN_ICON}
               value={selectedTurn ? turnAgentTitle(t, selectedTurn.agentTitle) : undefined}
               testID={`${testIDPrefix}-mode-turn`}
             >

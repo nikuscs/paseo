@@ -24,6 +24,7 @@ import AlignJustify from "lucide-react-native/icons/text-align-justify";
 import ArrowRight from "lucide-react-native/icons/arrow-right";
 import Columns2 from "lucide-react-native/icons/columns-2";
 import ExternalLink from "lucide-react-native/icons/external-link";
+import FileDiff from "lucide-react-native/icons/file-diff";
 import FlaskConical from "lucide-react-native/icons/flask-conical";
 import ListChevronsDownUp from "lucide-react-native/icons/list-chevrons-down-up";
 import ListChevronsUpDown from "lucide-react-native/icons/list-chevrons-up-down";
@@ -240,6 +241,7 @@ const ThemedMaximize = withUnistyles(Maximize);
 const noopStateChange = () => {};
 const ThemedMoreHorizontal = withUnistyles(MoreHorizontal);
 const ThemedExternalLink = withUnistyles(ExternalLink);
+const ThemedFileDiff = withUnistyles(FileDiff);
 const DIFF_OPTIONS_WHITESPACE_ICON = (
   <ThemedPilcrow size={14} uniProps={foregroundMutedIconColorMapping} />
 );
@@ -260,6 +262,9 @@ const DIFF_OPTIONS_EXPAND_ICON = (
 );
 const DIFF_OPTIONS_CHANGES_TAB_ICON = (
   <ThemedMaximize size={14} uniProps={foregroundMutedIconColorMapping} />
+);
+const DIFF_OPTIONS_INLINE_DIFF_ICON = (
+  <ThemedFileDiff size={14} uniProps={foregroundMutedIconColorMapping} />
 );
 
 interface DiffLayoutToggleProps {
@@ -1022,6 +1027,7 @@ function ChangesInlineDiffOption({ toggle }: { toggle: ChangesToolbarToggle }) {
   const { t } = useTranslation();
   return (
     <DropdownMenuItem
+      leading={DIFF_OPTIONS_INLINE_DIFF_ICON}
       selected={toggle.value}
       testID="changes-toggle-inline-diff"
       onSelect={toggle.onToggle}
