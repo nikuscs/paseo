@@ -4,7 +4,7 @@ import type { CheckoutCommit, CheckoutTurn } from "@getpaseo/protocol/messages";
 import type { SelectedDiffCommit, SelectedDiffTurn, WorkingDiffComparison } from "./state";
 
 /** How many recent commits the Commit… submenu offers. */
-export const DIFF_COMMIT_CHOICES = 20;
+export const DIFF_COMMIT_CHOICES = 8;
 /** How many recent agent turns the Turn… submenu offers. */
 export const DIFF_TURN_CHOICES = 20;
 

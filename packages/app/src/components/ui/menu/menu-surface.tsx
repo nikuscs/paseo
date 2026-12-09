@@ -97,6 +97,8 @@ export interface MenuListPageDefinition {
   hoverIntent?: boolean;
   /** Overrides the surface's `scrollable` mode for this page when provided. */
   scrollable?: boolean;
+  /** Fixed width of this page's popover flyout. The sheet presentation ignores it. */
+  width?: number;
   fill?: false;
 }
 
@@ -394,6 +396,7 @@ function MenuFlyout({
       flipHorizontal
       align="start"
       offset={-SUBMENU_OVERLAP}
+      width={page.fill === true ? undefined : page.width}
       minWidth={minWidth}
       maxHeight={maxHeight}
       scrollable={Boolean(pageScrollable)}

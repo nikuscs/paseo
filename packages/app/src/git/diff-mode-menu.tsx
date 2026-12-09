@@ -37,8 +37,10 @@ const ThemedChevronDown = withUnistyles(ChevronDown);
 const COMMIT_PAGE_ID = "diffModeCommit";
 const TURN_PAGE_ID = "diffModeTurn";
 const NO_PAGES: readonly MenuPageDefinition[] = [];
-// Twenty history rows outgrow a laptop screen; the history pages scroll inside this.
+// A full history page outgrows a laptop screen; the history pages scroll inside this.
 const MENU_MAX_HEIGHT = 420;
+// Without a fixed width the flyout sizes to its content, so a long subject would stretch it.
+const HISTORY_PAGE_WIDTH = 300;
 
 export function diffComparisonLabel(t: TFunction, comparison: WorkingDiffComparison): string {
   switch (comparison.kind) {
@@ -111,6 +113,7 @@ export function DiffModeMenu({
         id: COMMIT_PAGE_ID,
         title: t("workspace.git.diff.commitChoice"),
         scrollable: true,
+        width: HISTORY_PAGE_WIDTH,
         content: (
           <CommitChoices
             commits={commits}
@@ -126,6 +129,7 @@ export function DiffModeMenu({
         id: TURN_PAGE_ID,
         title: t("workspace.git.diff.turnChoice"),
         scrollable: true,
+        width: HISTORY_PAGE_WIDTH,
         content: (
           <TurnChoices
             turns={turns}

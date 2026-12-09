@@ -104,6 +104,8 @@ that page, and both are set on the page definition rather than discovered later:
   `BottomSheetTextInput` on compact native, which reads the sheet's context and has none in a
   popover.
 
+A page definition's `width` fixes its popover flyout's width, so long rows ellipsize instead of stretching it; the sheet ignores it.
+
 The sheet keeps `keyboardBehavior="interactive"`. `extend` grows a sheet to its largest snap
 point, and with `enableDynamicSizing` that point is the content's own height — a short page does
 not grow, and the keyboard comes up over the field you are typing into.
