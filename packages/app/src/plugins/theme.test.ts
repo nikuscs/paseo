@@ -109,7 +109,14 @@ describe("toPluginTheme", () => {
         statusWarning: lightTheme.colors.statusWarning,
         statusDanger: lightTheme.colors.statusDanger,
       },
+      fontSize: lightTheme.fontSize,
     });
+  });
+
+  it("passes the interface size through so plugin text scales with it", () => {
+    const scaled = { ...lightTheme, fontSize: { ...lightTheme.fontSize, sm: 15, base: 18 } };
+
+    expect(toPluginTheme(scaled).fontSize).toMatchObject({ sm: 15, base: 18 });
   });
 });
 

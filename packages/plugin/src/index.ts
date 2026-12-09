@@ -1,6 +1,7 @@
 // Shared SDK entry. Keep runtime-specific imports and re-exports on /client or /server.
 export type {
   PluginTheme,
+  PluginFontSizes,
   PluginWorkspaceSnapshot,
   PluginAgentSnapshot,
   PluginProjectSnapshot,

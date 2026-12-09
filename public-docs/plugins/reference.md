@@ -295,7 +295,7 @@ in your browser and crashes on a phone is the most common plugin bug. The rules:
 | Do                                                                                                                          | Do not                                                                      |
 | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | `View`, `Text`, `Pressable`, `TextInput` from `react-native`; `ScrollView` and `FlatList` from `@getpaseo/plugin/client/ui` | `<div>`, `<span>`, `<button>`, or any HTML element                          |
-| `style` objects built from `theme.colors` and `layout.compact`                                                              | `className`, CSS strings, or hardcoded colors                               |
+| `style` objects built from `theme.colors`, `theme.fontSize`, and `layout.compact`                                           | `className`, CSS strings, or hardcoded colors                               |
 | `onPress`                                                                                                                   | `onClick`, `onMouseEnter`, or other DOM handlers                            |
 | `Linking`, `Clipboard`-style React Native APIs                                                                              | `window`, `document`, `localStorage`, `navigator`, `location` in components |
 
@@ -1208,7 +1208,7 @@ export default function contribute(client: PluginClientContext) {
 
 | Field        | Meaning                                                                                                                                                                                                                                                                                                                           |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `theme`      | Typed `PluginTheme` color tokens for the active Paseo theme.                                                                                                                                                                                                                                                                      |
+| `theme`      | Typed `PluginTheme`: color tokens and the interface-size type ramp.                                                                                                                                                                                                                                                               |
 | `host`       | Selected host `id` and display `label`.                                                                                                                                                                                                                                                                                           |
 | `layout`     | `compact` and the `ios`, `android`, or `web` platform.                                                                                                                                                                                                                                                                            |
 | `params`     | The params the screen was opened with, as string keys and values. `{}` when none.                                                                                                                                                                                                                                                 |
@@ -2017,7 +2017,7 @@ limit rather than truncating it. Daemons that support this operation advertise
 
 ## Theme and layout
 
-Plugin UI runs on desktop, browser, iOS, and Android, across every Paseo theme. `theme` is a typed `PluginTheme` mapped from the active host theme. Color and spacing must come from those props. Hardcoded colors and unstyled `Text` break when the host theme changes.
+Plugin UI runs on desktop, browser, iOS, and Android, across every Paseo theme. `theme` is a typed `PluginTheme` mapped from the active host theme. Color, text size, and spacing must come from those props. Hardcoded colors, font sizes, and unstyled `Text` break when the host theme or the user's interface size changes.
 
 Recreate styles when `theme` or `layout.compact` changes.
 
@@ -2034,10 +2034,16 @@ Recreate styles when `theme` or `layout.compact` changes.
 | `theme.colors.statusSuccess`    | Success feedback           | Success messages and indicators     |
 | `theme.colors.statusWarning`    | Warning feedback           | Warning messages and indicators     |
 | `theme.colors.statusDanger`     | Failure copy               | Error messages and destructive text |
+| `theme.fontSize?.sm` / `?.base` | Every `Text` size          | Secondary and body copy             |
+| `theme.fontSize?.lg` … `?.4xl`  | Headings                   | Titles that scale with the UI       |
+| `theme.fontSize?.content`       | Chat-like prose            | Follows the content size setting    |
+| `theme.fontSize?.code`          | Monospace text             | Follows the code size setting       |
 | `layout.compact`                | Padding and stacking       | `true` on mobile and narrow windows |
 | `layout.platform`               | Platform-specific behavior | `ios`, `android`, or `web`          |
 
 Do not hardcode `#000`, `#fff`, or React Native's default text color. Primary copy uses `foreground`. Labels use `foregroundMuted`. Tighten padding when `layout.compact` is true.
+
+`theme.fontSize` is already scaled by Settings → Appearance → Interface size, so a plugin that sizes text from it follows the user on every platform. It is undefined on apps older than the field, so read it with `?.` and fall back to Paseo's default ramp: `sm` 12, `base` 14, `lg` 16, `xl` 18, `2xl` 20, `3xl` 22, `4xl` 26, `content` 15, `code` 12. Icons and control heights never follow the interface size.
 
 Workspace and agent panels receive the same `theme`, `layout`, and optional `navigation` fields.
 

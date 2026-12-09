@@ -272,7 +272,8 @@ Its controlled modal keeps presentation metadata on `<Modal title="â€¦" icon={â€
 `<Modal.Content>`. Body layout, sheet-aware scrolling, and clipboard actions follow the
 [host UI contract](../public-docs/plugins/reference.md#host-ui).
 Plugin UI runs on desktop and mobile across multiple themes: color every `Text` from
-`theme.colors.foreground` or `theme.colors.foregroundMuted`, and size layout from `layout.compact`.
+`theme.colors.foreground` or `theme.colors.foregroundMuted`, size it from `theme.fontSize` (the
+interface-size-scaled ramp, mapped in `packages/app/src/plugins/theme.ts`), and size layout from `layout.compact`.
 See `public-docs/plugins/reference.md`.
 
 A plugin reads and arranges panes and tabs through `PluginWorkspaceLayout`. Its host,

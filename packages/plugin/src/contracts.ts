@@ -18,6 +18,24 @@ export interface PluginTheme {
     readonly statusWarning: string;
     readonly statusDanger: string;
   };
+  /**
+   * The app's type ramp in px, already scaled by Settings → Appearance → Interface size, so plugin
+   * text follows the user's size on every platform. `content` and `code` follow their own settings.
+   * Undefined on older apps; fall back to `sm: 12`, `base: 14`.
+   */
+  readonly fontSize?: PluginFontSizes;
+}
+
+export interface PluginFontSizes {
+  readonly sm: number;
+  readonly base: number;
+  readonly lg: number;
+  readonly xl: number;
+  readonly "2xl": number;
+  readonly "3xl": number;
+  readonly "4xl": number;
+  readonly content: number;
+  readonly code: number;
 }
 
 export type WorkspaceIndicator =
