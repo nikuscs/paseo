@@ -358,6 +358,12 @@ function createSnapshotEntry(
   };
 }
 
+/** Opens the provider filter and picks All, which requests every enabled provider. */
+async function showAllProviders() {
+  fireEvent.click(await screen.findByTestId("import-session-filter-trigger"));
+  fireEvent.click(screen.getByTestId("import-session-filter-all"));
+}
+
 describe("ImportSessionSheet", () => {
   afterEach(() => {
     cleanup();
@@ -675,7 +681,7 @@ describe("ImportSessionSheet", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("fans out one request per enabled provider when snapshot is supported", async () => {
+  it("opens on Claude with one request and fans out per enabled provider on All", async () => {
     const fetchRecentProviderSessions = vi.fn(
       async (options: { providers?: string[] } | undefined) => ({
         requestId: `recent-${options?.providers?.[0] ?? "all"}`,
@@ -709,6 +715,16 @@ describe("ImportSessionSheet", () => {
         },
       },
     );
+
+    await screen.findByText("Session claude");
+    expect(fetchRecentProviderSessions).toHaveBeenCalledTimes(1);
+    expect(fetchRecentProviderSessions).toHaveBeenCalledWith({
+      cwd: "/repo/paseo",
+      providers: ["claude"],
+      limit: 15,
+    });
+
+    await showAllProviders();
 
     await waitFor(() => {
       expect(fetchRecentProviderSessions).toHaveBeenCalledWith({
@@ -771,6 +787,8 @@ describe("ImportSessionSheet", () => {
       },
     );
 
+    await showAllProviders();
+
     await screen.findByText("Session codex");
     await screen.findByText("Could not load Claude Code sessions");
   });
@@ -808,6 +826,8 @@ describe("ImportSessionSheet", () => {
         },
       },
     );
+
+    await showAllProviders();
 
     await screen.findByText("Session claude");
     await screen.findByText("Session codex");
@@ -1246,6 +1266,8 @@ describe("ImportSessionSheet", () => {
         },
       },
     );
+
+    await showAllProviders();
 
     await screen.findByText("Session codex");
     await screen.findByText("Could not load Claude Code sessions");

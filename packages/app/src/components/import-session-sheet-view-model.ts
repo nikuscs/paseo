@@ -6,6 +6,35 @@ export const PER_PROVIDER_LIMIT = 15;
 export const ALL_FILTER_VALUE = "__all__";
 
 /**
+ * The provider the filter opens on. Each provider is its own request, so opening on one keeps the
+ * sheet to a single listing until "All" is picked. Claude holds most sessions, so it leads; a host
+ * without it opens on its first provider.
+ */
+const DEFAULT_IMPORT_PROVIDER = "claude";
+
+/** The filter's value: the user's pick while it is still offered, otherwise the default. */
+export function resolveImportProviderFilter(
+  selected: string | null,
+  providers: readonly string[],
+): string {
+  if (selected === ALL_FILTER_VALUE) return selected;
+  if (selected !== null && providers.includes(selected)) return selected;
+  // One provider is already a single request, and the sheet shows no filter to narrow it.
+  if (providers.length <= 1) return ALL_FILTER_VALUE;
+  if (providers.includes(DEFAULT_IMPORT_PROVIDER)) return DEFAULT_IMPORT_PROVIDER;
+  return providers[0]!;
+}
+
+/** The providers to request for a filter value: every provider for "All", else just the one. */
+export function providersForImportFilter(
+  providers: AgentProvider[] | null,
+  filter: string,
+): AgentProvider[] | null {
+  if (providers === null || filter === ALL_FILTER_VALUE) return providers;
+  return providers.filter((provider) => provider === filter);
+}
+
+/**
  * Paging grows the per-provider limit instead of carrying an offset. The daemon
  * ranks the whole candidate set on every request, so an offset into a previous
  * ranking would drift as sessions move; refetching a larger page cannot. 200 is
@@ -324,7 +353,6 @@ export interface EmptyStateInputs {
   allQueriesSettled: boolean;
   selectedProvider: string;
   hasQuery: boolean;
-  aggregatedCount: number;
   visibleCount: number;
   totalAlreadyImportedCount: number;
   providerLabelById: ReadonlyMap<string, string>;
@@ -348,7 +376,9 @@ export function computeEmptyState(input: EmptyStateInputs): {
   if (input.hasQuery) {
     return { showEmptyState, emptyStateTitle: i18n.t("importSession.empty.noMatches") };
   }
-  const isFilteredEmpty = input.selectedProvider !== ALL_FILTER_VALUE && input.aggregatedCount > 0;
+  // Only the selected provider is fetched, so an empty list speaks for that provider alone.
+  const isFilteredEmpty =
+    input.selectedProvider !== ALL_FILTER_VALUE && input.totalAlreadyImportedCount === 0;
   if (isFilteredEmpty) {
     const label = input.providerLabelById.get(input.selectedProvider) ?? input.selectedProvider;
     return {

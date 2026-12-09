@@ -8,6 +8,8 @@ import {
   buildProviderLabelMap,
   collectProviderErrorRows,
   computeEmptyState,
+  providersForImportFilter,
+  resolveImportProviderFilter,
   formatDirectoryLabel,
   getPromptPreview,
   getSessionTitle,
@@ -432,7 +434,6 @@ describe("computeEmptyState", () => {
     allQueriesSettled: true,
     selectedProvider: ALL_FILTER_VALUE,
     hasQuery: false,
-    aggregatedCount: 0,
     visibleCount: 0,
     totalAlreadyImportedCount: 0,
     providerLabelById: new Map<string, string>(),
@@ -454,11 +455,7 @@ describe("computeEmptyState", () => {
   });
 
   it("hides the empty state when there are visible entries", () => {
-    const result = computeEmptyState({
-      ...baseInputs,
-      aggregatedCount: 2,
-      visibleCount: 2,
-    });
+    const result = computeEmptyState({ ...baseInputs, visibleCount: 2 });
     expect(result.showEmptyState).toBe(false);
   });
 
@@ -487,11 +484,10 @@ describe("computeEmptyState", () => {
     expect(result.emptyStateTitle).toBe("All recent sessions are already imported.");
   });
 
-  it("shows a provider-scoped message when a filter hides aggregated entries", () => {
+  it("shows a provider-scoped message when the selected provider has no sessions", () => {
     const result = computeEmptyState({
       ...baseInputs,
       selectedProvider: "claude",
-      aggregatedCount: 3,
       providerLabelById: new Map([["claude", "Claude Code"]]),
     });
     expect(result.emptyStateTitle).toBe("No Claude Code sessions found.");
@@ -501,9 +497,43 @@ describe("computeEmptyState", () => {
     const result = computeEmptyState({
       ...baseInputs,
       selectedProvider: "z-ai",
-      aggregatedCount: 1,
     });
     expect(result.emptyStateTitle).toBe("No z-ai sessions found.");
+  });
+
+  it("says everything is imported when the selected provider's sessions all are", () => {
+    const result = computeEmptyState({
+      ...baseInputs,
+      selectedProvider: "claude",
+      totalAlreadyImportedCount: 2,
+    });
+    expect(result.emptyStateTitle).toBe("All recent sessions are already imported.");
+  });
+});
+
+describe("resolveImportProviderFilter", () => {
+  it("opens on Claude, or the first provider when the host has no Claude", () => {
+    expect(resolveImportProviderFilter(null, ["antigravity", "claude", "codex"])).toBe("claude");
+    expect(resolveImportProviderFilter(null, ["antigravity", "codex"])).toBe("antigravity");
+    expect(resolveImportProviderFilter(null, ["claude"])).toBe(ALL_FILTER_VALUE);
+    expect(resolveImportProviderFilter(null, [])).toBe(ALL_FILTER_VALUE);
+  });
+
+  it("keeps a pick while it is offered, and All always", () => {
+    expect(resolveImportProviderFilter("codex", ["claude", "codex"])).toBe("codex");
+    expect(resolveImportProviderFilter("codex", ["claude", "pi"])).toBe("claude");
+    expect(resolveImportProviderFilter(ALL_FILTER_VALUE, ["claude"])).toBe(ALL_FILTER_VALUE);
+  });
+});
+
+describe("providersForImportFilter", () => {
+  it("requests every provider for All and just the picked one otherwise", () => {
+    expect(providersForImportFilter(["claude", "codex"], ALL_FILTER_VALUE)).toEqual([
+      "claude",
+      "codex",
+    ]);
+    expect(providersForImportFilter(["claude", "codex"], "codex")).toEqual(["codex"]);
+    expect(providersForImportFilter(null, "claude")).toBeNull();
   });
 });
 

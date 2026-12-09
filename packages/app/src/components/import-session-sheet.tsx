@@ -53,8 +53,10 @@ import {
   nextPageLimit,
   PER_PROVIDER_LIMIT,
   previousPageLimit,
+  providersForImportFilter,
   type ProviderErrorRow,
   type SessionsListing,
+  resolveImportProviderFilter,
   resolveImportTarget,
   resolveProvidersToFetch,
   requiresImportSessionsHostUpgrade,
@@ -573,7 +575,8 @@ export function ImportSessionSheet({
   // an imported agent lands.
   const [isShowingAllDirectories, setIsShowingAllDirectories] = useState(false);
   const [searchInput, setSearchInput] = useState("");
-  const [selectedProvider, setSelectedProvider] = useState<string>(ALL_FILTER_VALUE);
+  // Null until picked: the filter then opens on the default provider.
+  const [pickedProvider, setPickedProvider] = useState<string | null>(null);
   const [subagentsToggle, setSubagentsToggle] = useState<{
     hasQuery: boolean;
     expanded: boolean;
@@ -588,6 +591,7 @@ export function ImportSessionSheet({
     setIsShowingAllDirectories(false);
     setSearchInput("");
     setSubagentsToggle(null);
+    setPickedProvider(null);
   }, [visible]);
 
   const [page, setPage] = useState({ cwd: scopeCwd, query, limit: PER_PROVIDER_LIMIT });
@@ -616,6 +620,13 @@ export function ImportSessionSheet({
     [requiresHostUpgrade, supportsSnapshot, snapshotEntries],
   );
 
+  const filterProviders = useMemo(() => [...(providersToFetch ?? [])].sort(), [providersToFetch]);
+  const selectedProvider = resolveImportProviderFilter(pickedProvider, filterProviders);
+  const fetchedProviders = useMemo(
+    () => providersForImportFilter(providersToFetch, selectedProvider),
+    [providersToFetch, selectedProvider],
+  );
+
   const providerLabelById = useMemo(
     () => buildProviderLabelMap(snapshotEntries),
     [snapshotEntries],
@@ -630,7 +641,7 @@ export function ImportSessionSheet({
     () =>
       buildSessionsQueriesConfig({
         queryClient,
-        providersToFetch,
+        providersToFetch: fetchedProviders,
         visible,
         client,
         serverId,
@@ -639,7 +650,7 @@ export function ImportSessionSheet({
         limit: pageLimit,
         hostDisconnectedMessage: t("workspace.terminal.hostDisconnected"),
       }),
-    [queryClient, providersToFetch, visible, client, serverId, scopeCwd, query, pageLimit, t],
+    [queryClient, fetchedProviders, visible, client, serverId, scopeCwd, query, pageLimit, t],
   );
 
   const queries = useQueries({ queries: queriesConfig });
@@ -650,18 +661,8 @@ export function ImportSessionSheet({
     [queries],
   );
 
-  const filterProviders = useMemo(() => [...(providersToFetch ?? [])].sort(), [providersToFetch]);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const filterAnchorRef = useRef<View>(null);
-
-  useEffect(() => {
-    if (
-      !visible ||
-      (selectedProvider !== ALL_FILTER_VALUE && !filterProviders.includes(selectedProvider))
-    ) {
-      setSelectedProvider(ALL_FILTER_VALUE);
-    }
-  }, [visible, filterProviders, selectedProvider]);
 
   const visibleEntries = useMemo(() => {
     if (selectedProvider === ALL_FILTER_VALUE) return aggregatedEntries;
@@ -735,7 +736,7 @@ export function ImportSessionSheet({
   );
 
   const handleFilterSelect = useCallback((id: string) => {
-    setSelectedProvider(id);
+    setPickedProvider(id);
     setIsFilterOpen(false);
   }, []);
 
@@ -823,8 +824,8 @@ export function ImportSessionSheet({
   );
 
   const providerErrorRows = useMemo(
-    () => collectProviderErrorRows(providersToFetch, queries, providerLabelById),
-    [queries, providersToFetch, providerLabelById],
+    () => collectProviderErrorRows(fetchedProviders, queries, providerLabelById),
+    [queries, fetchedProviders, providerLabelById],
   );
 
   // Every query settles, errors included, so this stops turning (#2512).
@@ -916,7 +917,6 @@ export function ImportSessionSheet({
     allQueriesSettled,
     selectedProvider,
     hasQuery: query.length > 0,
-    aggregatedCount: aggregatedEntries.length,
     visibleCount: visibleEntries.length,
     totalAlreadyImportedCount,
     providerLabelById,
