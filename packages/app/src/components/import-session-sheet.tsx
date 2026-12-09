@@ -28,6 +28,7 @@ import { ImportSessionList } from "@/components/import-session-list";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Combobox, ComboboxItem, type ComboboxOption } from "@/components/ui/combobox";
 import { useProviderIcon, useProviderIcons } from "@/components/provider-icons";
+import { SectionHeader, sectionKitStyles } from "@/git/pull-request-panel/section-kit";
 import { useTimeAgo } from "@/hooks/use-time-ago";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useProvidersSnapshot } from "@/hooks/use-providers-snapshot";
@@ -38,6 +39,7 @@ import { i18n } from "@/i18n/i18next";
 import {
   aggregateSessionEntries,
   ALL_FILTER_VALUE,
+  buildImportSessionListItems,
   buildProviderLabelMap,
   collectProviderErrorRows,
   computeEmptyState,
@@ -46,6 +48,7 @@ import {
   getPromptPreview,
   getSessionTitle,
   hasMoreSessions,
+  type ImportSessionListItem,
   resolveDirectoryLabel,
   nextPageLimit,
   PER_PROVIDER_LIMIT,
@@ -372,18 +375,20 @@ function ImportSessionSheetRow({
             <ImportSessionActivityTime date={entry.lastActivityAt} />
           )}
         </View>
-        <Text style={styles.rowPreview} numberOfLines={2}>
-          {promptPreview}
-        </Text>
-        {folder ? (
-          <Text
-            style={styles.rowFolder}
-            numberOfLines={1}
-            testID={`import-session-row-folder-${entry.providerId}-${entry.providerHandleId}`}
-          >
-            {folder}
+        <View style={styles.rowDetail}>
+          <Text style={styles.rowPreview} numberOfLines={1}>
+            {promptPreview}
           </Text>
-        ) : null}
+          {folder ? (
+            <Text
+              style={styles.rowFolder}
+              numberOfLines={1}
+              testID={`import-session-row-folder-${entry.providerId}-${entry.providerHandleId}`}
+            >
+              {folder}
+            </Text>
+          ) : null}
+        </View>
       </View>
     </Pressable>
   );
@@ -396,6 +401,40 @@ function ImportSessionActivityTime({ date }: { date: string }) {
 
 function getSessionRowKey(entry: FetchRecentProviderSessionEntry): string {
   return `${entry.providerId}:${entry.providerHandleId}`;
+}
+
+const SUBAGENTS_HEADER_KEY = "subagents-header";
+
+function getListItemKey(item: ImportSessionListItem): string {
+  return item.kind === "session" ? getSessionRowKey(item.entry) : SUBAGENTS_HEADER_KEY;
+}
+
+function SubagentsHeader({
+  count,
+  expanded,
+  onToggle,
+}: {
+  count: number;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const { t } = useTranslation();
+  const title = t("subagents.title");
+  const summary = useMemo(
+    () => <Text style={sectionKitStyles.summaryPillMutedText}>{count}</Text>,
+    [count],
+  );
+  return (
+    <View style={styles.subagentsHeader} testID="import-session-subagents-header">
+      <SectionHeader
+        title={title}
+        open={expanded}
+        onToggle={onToggle}
+        accessibilityLabel={`${title}, ${count}`}
+        summary={summary}
+      />
+    </View>
+  );
 }
 
 function hasListHeader(
@@ -422,11 +461,12 @@ function SessionRows({
   listHeader,
   listFooter,
   serverId,
-  entries,
+  items,
   disabled,
   importingSessionKey,
   resolveFolder,
   onImportSession,
+  onToggleSubagents,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -434,33 +474,40 @@ function SessionRows({
   listHeader: ReactNode;
   listFooter: ReactNode;
   serverId: string | null;
-  entries: ReadonlyArray<FetchRecentProviderSessionEntry>;
+  items: ReadonlyArray<ImportSessionListItem>;
   disabled: boolean;
   importingSessionKey: string | null;
   resolveFolder: (entry: FetchRecentProviderSessionEntry) => string | null;
   onImportSession: (entry: FetchRecentProviderSessionEntry) => void;
+  onToggleSubagents: () => void;
 }) {
   // Keep short results content-sized; only long lists need a bounded viewport.
-  const virtualized = ImportSessionList !== null && entries.length > 8;
-  const renderSessionRow = useCallback(
-    (entry: FetchRecentProviderSessionEntry) => (
-      <ImportSessionSheetRow
-        key={getSessionRowKey(entry)}
-        serverId={serverId}
-        entry={entry}
-        disabled={disabled}
-        importing={importingSessionKey === getSessionRowKey(entry)}
-        folder={resolveFolder(entry)}
-        onImportSession={onImportSession}
-      />
-    ),
-    [serverId, disabled, importingSessionKey, resolveFolder, onImportSession],
+  const virtualized = ImportSessionList !== null && items.length > 8;
+  const renderListItem = useCallback(
+    (item: ImportSessionListItem) =>
+      item.kind === "session" ? (
+        <ImportSessionSheetRow
+          key={getListItemKey(item)}
+          serverId={serverId}
+          entry={item.entry}
+          disabled={disabled}
+          importing={importingSessionKey === getSessionRowKey(item.entry)}
+          folder={resolveFolder(item.entry)}
+          onImportSession={onImportSession}
+        />
+      ) : (
+        <SubagentsHeader
+          key={getListItemKey(item)}
+          count={item.count}
+          expanded={item.expanded}
+          onToggle={onToggleSubagents}
+        />
+      ),
+    [serverId, disabled, importingSessionKey, resolveFolder, onImportSession, onToggleSubagents],
   );
   const renderItem = useCallback(
-    (item: FetchRecentProviderSessionEntry) => (
-      <View style={styles.listRow}>{renderSessionRow(item)}</View>
-    ),
-    [renderSessionRow],
+    (item: ImportSessionListItem) => <View style={styles.listRow}>{renderListItem(item)}</View>,
+    [renderListItem],
   );
   const virtualHeader = useMemo(
     () => (listHeader ? <View style={styles.listHeader}>{listHeader}</View> : null),
@@ -486,8 +533,8 @@ function SessionRows({
       {ImportSessionList && virtualized ? (
         <View style={styles.list}>
           <ImportSessionList
-            data={entries}
-            keyExtractor={getSessionRowKey}
+            data={items}
+            keyExtractor={getListItemKey}
             renderItem={renderItem}
             header={virtualHeader}
             footer={virtualFooter}
@@ -496,8 +543,8 @@ function SessionRows({
       ) : (
         <>
           {listHeader}
-          {entries.length > 0 ? (
-            <View style={styles.smallList}>{entries.map(renderSessionRow)}</View>
+          {items.length > 0 ? (
+            <View style={styles.smallList}>{items.map(renderListItem)}</View>
           ) : null}
           {listFooter}
         </>
@@ -527,6 +574,10 @@ export function ImportSessionSheet({
   const [isShowingAllDirectories, setIsShowingAllDirectories] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [selectedProvider, setSelectedProvider] = useState<string>(ALL_FILTER_VALUE);
+  const [subagentsToggle, setSubagentsToggle] = useState<{
+    hasQuery: boolean;
+    expanded: boolean;
+  } | null>(null);
 
   const scopeCwd = isShowingAllDirectories ? null : (cwd ?? null);
   const supportsSearch = useHostFeature(serverId, "importSessionSearch");
@@ -536,6 +587,7 @@ export function ImportSessionSheet({
     if (visible) return;
     setIsShowingAllDirectories(false);
     setSearchInput("");
+    setSubagentsToggle(null);
   }, [visible]);
 
   const [page, setPage] = useState({ cwd: scopeCwd, query, limit: PER_PROVIDER_LIMIT });
@@ -615,6 +667,22 @@ export function ImportSessionSheet({
     if (selectedProvider === ALL_FILTER_VALUE) return aggregatedEntries;
     return aggregatedEntries.filter((entry) => entry.providerId === selectedProvider);
   }, [aggregatedEntries, selectedProvider]);
+
+  // A toggle holds for the mode it was made in: starting or clearing a search brings back the
+  // default, open while searching and folded otherwise.
+  const hasQuery = query.length > 0;
+  const subagentsOverride =
+    subagentsToggle?.hasQuery === hasQuery ? subagentsToggle.expanded : null;
+  const listItems = useMemo(
+    () => buildImportSessionListItems({ entries: visibleEntries, hasQuery, subagentsOverride }),
+    [visibleEntries, hasQuery, subagentsOverride],
+  );
+  const subagentsExpanded = listItems.some(
+    (item) => item.kind === "subagentsHeader" && item.expanded,
+  );
+  const handleToggleSubagents = useCallback(() => {
+    setSubagentsToggle({ hasQuery, expanded: !subagentsExpanded });
+  }, [hasQuery, subagentsExpanded]);
 
   const projectServerIds = useMemo(() => (serverId ? [serverId] : []), [serverId]);
   const hostProjects = useHostProjects(projectServerIds);
@@ -967,11 +1035,12 @@ export function ImportSessionSheet({
       listHeader={listHeader}
       listFooter={listFooter}
       serverId={serverId}
-      entries={visibleEntries}
+      items={listItems}
       disabled={importMutation.isPending}
       importingSessionKey={importingSessionKey}
       resolveFolder={resolveFolder}
       onImportSession={handleImportSession}
+      onToggleSubagents={handleToggleSubagents}
     />
   );
 }
@@ -1031,20 +1100,24 @@ const styles = StyleSheet.create((theme) => ({
   },
   listHeader: {
     marginHorizontal: theme.spacing[2],
-    paddingBottom: theme.spacing[4],
+    paddingBottom: theme.spacing[2],
   },
   listHeaderContent: {
-    gap: theme.spacing[4],
+    gap: theme.spacing[2],
   },
   smallList: {
-    gap: theme.spacing[1],
+    gap: theme.spacing[0.5],
   },
   listFooter: {
     marginHorizontal: theme.spacing[2],
   },
   listRow: {
     marginHorizontal: theme.spacing[2],
-    paddingBottom: theme.spacing[1],
+    paddingBottom: theme.spacing[0.5],
+  },
+  // The disclosure row pads its own edges; reach back so its chevron sits on the rows' icon rail.
+  subagentsHeader: {
+    marginHorizontal: -theme.spacing[3],
   },
   footer: {
     paddingTop: theme.spacing[2],
@@ -1054,7 +1127,7 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "row",
     alignItems: "flex-start",
     gap: theme.spacing[2],
-    paddingVertical: theme.spacing[2],
+    paddingVertical: theme.spacing[1.5],
     paddingHorizontal: theme.spacing[2],
     marginHorizontal: -theme.spacing[2],
     borderRadius: theme.borderRadius.lg,
@@ -1074,7 +1147,7 @@ const styles = StyleSheet.create((theme) => ({
   rowContent: {
     flex: 1,
     minWidth: 0,
-    gap: theme.spacing[1],
+    gap: theme.spacing[0.5],
   },
   rowHeader: {
     flexDirection: "row",
@@ -1092,12 +1165,20 @@ const styles = StyleSheet.create((theme) => ({
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
   },
+  rowDetail: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: theme.spacing[2],
+  },
   rowPreview: {
+    flex: 1,
+    minWidth: 0,
     color: theme.colors.foregroundMuted,
-    fontSize: theme.fontSize.base,
-    lineHeight: 20,
+    fontSize: theme.fontSize.sm,
   },
   rowFolder: {
+    flexShrink: 1,
+    maxWidth: "40%",
     color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
   },

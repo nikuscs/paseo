@@ -18,7 +18,11 @@ import type {
   ImportAgentRequestMessageSchema,
   RecentProviderSessionDescriptorPayload,
 } from "@getpaseo/protocol/messages";
-import { getParentAgentIdFromLabels, PARENT_AGENT_ID_LABEL } from "@getpaseo/protocol/agent-labels";
+import {
+  getParentAgentIdFromLabels,
+  PARENT_AGENT_ID_LABEL,
+  PARENT_SERVER_ID_LABEL,
+} from "@getpaseo/protocol/agent-labels";
 import { createRealpathAwarePathMatcher } from "../../utils/path.js";
 
 type ImportAgentRequestMessage = z.infer<typeof ImportAgentRequestMessageSchema>;
@@ -134,6 +138,7 @@ export async function listImportableProviderSessions(
     providerFilter,
   );
   const importedHandles = importedSessions.handles;
+  const subagentHandles = importedSessions.subagentHandles;
   const query = normalizeImportSessionQuery(request.query);
   const listingLimit = query ? IMPORT_SESSION_SEARCH_SCAN_LIMIT : limit + importedSessions.count;
 
@@ -172,6 +177,9 @@ export async function listImportableProviderSessions(
     .map((descriptor) =>
       toRecentProviderSessionDescriptorPayload(descriptor, {
         providerLabel: providerSnapshotManager.getProviderLabel(descriptor.provider),
+        subagent: subagentHandles.has(
+          toProviderSessionHandleKey(descriptor.provider, descriptor.providerHandleId),
+        ),
       }),
     );
 
@@ -356,8 +364,9 @@ async function collectImportedProviderSessions(
   agentManager: Pick<AgentManager, "listAgents">,
   agentStorage: Pick<AgentStorage, "listAll">,
   providerFilter: Set<string> | undefined,
-): Promise<{ handles: Set<string>; count: number }> {
+): Promise<{ handles: Set<string>; count: number; subagentHandles: Set<string> }> {
   const handles = new Set<string>();
+  const subagentHandles = new Set<string>();
   const sessions = new Set<string>();
   // Keep active sessions deduplicated while allowing archived foreground agents
   // to be restored through the import picker. Archived background/internal agents
@@ -389,6 +398,12 @@ async function collectImportedProviderSessions(
   }
 
   for (const record of records) {
+    if (hasSubagentLabels(record.labels)) {
+      collectProviderSessionHandleKeys(subagentHandles, record.provider, record.persistence);
+      for (const previous of record.previousSessions ?? []) {
+        collectProviderSessionHandleKeys(subagentHandles, previous.provider, previous);
+      }
+    }
     if (record.archivedAt && !record.background && !record.internal) {
       continue;
     }
@@ -398,7 +413,18 @@ async function collectImportedProviderSessions(
     }
   }
 
-  return { handles, count: sessions.size };
+  return { handles, count: sessions.size, subagentHandles };
+}
+
+/**
+ * A subagent was started by another agent (parent agent label). A former subagent that was detached
+ * later keeps only the parent server label, and still counts.
+ */
+function hasSubagentLabels(labels: Record<string, string> | undefined): boolean {
+  if (!labels) return false;
+  return (
+    Object.hasOwn(labels, PARENT_AGENT_ID_LABEL) || Object.hasOwn(labels, PARENT_SERVER_ID_LABEL)
+  );
 }
 
 function toProviderSessionHandleKey(provider: string, providerHandleId: string): string {

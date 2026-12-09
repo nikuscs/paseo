@@ -62,7 +62,7 @@ export function ImportSessionList<Item>({
     (index: number) => keyExtractor(data[index]!),
     [data, keyExtractor],
   );
-  const estimateSize = useCallback(() => 88, []);
+  const estimateSize = useCallback(() => 52, []);
   const virtualizer = useVirtualizer({
     count: data.length,
     getScrollElement,

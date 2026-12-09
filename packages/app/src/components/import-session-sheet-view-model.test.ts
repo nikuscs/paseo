@@ -3,6 +3,8 @@ import type { FetchRecentProviderSessionEntry } from "@getpaseo/client/internal/
 import {
   aggregateSessionEntries,
   ALL_FILTER_VALUE,
+  buildImportSessionListItems,
+  type ImportSessionListItem,
   buildProviderLabelMap,
   collectProviderErrorRows,
   computeEmptyState,
@@ -502,5 +504,79 @@ describe("computeEmptyState", () => {
       aggregatedCount: 1,
     });
     expect(result.emptyStateTitle).toBe("No z-ai sessions found.");
+  });
+});
+
+describe("buildImportSessionListItems", () => {
+  const at = (minute: number) => `2026-04-30T10:${String(minute).padStart(2, "0")}:00.000Z`;
+  const main = (id: string, minute: number) =>
+    entry({ providerHandleId: id, lastActivityAt: at(minute) });
+  const subagent = (id: string, minute: number) =>
+    entry({ providerHandleId: id, lastActivityAt: at(minute), subagent: true });
+  const describeItems = (items: ImportSessionListItem[]) =>
+    items.map((item) =>
+      item.kind === "session"
+        ? item.entry.providerHandleId
+        : `[Subagents ${item.count} ${item.expanded ? "open" : "folded"}]`,
+    );
+  // Interleaved by recency, as the merged per-provider results arrive.
+  const mixed = [
+    subagent("sub-new", 50),
+    main("main-new", 40),
+    subagent("sub-old", 30),
+    main("main-old", 20),
+  ];
+
+  it("lists main sessions first and folds the Subagents group under them", () => {
+    expect(
+      describeItems(
+        buildImportSessionListItems({ entries: mixed, hasQuery: false, subagentsOverride: null }),
+      ),
+    ).toEqual(["main-new", "main-old", "[Subagents 2 folded]"]);
+  });
+
+  it("opens the Subagents group, newest first, while a search runs", () => {
+    expect(
+      describeItems(
+        buildImportSessionListItems({ entries: mixed, hasQuery: true, subagentsOverride: null }),
+      ),
+    ).toEqual(["main-new", "main-old", "[Subagents 2 open]", "sub-new", "sub-old"]);
+  });
+
+  it("follows the user's toggle over the default", () => {
+    expect(
+      describeItems(
+        buildImportSessionListItems({ entries: mixed, hasQuery: false, subagentsOverride: true }),
+      ),
+    ).toEqual(["main-new", "main-old", "[Subagents 2 open]", "sub-new", "sub-old"]);
+    expect(
+      describeItems(
+        buildImportSessionListItems({ entries: mixed, hasQuery: true, subagentsOverride: false }),
+      ),
+    ).toEqual(["main-new", "main-old", "[Subagents 2 folded]"]);
+  });
+
+  it("shows subagents open when there are no main sessions", () => {
+    expect(
+      describeItems(
+        buildImportSessionListItems({
+          entries: [subagent("sub-old", 10), subagent("sub-new", 20)],
+          hasQuery: false,
+          subagentsOverride: null,
+        }),
+      ),
+    ).toEqual(["[Subagents 2 open]", "sub-new", "sub-old"]);
+  });
+
+  it("treats every row as a main session when the daemon sends no subagent flag", () => {
+    expect(
+      describeItems(
+        buildImportSessionListItems({
+          entries: [main("older", 10), main("newer", 20)],
+          hasQuery: false,
+          subagentsOverride: null,
+        }),
+      ),
+    ).toEqual(["newer", "older"]);
   });
 });

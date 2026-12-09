@@ -95,6 +95,52 @@ export function aggregateSessionEntries(
   return collected;
 }
 
+/** One rendered line of the sheet's list: a session row, or the Subagents group's header. */
+export type ImportSessionListItem =
+  | { kind: "session"; entry: FetchRecentProviderSessionEntry }
+  | { kind: "subagentsHeader"; count: number; expanded: boolean };
+
+/**
+ * Whether the Subagents group is open. It starts folded under main sessions, and open while a
+ * search runs (the user is looking for something) or when it is all there is. A toggle by the
+ * user wins until the sheet resets it.
+ */
+export function resolveSubagentsExpanded(input: {
+  mainCount: number;
+  hasQuery: boolean;
+  override: boolean | null;
+}): boolean {
+  if (input.override !== null) return input.override;
+  return input.mainCount === 0 || input.hasQuery;
+}
+
+/**
+ * Main sessions first, then the Subagents group under its header, each newest first. A daemon
+ * that predates the `subagent` flag omits it, so every row is a main session there.
+ */
+export function buildImportSessionListItems(input: {
+  entries: ReadonlyArray<FetchRecentProviderSessionEntry>;
+  hasQuery: boolean;
+  subagentsOverride: boolean | null;
+}): ImportSessionListItem[] {
+  const newestFirst = (a: FetchRecentProviderSessionEntry, b: FetchRecentProviderSessionEntry) =>
+    new Date(b.lastActivityAt).getTime() - new Date(a.lastActivityAt).getTime();
+  const main = input.entries.filter((entry) => entry.subagent !== true).sort(newestFirst);
+  const subagents = input.entries.filter((entry) => entry.subagent === true).sort(newestFirst);
+  const items: ImportSessionListItem[] = main.map((entry) => ({ kind: "session", entry }));
+  if (subagents.length === 0) return items;
+  const expanded = resolveSubagentsExpanded({
+    mainCount: main.length,
+    hasQuery: input.hasQuery,
+    override: input.subagentsOverride,
+  });
+  items.push({ kind: "subagentsHeader", count: subagents.length, expanded });
+  if (expanded) {
+    for (const entry of subagents) items.push({ kind: "session", entry });
+  }
+  return items;
+}
+
 export function sumFilteredAlreadyImportedCount(
   queries: ReadonlyArray<SessionsQueryResult>,
 ): number {

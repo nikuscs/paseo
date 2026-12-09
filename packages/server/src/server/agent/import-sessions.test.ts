@@ -9,7 +9,7 @@ import type {
 } from "./agent-manager.js";
 import { AgentStorage, type StoredAgentRecord } from "./agent-storage.js";
 import type { FetchRecentProviderSessionsRequestMessage } from "@getpaseo/protocol/messages";
-import { PARENT_AGENT_ID_LABEL } from "@getpaseo/protocol/agent-labels";
+import { PARENT_AGENT_ID_LABEL, PARENT_SERVER_ID_LABEL } from "@getpaseo/protocol/agent-labels";
 import type { AgentTimelineItem } from "./agent-sdk-types.js";
 import { createPersistedWorkspaceRecord } from "../workspace-registry.js";
 import type { WorkspaceProvisioningService } from "../session/workspace-provisioning/workspace-provisioning-service.js";
@@ -498,6 +498,84 @@ test("listImportableProviderSessions includes an archived provider session still
 
   expect(result.entries.map((entry) => entry.providerHandleId)).toEqual(["archived-live-session"]);
   expect(result.filteredAlreadyImportedCount).toBe(0);
+});
+
+test("listImportableProviderSessions marks subagent sessions from their Paseo records", async () => {
+  const cwd = "/tmp/project";
+  const session = (sessionId: string, minute: number) =>
+    makeImportableSession({
+      provider: "claude",
+      sessionId,
+      cwd,
+      lastActivityAt: `2026-04-30T12:0${minute}:00.000Z`,
+    });
+  const archivedRecord = (
+    id: string,
+    sessionId: string,
+    labels: Record<string, string>,
+    previousSessionId?: string,
+  ) =>
+    ({
+      id,
+      provider: "claude",
+      archivedAt: "2026-04-30T13:00:00.000Z",
+      labels,
+      persistence: { provider: "claude", sessionId },
+      ...(previousSessionId
+        ? { previousSessions: [{ provider: "claude", sessionId: previousSessionId }] }
+        : {}),
+    }) as StoredAgentRecord;
+
+  const result = await listImportableProviderSessions({
+    request: makeRequest({ cwd, providers: ["claude"] }),
+    agentManager: {
+      listAgents: () => [],
+      listImportableSessions: async () =>
+        makeImportableSessionsResult([
+          session("started-outside-paseo", 0),
+          session("main-session", 1),
+          session("subagent-session", 2),
+          session("detached-subagent-session", 3),
+          session("scheduled-run", 4),
+          session("subagent-previous-session", 5),
+        ]),
+    },
+    agentStorage: {
+      listAll: async () => [
+        archivedRecord("00000000-0000-4000-8000-000000000640", "main-session", {}),
+        archivedRecord("00000000-0000-4000-8000-000000000641", "subagent-session", {
+          [PARENT_AGENT_ID_LABEL]: "parent-agent",
+          [PARENT_SERVER_ID_LABEL]: "server-1",
+        }),
+        archivedRecord("00000000-0000-4000-8000-000000000642", "detached-subagent-session", {
+          [PARENT_SERVER_ID_LABEL]: "server-1",
+        }),
+        archivedRecord("00000000-0000-4000-8000-000000000643", "scheduled-run", {
+          "paseo.schedule-id": "schedule-1",
+        }),
+        archivedRecord(
+          "00000000-0000-4000-8000-000000000644",
+          "subagent-current-session",
+          { [PARENT_AGENT_ID_LABEL]: "parent-agent" },
+          "subagent-previous-session",
+        ),
+      ],
+    },
+    providerSnapshotManager: { getProviderLabel: () => "Claude" },
+  });
+
+  // The recency order stays as it was; only the flag is added.
+  expect(result.entries.map((entry) => [entry.providerHandleId, entry.subagent ?? false])).toEqual([
+    ["subagent-previous-session", true],
+    ["scheduled-run", false],
+    ["detached-subagent-session", true],
+    ["subagent-session", true],
+    ["main-session", false],
+    ["started-outside-paseo", false],
+  ]);
+  expect(
+    result.entries.find((entry) => entry.providerHandleId === "main-session"),
+  ).not.toHaveProperty("subagent");
 });
 
 test("listImportableProviderSessions excludes archived background and internal agent sessions", async () => {
