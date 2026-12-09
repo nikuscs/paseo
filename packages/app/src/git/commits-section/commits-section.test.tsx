@@ -12,6 +12,11 @@ vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
+vi.mock("@/components/separator-lines", () => ({
+  useSeparatorLines: () => true,
+  hiddenSeparatorStyles: { top: {} },
+}));
+
 vi.mock("@/git/use-commits-query", () => ({
   useCheckoutCommitsQuery: () => ({ status: "idle" }),
 }));
