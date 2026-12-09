@@ -3740,6 +3740,10 @@ export class Session {
         return this.checkoutSession.handleRefreshRequest(msg);
       case "checkout.discard_changes.request":
         return this.checkoutSession.handleCheckoutDiscardChangesRequest(msg);
+      case "checkout.changelists.get.request":
+        return this.checkoutSession.handleCheckoutChangelistsGetRequest(msg);
+      case "checkout.changelists.update.request":
+        return this.checkoutSession.handleCheckoutChangelistsUpdateRequest(msg);
       case "checkout_pr_create_request":
         return this.checkoutSession.handleCheckoutPrCreateRequest(msg);
       case "checkout_pr_merge_request":

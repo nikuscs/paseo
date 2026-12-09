@@ -53,6 +53,10 @@ export function checkoutCommitsQueryKey(serverId: string, cwd: string) {
   return ["checkoutCommits", serverId, canonicalCheckoutCwd(cwd)] as const;
 }
 
+export function checkoutChangelistsQueryKey(serverId: string, cwd: string) {
+  return ["checkoutChangelists", serverId, canonicalCheckoutCwd(cwd)] as const;
+}
+
 export function checkoutTurnsQueryKey(serverId: string, cwd: string) {
   return ["checkoutTurns", serverId, canonicalCheckoutCwd(cwd)] as const;
 }
@@ -84,6 +88,9 @@ export async function invalidateCheckoutGitQueriesForClient(
       queryKey: checkoutCommitsQueryKey(identity.serverId, identity.cwd),
     }),
     queryClient.invalidateQueries({
+      queryKey: checkoutChangelistsQueryKey(identity.serverId, identity.cwd),
+    }),
+    queryClient.invalidateQueries({
       predicate: checkoutQueryPredicate(prPaneTimelineQueryKind, identity),
     }),
     queryClient.invalidateQueries({
@@ -103,6 +110,7 @@ export async function invalidateCheckoutGitQueriesForServer(
     "checkoutStatus",
     "checkoutPrStatus",
     "checkoutCommits",
+    "checkoutChangelists",
     prPaneTimelineQueryKind,
     prPanePipelineQueryKind,
   ];

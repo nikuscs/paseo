@@ -1165,6 +1165,7 @@ export const ja: TranslationResources = {
           loadError: "コミットの読み込みに失敗しました",
           empty: "コミットはまだありません",
         },
+        changelists: en.workspace.git.diff.changelists,
       },
       openInEditor: {
         open: "開く",

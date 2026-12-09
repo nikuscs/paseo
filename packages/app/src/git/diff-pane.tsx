@@ -48,6 +48,12 @@ import {
   useCheckoutPrStatusQuery,
 } from "@/git/use-pr-status-query";
 import { CommitsSection } from "@/git/commits-section/commits-section";
+import { ChangelistsSection } from "@/git/changelists/changelists-section";
+import {
+  ChangelistsWarningBadge,
+  type ChangelistsWarningModel,
+} from "@/git/changelists/changelists-warning-badge";
+import { useChangesChangelists } from "@/git/changelists/use-changelists";
 import { useAppSettings } from "@/hooks/use-settings";
 import { useChangesPreferences } from "@/hooks/use-changes-preferences";
 import { useChangesWrapLines } from "@/hooks/use-wrap-lines";
@@ -134,10 +140,14 @@ function useDiscardChangesAction({
   serverId,
   cwd,
   diffMode,
+  visibleTreeFiles,
+  hasHiddenChangelistFiles,
 }: {
   serverId: string;
   cwd: string;
   diffMode: WorkingDiffComparison["kind"];
+  visibleTreeFiles?: readonly DiffFileHeader[];
+  hasHiddenChangelistFiles?: boolean;
 }): ((path: string, oldPath?: string) => void) | undefined {
   const { t } = useTranslation();
   const toast = useToast();
@@ -158,11 +168,25 @@ function useDiscardChangesAction({
       if (!confirmed) {
         return;
       }
+      // When changelists hide files inside a folder, reverting that folder must target only
+      // its visible files so hidden tracked/untracked changelist edits are never wiped.
+      let targetPaths = oldPath ? [path, oldPath] : [path];
+      if (hasHiddenChangelistFiles && !oldPath && visibleTreeFiles) {
+        const folderPrefix = `${path.replace(/\/+$/, "")}/`;
+        const visibleInFolder = visibleTreeFiles.filter((file) =>
+          file.path.startsWith(folderPrefix),
+        );
+        if (visibleInFolder.length > 0) {
+          targetPaths = visibleInFolder.flatMap((file) =>
+            file.oldPath ? [file.path, file.oldPath] : [file.path],
+          );
+        }
+      }
       try {
         await discardChanges({
           serverId,
           cwd,
-          paths: oldPath ? [path, oldPath] : [path],
+          paths: targetPaths,
         });
       } catch (cause) {
         toast.error(
@@ -170,7 +194,7 @@ function useDiscardChangesAction({
         );
       }
     },
-    [cwd, discardChanges, serverId, t, toast],
+    [cwd, discardChanges, hasHiddenChangelistFiles, serverId, t, toast, visibleTreeFiles],
   );
   const handleDiscardPath = useCallback(
     (path: string, oldPath?: string) => {
@@ -430,6 +454,7 @@ interface ChangesComparisonToolbarModel {
   revisionsSupported: boolean;
   turnsSupported: boolean;
   selectedDiffStat: { additions: number; deletions: number } | null;
+  changelistsWarning?: ChangelistsWarningModel | null;
   serverId: string;
   onSelectComparison: (comparison: WorkingDiffComparison) => void;
 }
@@ -458,6 +483,7 @@ interface BuildChangesHeaderModelInput {
   revisionsSupported: boolean;
   turnsSupported: boolean;
   selectedDiffStat: { additions: number; deletions: number } | null;
+  changelistsWarning?: ChangelistsWarningModel | null;
   serverId: string;
   workspaceId?: string | null;
 }
@@ -488,6 +514,7 @@ function buildChangesHeaderModel(input: BuildChangesHeaderModelInput): {
       revisionsSupported: input.revisionsSupported,
       turnsSupported: input.turnsSupported,
       selectedDiffStat: input.selectedDiffStat,
+      changelistsWarning: input.changelistsWarning ?? null,
       serverId: input.serverId,
       onSelectComparison: input.onSelectComparison,
     },
@@ -731,6 +758,9 @@ function ChangesComparisonToolbar({
             deletions={model.selectedDiffStat.deletions}
             testID="changes-selected-diff-stat"
           />
+        ) : null}
+        {model.changelistsWarning ? (
+          <ChangelistsWarningBadge model={model.changelistsWarning} />
         ) : null}
       </ChangesToolbarLeading>
       <ChangesToolbarTrailing>
@@ -1466,6 +1496,79 @@ function ChangesBody({
   );
 }
 
+function resolveShowChangelistsCallback(
+  presentation: ChangesPresentation,
+  callback: () => void,
+): (() => void) | undefined {
+  return presentation === "diff" ? undefined : callback;
+}
+
+function ChangesChangelists({
+  presentation,
+  isUncommittedMode,
+  serverId,
+  workspaceId,
+  changelists,
+  collapsed,
+  onCollapsedChange,
+  onOpenFile,
+  onOpenToSide,
+  onAddToChat,
+  fileActions,
+  onRevertPath,
+}: {
+  presentation: ChangesPresentation;
+  isUncommittedMode: boolean;
+  serverId: string;
+  workspaceId?: string | null;
+  changelists: ReturnType<typeof useChangesChangelists>;
+  collapsed: boolean;
+  onCollapsedChange: (collapsed: boolean) => void;
+  onOpenFile?: (path: string) => void;
+  onOpenToSide?: (path: string) => void;
+  onAddToChat?: (path: string) => void;
+  fileActions: ReturnType<typeof useWorkspaceFileActions>;
+  onRevertPath?: (path: string, oldPath?: string) => void;
+}) {
+  if (
+    presentation === "diff" ||
+    !isUncommittedMode ||
+    !changelists.supported ||
+    !changelists.snapshot
+  ) {
+    return null;
+  }
+  return (
+    <ChangelistsSection
+      serverId={serverId}
+      workspaceId={workspaceId}
+      snapshot={changelists.snapshot}
+      defaultScope={changelists.defaultScope}
+      onDefaultScopeChange={changelists.setDefaultScope}
+      hiddenByListId={changelists.hiddenByListId}
+      collapsed={collapsed}
+      onCollapsedChange={onCollapsedChange}
+      onSelectFile={onOpenFile}
+      onOpenFile={onOpenFile}
+      onOpenToSide={onOpenToSide}
+      onAddToChat={onAddToChat}
+      onCopyPath={fileActions.copyPath}
+      onCopyRelativePath={fileActions.copyRelativePath}
+      onReveal={fileActions.revealTargetName ? fileActions.revealInFileManager : undefined}
+      revealTargetName={fileActions.revealTargetName ?? undefined}
+      onDownload={fileActions.download}
+      onRevert={onRevertPath}
+      onDropPathToList={changelists.onDropPathToList}
+      onChangePathScope={changelists.onChangePathScope}
+      onRemovePath={changelists.onRemovePath}
+      onCreateList={changelists.onCreateList}
+      onRenameList={changelists.onRenameList}
+      onDeleteList={changelists.onDeleteList}
+      onCreateListAndAdd={changelists.onCreateListAndAdd}
+    />
+  );
+}
+
 function ChangesCommits({
   presentation,
   serverId,
@@ -1717,14 +1820,27 @@ export function ChangesSurface({
     ignoreWhitespace: preferences.hideWhitespace,
     enabled: isActive,
   });
+  const handleShowChangelists = useCallback(() => {
+    updateState({ ...instanceState, changelistsCollapsed: false, treeVisible: true });
+  }, [instanceState, updateState]);
+  const changelists = useChangesChangelists({
+    serverId,
+    cwd,
+    branch: currentBranchName,
+    enabled: isGit && isActive,
+    isUncommittedMode: diffMode === "uncommitted",
+    diffFiles,
+    treeFiles: allTreeFiles,
+    onShowChangelists: resolveShowChangelistsCallback(presentation, handleShowChangelists),
+  });
   const hideTestFiles = preferences.hideTestFiles;
   const files = useMemo(
-    () => withoutTestFiles({ files: diffFiles, hideTestFiles }).files,
-    [diffFiles, hideTestFiles],
+    () => withoutTestFiles({ files: changelists.unhiddenDiffFiles, hideTestFiles }).files,
+    [changelists.unhiddenDiffFiles, hideTestFiles],
   );
   const visibleTree = useMemo(
-    () => withoutTestFiles({ files: allTreeFiles, hideTestFiles }),
-    [allTreeFiles, hideTestFiles],
+    () => withoutTestFiles({ files: changelists.unhiddenTreeFiles, hideTestFiles }),
+    [changelists.unhiddenTreeFiles, hideTestFiles],
   );
   const treeFiles = visibleTree.files;
   const hiddenTestFileCount = visibleTree.hiddenCount;
@@ -1774,6 +1890,12 @@ export function ChangesSurface({
     (commitsCollapsed: boolean) => updateState({ ...instanceState, commitsCollapsed }),
     [instanceState, updateState],
   );
+  const changelistsCollapsed = instanceState.changelistsCollapsed ?? true;
+  const handleChangelistsCollapsedChange = useCallback(
+    (nextCollapsed: boolean) =>
+      updateState({ ...instanceState, changelistsCollapsed: nextCollapsed }),
+    [instanceState, updateState],
+  );
   const handleChangesTreeWidth = useCallback(
     (treeWidth: number) => updateState({ ...instanceState, treeWidth }),
     [instanceState, updateState],
@@ -1803,7 +1925,13 @@ export function ChangesSurface({
     },
     [client, cwd, t, toast],
   );
-  const onRevertPath = useDiscardChangesAction({ serverId, cwd, diffMode });
+  const onRevertPath = useDiscardChangesAction({
+    serverId,
+    cwd,
+    diffMode,
+    visibleTreeFiles: changelists.unhiddenTreeFiles,
+    hasHiddenChangelistFiles: changelists.hasHiddenFiles,
+  });
   const { pendingFocusRequest, handleSelectTreeFile, onFocusConsumed } = useDiffDocumentFocusState({
     focusPath,
     focusRequestId,
@@ -1830,6 +1958,7 @@ export function ChangesSurface({
       revealTargetName: fileActions.revealTargetName ?? undefined,
       onDownload: fileActions.download,
       onDuplicate: fsEntryDuplicateEnabled ? handleDuplicatePath : undefined,
+      changelistMenu: changelists.menuController,
       onRevert: onRevertPath,
     }),
     [
@@ -1845,6 +1974,7 @@ export function ChangesSurface({
       fileActions,
       handleDuplicatePath,
       fsEntryDuplicateEnabled,
+      changelists.menuController,
       onRevertPath,
     ],
   );
@@ -2047,12 +2177,14 @@ export function ChangesSurface({
         turnsSupported,
         pullRequest: selectPrHintFromStatus(pullRequestStatus, forge),
         selectedDiffStat,
+        changelistsWarning: changelists.warning,
         serverId,
         workspaceId,
       }),
     [
       baseRef,
       status,
+      changelists.warning,
       committedDiffDescription,
       currentBranchName,
       comparison,
@@ -2122,6 +2254,21 @@ export function ChangesSurface({
         editor={reviewActions.sheetEditor}
         reviewActions={reviewActions}
         onChangeBody={reviewActions.onChangeEditorBody}
+      />
+
+      <ChangesChangelists
+        presentation={presentation}
+        isUncommittedMode={diffMode === "uncommitted"}
+        serverId={serverId}
+        workspaceId={workspaceId}
+        changelists={changelists}
+        collapsed={changelistsCollapsed}
+        onCollapsedChange={handleChangelistsCollapsedChange}
+        onOpenFile={onOpenFile}
+        onOpenToSide={onOpenToSide}
+        onAddToChat={onAddToChat}
+        fileActions={fileActions}
+        onRevertPath={onRevertPath}
       />
 
       <ChangesCommits

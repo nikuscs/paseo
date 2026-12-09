@@ -1156,6 +1156,7 @@ export const ar: TranslationResources = {
           loadError: "تعذّر تحميل الإيداعات",
           empty: "لا توجد إيداعات بعد",
         },
+        changelists: en.workspace.git.diff.changelists,
       },
       openInEditor: {
         open: "يفتح",

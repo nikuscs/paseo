@@ -2939,6 +2939,96 @@ export const CheckoutPrMergeRequestSchema = z.object({
   requestId: z.string(),
 });
 
+export const CheckoutChangelistSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  locked: z.boolean(),
+});
+
+export const CheckoutChangelistEntrySchema = z.object({
+  pattern: z.string(),
+  list: z.string(),
+  locked: z.boolean(),
+  scopeKind: z.string(),
+  scopeKey: z.string(),
+  repoKey: z.string().nullable(),
+  scopeLabel: z.string(),
+});
+
+export const CheckoutChangelistsSnapshotSchema = z.object({
+  repoKeys: z.array(z.string()),
+  primaryRepoKey: z.string().nullable(),
+  branches: z.array(z.string()),
+  localPathKey: z.string().nullable(),
+  lists: z.array(CheckoutChangelistSchema),
+  entries: z.array(CheckoutChangelistEntrySchema),
+});
+
+export const CheckoutChangelistActionSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("add_paths"),
+    paths: z.array(z.string()),
+    list: z.string().optional(),
+    scope: z.enum(["branch", "repo", "local", "global"]).optional(),
+    remote: z.string().optional(),
+  }),
+  z.object({
+    kind: z.literal("remove_paths"),
+    paths: z.array(z.string()),
+    list: z.string().optional(),
+    scope: z.enum(["branch", "repo", "local", "global", "all"]).optional(),
+    branch: z.string().optional(),
+    remote: z.string().optional(),
+  }),
+  z.object({
+    kind: z.literal("move_paths"),
+    paths: z.array(z.string()),
+    list: z.string(),
+  }),
+  z.object({
+    kind: z.literal("rescope_paths"),
+    paths: z.array(z.string()),
+    fromScope: z.enum(["branch", "repo", "local", "global"]),
+    toScope: z.enum(["branch", "repo", "local", "global"]),
+    list: z.string().optional(),
+    branch: z.string().optional(),
+    remote: z.string().optional(),
+  }),
+  z.object({
+    kind: z.literal("create_list"),
+    name: z.string(),
+    locked: z.boolean().optional(),
+  }),
+  z.object({
+    kind: z.literal("rename_list"),
+    list: z.string(),
+    name: z.string(),
+  }),
+  z.object({
+    kind: z.literal("set_locked"),
+    list: z.string(),
+    locked: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal("delete_list"),
+    list: z.string(),
+    drop: z.boolean().optional(),
+  }),
+]);
+
+export const CheckoutChangelistsGetRequestSchema = z.object({
+  type: z.literal("checkout.changelists.get.request"),
+  cwd: z.string(),
+  requestId: z.string(),
+});
+
+export const CheckoutChangelistsUpdateRequestSchema = z.object({
+  type: z.literal("checkout.changelists.update.request"),
+  cwd: z.string(),
+  action: CheckoutChangelistActionSchema,
+  requestId: z.string(),
+});
+
 export const CheckoutForgeSetAutoMergeRequestSchema = z.object({
   type: z.literal("checkout.forge.set_auto_merge.request"),
   cwd: z.string(),
@@ -4119,6 +4209,8 @@ export const SessionInboundMessageSchema = z.discriminatedUnion("type", [
   CheckoutPushRequestSchema,
   CheckoutRefreshRequestSchema,
   CheckoutDiscardChangesRequestSchema,
+  CheckoutChangelistsGetRequestSchema,
+  CheckoutChangelistsUpdateRequestSchema,
   CheckoutPrCreateRequestSchema,
   CheckoutPrMergeRequestSchema,
   CheckoutForgeSetAutoMergeRequestSchema,
@@ -4680,6 +4772,8 @@ export const ServerInfoStatusPayloadSchema = z
         fsEntryGitIgnored: z.boolean().optional(),
         // COMPAT(checkoutDiscardChanges): added in v0.3.0, remove gate after 2027-02-08.
         checkoutDiscardChanges: z.boolean().optional(),
+        // COMPAT(checkoutChangelists): added in v0.21.0, remove gate after 2027-06-15.
+        checkoutChangelists: z.boolean().optional(),
         checkoutDiffAll: z.boolean().optional(),
         // COMPAT(checkoutTurns): added after v0.20.1, remove gate after 2027-06-07.
         checkoutTurns: z.boolean().optional(),
@@ -6825,6 +6919,26 @@ export const CheckoutGithubSetAutoMergeResponseSchema = z.object({
   }),
 });
 
+export const CheckoutChangelistsGetResponseSchema = z.object({
+  type: z.literal("checkout.changelists.get.response"),
+  payload: z.object({
+    cwd: z.string(),
+    snapshot: CheckoutChangelistsSnapshotSchema.nullable(),
+    error: CheckoutErrorSchema.nullable(),
+    requestId: z.string(),
+  }),
+});
+
+export const CheckoutChangelistsUpdateResponseSchema = z.object({
+  type: z.literal("checkout.changelists.update.response"),
+  payload: z.object({
+    cwd: z.string(),
+    snapshot: CheckoutChangelistsSnapshotSchema.nullable(),
+    error: CheckoutErrorSchema.nullable(),
+    requestId: z.string(),
+  }),
+});
+
 export const CheckoutDiscardChangesResponseSchema = z.object({
   type: z.literal("checkout.discard_changes.response"),
   payload: z.object({
@@ -8666,6 +8780,8 @@ export const SessionOutboundMessageSchema = z.discriminatedUnion("type", [
   CheckoutPushResponseSchema,
   CheckoutRefreshResponseSchema,
   CheckoutDiscardChangesResponseSchema,
+  CheckoutChangelistsGetResponseSchema,
+  CheckoutChangelistsUpdateResponseSchema,
   CheckoutPrCreateResponseSchema,
   CheckoutPrMergeResponseSchema,
   CheckoutForgeSetAutoMergeResponseSchema,
@@ -9121,6 +9237,18 @@ export type CheckoutPrCreateResponse = z.infer<typeof CheckoutPrCreateResponseSc
 export type CheckoutPrMergeRequest = z.infer<typeof CheckoutPrMergeRequestSchema>;
 export type CheckoutPrMergeResponse = z.infer<typeof CheckoutPrMergeResponseSchema>;
 export type CheckoutPrMergeMethod = z.infer<typeof CheckoutPrMergeRequestSchema>["mergeMethod"];
+export type CheckoutChangelist = z.infer<typeof CheckoutChangelistSchema>;
+export type CheckoutChangelistEntry = z.infer<typeof CheckoutChangelistEntrySchema>;
+export type CheckoutChangelistsSnapshot = z.infer<typeof CheckoutChangelistsSnapshotSchema>;
+export type CheckoutChangelistAction = z.infer<typeof CheckoutChangelistActionSchema>;
+export type CheckoutChangelistsGetRequest = z.infer<typeof CheckoutChangelistsGetRequestSchema>;
+export type CheckoutChangelistsGetResponse = z.infer<typeof CheckoutChangelistsGetResponseSchema>;
+export type CheckoutChangelistsUpdateRequest = z.infer<
+  typeof CheckoutChangelistsUpdateRequestSchema
+>;
+export type CheckoutChangelistsUpdateResponse = z.infer<
+  typeof CheckoutChangelistsUpdateResponseSchema
+>;
 export type CheckoutForgeSetAutoMergeRequest = z.infer<
   typeof CheckoutForgeSetAutoMergeRequestSchema
 >;

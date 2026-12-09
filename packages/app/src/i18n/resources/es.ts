@@ -1186,6 +1186,7 @@ export const es: TranslationResources = {
           loadError: "Error al cargar los commits",
           empty: "Aún no hay commits",
         },
+        changelists: en.workspace.git.diff.changelists,
       },
       openInEditor: {
         open: "Abierto",

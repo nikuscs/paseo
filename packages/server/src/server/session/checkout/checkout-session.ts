@@ -57,6 +57,7 @@ import {
 import { runGitCommand } from "../../../utils/run-git-command.js";
 import { expandTilde } from "../../../utils/path.js";
 import { listGitWorktrees } from "../../../utils/worktree.js";
+import { getCheckoutChangelists, updateCheckoutChangelists } from "../../git/changelists.js";
 import type { GitMetadataGenerator } from "./git-metadata-generator.js";
 import type { CheckoutTurns } from "../../checkout-turns/service.js";
 
@@ -718,6 +719,42 @@ export class CheckoutSession {
       this.host.emit({
         type: "checkout.discard_changes.response",
         payload: { cwd, success: false, error: toCheckoutError(error), requestId },
+      });
+    }
+  }
+
+  async handleCheckoutChangelistsGetRequest(
+    msg: Extract<SessionInboundMessage, { type: "checkout.changelists.get.request" }>,
+  ): Promise<void> {
+    const { cwd, requestId } = msg;
+    try {
+      const snapshot = await getCheckoutChangelists(cwd);
+      this.host.emit({
+        type: "checkout.changelists.get.response",
+        payload: { cwd, snapshot, error: null, requestId },
+      });
+    } catch (error) {
+      this.host.emit({
+        type: "checkout.changelists.get.response",
+        payload: { cwd, snapshot: null, error: toCheckoutError(error), requestId },
+      });
+    }
+  }
+
+  async handleCheckoutChangelistsUpdateRequest(
+    msg: Extract<SessionInboundMessage, { type: "checkout.changelists.update.request" }>,
+  ): Promise<void> {
+    const { cwd, action, requestId } = msg;
+    try {
+      const snapshot = await updateCheckoutChangelists(cwd, action);
+      this.host.emit({
+        type: "checkout.changelists.update.response",
+        payload: { cwd, snapshot, error: null, requestId },
+      });
+    } catch (error) {
+      this.host.emit({
+        type: "checkout.changelists.update.response",
+        payload: { cwd, snapshot: null, error: toCheckoutError(error), requestId },
       });
     }
   }

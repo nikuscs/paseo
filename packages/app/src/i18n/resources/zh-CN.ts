@@ -1144,6 +1144,7 @@ export const zhCN: TranslationResources = {
           loadError: "加载提交失败",
           empty: "暂无提交",
         },
+        changelists: en.workspace.git.diff.changelists,
       },
       openInEditor: {
         open: "打开",

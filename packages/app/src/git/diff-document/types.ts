@@ -1,4 +1,5 @@
 import type { ParsedDiffFile } from "@getpaseo/protocol/messages";
+import type { ChangelistMenuController } from "@/git/changelists/use-changelists";
 import type { InlineReviewActions } from "@/review";
 import type { ReviewableDiffTarget } from "@/utils/diff-layout";
 import type { DiffHorizontalOffsets } from "./horizontal-offsets";
@@ -39,6 +40,7 @@ export interface WorkingDiffMode {
   revealTargetName?: string;
   onDownload?: (path: string) => void;
   onDuplicate?: (path: string) => void;
+  changelistMenu?: ChangelistMenuController;
   onRevert?: (path: string, oldPath?: string) => void;
 }
 

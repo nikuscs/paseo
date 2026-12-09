@@ -1159,6 +1159,7 @@ export const ko: TranslationResources = {
           loadError: "커밋을 로드하지 못했습니다.",
           empty: "아직 커밋이 없습니다.",
         },
+        changelists: en.workspace.git.diff.changelists,
       },
       openInEditor: {
         open: "열기",

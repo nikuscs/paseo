@@ -33,6 +33,7 @@ import {
 } from "./workspace-automation-gate.js";
 import type { PluginWorktreeManagerRuntime } from "./plugins/runtime.js";
 import type { WorkspaceArchiveOperations } from "./workspace-archive-operations.js";
+import { pruneLocalChangelistsForPath } from "./git/changelists.js";
 
 export type ActiveWorkspaceRef = Pick<
   PersistedWorkspaceRecord,
@@ -646,6 +647,12 @@ async function maybeRemoveDirectory(
     });
     dependencies.workspaceGitService.invalidateWorktrees();
     dependencies.github.invalidate({ cwd: backing.path });
+    await pruneLocalChangelistsForPath(backing.path).catch((error) => {
+      dependencies.sessionLogger?.warn(
+        { err: error, targetPath: backing.path, requestId: request.requestId },
+        "Failed to prune worktree-scoped changelist entries after archive",
+      );
+    });
     return { removedDirectory: true };
   } catch (error) {
     dependencies.sessionLogger?.warn(

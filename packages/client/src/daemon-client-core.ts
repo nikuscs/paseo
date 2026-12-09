@@ -53,6 +53,7 @@ import type { NotificationPreferences } from "@getpaseo/protocol/notification-pr
 import { MAX_WEBSOCKET_MESSAGE_BYTES } from "@getpaseo/protocol/websocket-message-limit";
 import type {
   AgentRefreshedStatusPayloadSchema,
+  CheckoutChangelistAction,
   CheckoutRenameBranchResponseSchema,
   RenameTerminalResponseSchema,
   RestartRequestedStatusPayloadSchema,
@@ -6554,6 +6555,23 @@ export class DaemonClientCore {
   ): Promise<CorrelatedResponsePayload<"checkout.discard_changes.response">> {
     return this.sendNamespacedCorrelatedSessionRequest<"checkout.discard_changes.response">({
       message: { type: "checkout.discard_changes.request", cwd, paths: input.paths },
+    });
+  }
+
+  async getCheckoutChangelists(
+    cwd: string,
+  ): Promise<CorrelatedResponsePayload<"checkout.changelists.get.response">> {
+    return this.sendNamespacedCorrelatedSessionRequest<"checkout.changelists.get.response">({
+      message: { type: "checkout.changelists.get.request", cwd },
+    });
+  }
+
+  async updateCheckoutChangelists(
+    cwd: string,
+    action: CheckoutChangelistAction,
+  ): Promise<CorrelatedResponsePayload<"checkout.changelists.update.response">> {
+    return this.sendNamespacedCorrelatedSessionRequest<"checkout.changelists.update.response">({
+      message: { type: "checkout.changelists.update.request", cwd, action },
     });
   }
 

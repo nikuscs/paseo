@@ -16,7 +16,12 @@ import { type Theme } from "@/styles/theme";
 import { mutedIconColorMapping } from "@/components/ui/icon-color";
 import { inlineUnistylesStyle } from "@/styles/unistyles-inline-style";
 import { ContextMenu, ContextMenuTrigger } from "@/components/ui/context-menu";
-import { FileActionsContextMenuContent } from "@/components/file-actions-menu";
+import {
+  FileActionsContextMenuContent,
+  type FileChangelistMenuProps,
+} from "@/components/file-actions-menu";
+import { buildFileChangelistMenuProps } from "@/git/changelists/scope";
+import type { ChangelistMenuController } from "@/git/changelists/use-changelists";
 import { isWeb } from "@/constants/platform";
 
 const ThemedFolder = withUnistyles(Folder);
@@ -39,6 +44,7 @@ interface DiffFolderRowProps {
   onReveal?: (path: string) => void;
   revealTargetName?: string;
   onDuplicate?: (path: string) => void;
+  changelistMenu?: ChangelistMenuController;
   onRevert?: (path: string) => void;
   testID?: string;
 }
@@ -70,6 +76,7 @@ export function DiffFolderRow({
   onReveal,
   revealTargetName,
   onDuplicate,
+  changelistMenu,
   onRevert,
   testID,
 }: DiffFolderRowProps) {
@@ -117,6 +124,11 @@ export function DiffFolderRow({
   const handleReveal = useCallback(() => {
     onReveal?.(dirPath);
   }, [dirPath, onReveal]);
+
+  const folderChangelistMenu = useMemo<FileChangelistMenuProps | undefined>(
+    () => buildFileChangelistMenuProps(changelistMenu, dirPath),
+    [changelistMenu, dirPath],
+  );
 
   const handleDuplicate = useCallback(() => {
     onDuplicate?.(dirPath);
@@ -194,6 +206,7 @@ export function DiffFolderRow({
           onReveal={onReveal ? handleReveal : undefined}
           revealTargetName={revealTargetName}
           onDuplicate={onDuplicate ? handleDuplicate : undefined}
+          changelistMenu={folderChangelistMenu}
           onRevert={onRevert ? handleRevert : undefined}
           testIDPrefix={testID}
         />

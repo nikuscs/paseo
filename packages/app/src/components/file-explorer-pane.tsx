@@ -70,7 +70,15 @@ import type {
 } from "@/stores/session-store";
 import { useSessionStore } from "@/stores/session-store";
 import { useHostRuntimeClient, useHostRuntimeConnectionStatus } from "@/runtime/host-runtime";
-import { FileActionsContextMenuContent } from "@/components/file-actions-menu";
+import {
+  FileActionsContextMenuContent,
+  type FileChangelistMenuProps,
+} from "@/components/file-actions-menu";
+import { buildFileChangelistMenuProps } from "@/git/changelists/scope";
+import {
+  useCheckoutChangelists,
+  type ChangelistMenuController,
+} from "@/git/changelists/use-changelists";
 import { ContextMenu, ContextMenuTrigger, useContextMenu } from "@/components/ui/context-menu";
 import {
   DropdownMenu,
@@ -156,6 +164,7 @@ interface EntryRowActions {
   onNewEntry?: (parentPath: string, kind: "file" | "directory") => void;
   onRenameEntry?: (entry: ExplorerEntryRef) => void;
   onDuplicateEntry?: (entry: ExplorerEntryRef) => void;
+  changelistMenu?: ChangelistMenuController;
   onDeleteEntry?: (entry: ExplorerEntryRef) => void;
 }
 
@@ -336,6 +345,7 @@ function TreeRowItem({
   onCollapseDirectory,
   onRenameEntry,
   onDuplicateEntry,
+  changelistMenu,
   onDeleteEntry,
   testID,
 }: TreeRowItemProps) {
@@ -429,6 +439,11 @@ function TreeRowItem({
     onDeleteEntry?.(entry);
   }, [onDeleteEntry, entry]);
 
+  const entryChangelistMenu = useMemo<FileChangelistMenuProps | undefined>(
+    () => buildFileChangelistMenuProps(changelistMenu, entry.path),
+    [changelistMenu, entry.path],
+  );
+
   return (
     <ContextMenu>
       <ContextMenuTrigger
@@ -489,6 +504,7 @@ function TreeRowItem({
         onCollapseFolder={isDirectory && isExpanded ? handleCollapseDirectory : undefined}
         onRename={onRenameEntry ? handleRename : undefined}
         onDuplicate={onDuplicateEntry ? handleDuplicate : undefined}
+        changelistMenu={entryChangelistMenu}
         onDelete={onDeleteEntry ? handleDelete : undefined}
         testIDPrefix={testID}
       />
@@ -1108,6 +1124,12 @@ export function FileExplorerPane({
   const showBackFromError = Boolean(displayedError && selectedEntryPath);
   const errorRecoveryPath = useMemo(() => getErrorRecoveryPath(explorerState), [explorerState]);
 
+  const changelists = useCheckoutChangelists({
+    serverId,
+    cwd: workspaceRoot,
+    enabled: Boolean(workspaceRoot),
+  });
+
   const rowActions = useMemo<EntryRowActions>(
     () => ({
       onEntryPress: handleEntryPress,
@@ -1124,9 +1146,11 @@ export function FileExplorerPane({
       onNewEntry: fsEntryOpsEnabled ? handleNewEntry : undefined,
       onRenameEntry: fsEntryOpsEnabled ? handleRenameEntry : undefined,
       onDuplicateEntry: fsEntryDuplicateEnabled ? handleDuplicateEntry : undefined,
+      changelistMenu: changelists.menuController,
       onDeleteEntry: fsEntryOpsEnabled ? handleDeleteEntry : undefined,
     }),
     [
+      changelists.menuController,
       fileActions,
       fsEntryDuplicateEnabled,
       fsEntryOpsEnabled,

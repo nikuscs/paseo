@@ -1171,6 +1171,7 @@ export const ru: TranslationResources = {
           loadError: "Не удалось загрузить коммиты",
           empty: "Коммитов пока нет",
         },
+        changelists: en.workspace.git.diff.changelists,
       },
       openInEditor: {
         open: "Открыть",

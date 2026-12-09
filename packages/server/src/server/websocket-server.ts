@@ -48,6 +48,7 @@ import type { IncomingMessage, Server as HTTPServer } from "http";
 import { join } from "path";
 import { getCachedHostMachineKind } from "./host-machine-kind.js";
 import { getHostName } from "./host-name.js";
+import { isGitExcludeAvailable } from "./git/changelists.js";
 import { randomUUID } from "node:crypto";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 import type {
@@ -2762,6 +2763,8 @@ export class VoiceAssistantWebSocketServer {
         fsEntryGitIgnored: true,
         // COMPAT(checkoutDiscardChanges): added in v0.3.0, remove gate after 2027-02-08.
         checkoutDiscardChanges: true,
+        // COMPAT(checkoutChangelists): added in v0.21.0, remove gate after 2027-06-15.
+        checkoutChangelists: isGitExcludeAvailable(),
         checkoutDiffAll: true,
         // COMPAT(checkoutTurns): added after v0.20.1, remove gate after 2027-06-07.
         checkoutTurns: this.checkoutTurns !== null,

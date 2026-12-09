@@ -3,7 +3,12 @@ import { Text, View, type GestureResponderEvent } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { useWorkspaceFileDragSource } from "@/attachments/use-workspace-file-drag-source";
 import { DiffStat } from "@/components/diff-stat";
-import { FileActionsContextMenuContent } from "@/components/file-actions-menu";
+import {
+  FileActionsContextMenuContent,
+  type FileChangelistMenuProps,
+} from "@/components/file-actions-menu";
+import { buildFileChangelistMenuProps } from "@/git/changelists/scope";
+import type { ChangelistMenuController } from "@/git/changelists/use-changelists";
 import { FileChangeIcon } from "@/components/file-change-icon";
 import { MaterialFileIcon } from "@/components/material-file-icon";
 import {
@@ -46,6 +51,7 @@ export interface FileHeaderProps {
   revealTargetName?: string;
   onDownload?: (path: string) => void;
   onDuplicate?: (path: string) => void;
+  changelistMenu?: ChangelistMenuController;
   onRevert?: (path: string, oldPath?: string) => void;
   onHeaderHeightChange?: (path: string, height: number) => void;
   testID?: string;
@@ -139,6 +145,7 @@ function FileHeaderMenu({
   revealTargetName,
   onDownload,
   onDuplicate,
+  changelistMenu,
   onRevert,
   testID,
 }: FileHeaderProps) {
@@ -157,6 +164,10 @@ function FileHeaderMenu({
     () => onRevert?.(file.path, file.oldPath),
     [file.oldPath, file.path, onRevert],
   );
+  const fileChangelistMenu = useMemo<FileChangelistMenuProps | undefined>(
+    () => buildFileChangelistMenuProps(changelistMenu, file.path),
+    [changelistMenu, file.path],
+  );
   return (
     <FileActionsContextMenuContent
       fileKind="file"
@@ -170,6 +181,7 @@ function FileHeaderMenu({
       onDownload={onDownload ? download : undefined}
       onAddToChat={onAddToChat ? addToChat : undefined}
       onDuplicate={!file.isDeleted && onDuplicate ? duplicate : undefined}
+      changelistMenu={fileChangelistMenu}
       onRevert={onRevert ? revert : undefined}
       testIDPrefix={testID}
     />

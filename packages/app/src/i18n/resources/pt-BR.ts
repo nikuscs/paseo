@@ -1176,6 +1176,7 @@ export const ptBR: TranslationResources = {
           loadError: "Falha ao carregar commits",
           empty: "Ainda não há commits",
         },
+        changelists: en.workspace.git.diff.changelists,
       },
       openInEditor: {
         open: "Abrir",

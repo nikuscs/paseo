@@ -23,6 +23,7 @@ import {
 import { tmpdir } from "node:os";
 import { setImmediate } from "node:timers/promises";
 import { TTLCache } from "@isaacs/ttlcache";
+import { filterChangelistsFromIndex } from "../server/git/changelists.js";
 import type { CheckoutCommit, CheckoutCommitFile } from "@getpaseo/protocol/messages";
 import { parseGitHubRemoteIdentity, parseGitRemoteLocation } from "@getpaseo/protocol/git-remote";
 import { maxSecuredPlaintextByteLength } from "@getpaseo/relay";
@@ -1022,7 +1023,7 @@ async function requireGitRepo(cwd: string, context?: CheckoutContext): Promise<v
   }
 }
 
-async function requireGitWorktreeRoot(cwd: string): Promise<string> {
+export async function requireGitWorktreeRoot(cwd: string): Promise<string> {
   try {
     const { stdout } = await runGitCommand(["rev-parse", "--show-toplevel"], {
       cwd,
@@ -4061,6 +4062,7 @@ export async function commitChanges(
   await requireGitRepo(cwd);
   if (options.addAll ?? true) {
     await runGitCommand(["add", "-A"], { cwd, timeout: 120_000 });
+    await filterChangelistsFromIndex(cwd);
   }
   await runGitCommand(["commit", "-m", options.message], {
     cwd,
