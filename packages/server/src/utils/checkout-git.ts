@@ -3835,7 +3835,27 @@ export async function resolveCheckoutDiffBase(
   if (!baseRef) {
     return null;
   }
-  return resolveBestComparisonBaseRef(cwd, exactComparisonBaseRef(resolution, baseRef));
+  return preferAheadRemoteBase(
+    cwd,
+    await resolveBestComparisonBaseRef(cwd, exactComparisonBaseRef(resolution, baseRef)),
+  );
+}
+
+// A local base branch can sit behind the remote branch it stands for. Its merge-base with HEAD
+// then lands before upstream commits the checkout has already merged, and those commits show as
+// the checkout's own changes. When the remote branch strictly contains the local one, diff
+// against the remote branch instead, as the pull request does. Reads local refs only.
+async function preferAheadRemoteBase(cwd: string, ref: string): Promise<string> {
+  if (!ref.startsWith("refs/heads/")) return ref;
+  const branch = ref.slice("refs/heads/".length);
+  const remote =
+    (await resolveBareBaseTrackedRef(cwd, branch)) ??
+    ((await doesGitRefExist(cwd, `refs/remotes/origin/${branch}`))
+      ? `refs/remotes/origin/${branch}`
+      : null);
+  if (!remote) return ref;
+  const counts = await getAheadBehindForComparisonRef(cwd, ref, remote);
+  return counts && counts.behind === 0 && counts.ahead > 0 ? remote : ref;
 }
 
 // Git's working-tree diff ignores files absent from the index, even when they

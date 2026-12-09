@@ -4646,6 +4646,38 @@ const x = 1;
     expect(baseDiff.structured?.map((file) => file.path)).toEqual(["feature.txt"]);
   });
 
+  it("excludes upstream changes merged into the branch when local main is behind origin/main", async () => {
+    const { cloneUpstream } = setupRemoteTrackingMain(repoDir, tempDir);
+    const worktree = await createLegacyWorktreeForTest({
+      branchName: "feature",
+      cwd: repoDir,
+      baseBranch: "refs/heads/main",
+      worktreeSlug: "merged-upstream",
+      paseoHome,
+    });
+    commitFile(worktree.worktreePath, "feature.txt", "feature\n", "feature commit");
+
+    // origin/main moves on while local main stays where it was, then the branch merges it in.
+    const cloneDir = cloneUpstream();
+    commitFile(cloneDir, "upstream.txt", "upstream\n", "upstream moved on");
+    execFileSync("git", ["push"], { cwd: cloneDir });
+    execFileSync("git", ["fetch", "origin"], { cwd: repoDir });
+    execFileSync(
+      "git",
+      ["-c", "commit.gpgsign=false", "merge", "--no-edit", "refs/remotes/origin/main"],
+      { cwd: worktree.worktreePath },
+    );
+
+    const baseDiff = await getCheckoutDiff(
+      worktree.worktreePath,
+      { mode: "base", includeStructured: true },
+      { paseoHome },
+    );
+
+    expect(baseDiff.structured?.map((file) => file.path)).toEqual(["feature.txt"]);
+    expect(baseDiff.diff).not.toContain("upstream.txt");
+  });
+
   it("resolves the repository default branch from origin HEAD", async () => {
     execFileSync("git", ["checkout", "-b", "develop"], { cwd: repoDir });
     execFileSync("git", ["checkout", "main"], { cwd: repoDir });
