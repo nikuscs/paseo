@@ -21,6 +21,7 @@ function entry(id: string, overrides: Partial<SidebarWorkspaceEntry> = {}): Side
     statusBucket: "done",
     statusEnteredAt: null,
     waitingOn: 0,
+    heartbeatCount: 0,
     createdAt: null,
     lastUserMessageAt: null,
     archivingAt: null,

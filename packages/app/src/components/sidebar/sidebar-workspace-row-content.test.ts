@@ -27,6 +27,7 @@ const workspace: SidebarWorkspaceEntry = {
   statusBucket: "done",
   statusEnteredAt: new Date("2026-01-01T00:00:00Z"),
   waitingOn: 0,
+  heartbeatCount: 0,
   createdAt: null,
   lastUserMessageAt: null,
   archivingAt: null,

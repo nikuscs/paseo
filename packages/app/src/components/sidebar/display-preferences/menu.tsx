@@ -28,6 +28,7 @@ import GitPullRequest from "lucide-react-native/icons/git-pull-request";
 import Globe from "lucide-react-native/icons/globe";
 import GripVertical from "lucide-react-native/icons/grip-vertical";
 import RotateCcwClock from "lucide-react-native/icons/rotate-ccw-clock";
+import HeartPulse from "lucide-react-native/icons/heart-pulse";
 import Hourglass from "lucide-react-native/icons/hourglass";
 import MessageSquare from "lucide-react-native/icons/message-square";
 import MessageSquareText from "lucide-react-native/icons/message-square-text";
@@ -147,6 +148,7 @@ const ROW_ITEM_ICONS: Record<SidebarRowItem, OptionIcon> = {
   services: withUnistyles(Globe),
   labels: withUnistyles(Tag),
   waitingCount: withUnistyles(Hourglass),
+  heartbeats: withUnistyles(HeartPulse),
 };
 
 // These mark how much of the row an option spends, not what CI is, so they are the shapes each
@@ -210,6 +212,7 @@ const ROW_ITEM_LABEL_KEYS: Record<SidebarRowItem, string> = {
   services: "sidebar.display.show.services",
   labels: "sidebar.display.show.labels",
   waitingCount: "sidebar.display.show.waitingCount",
+  heartbeats: "sidebar.display.show.heartbeats",
 };
 
 const CHECKS_DISPLAY_LABEL_KEYS: Record<SidebarChecksDisplay, string> = {

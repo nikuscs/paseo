@@ -39,6 +39,8 @@ export interface SidebarStatusWorkspacePlacement extends SidebarWorkspacePlaceme
   statusEnteredAt: Date | null;
   /** Everything the workspace's agents wait on, from the descriptor. 0 from an older daemon. */
   waitingOn: number;
+  /** The workspace's active heartbeats, from the descriptor. 0 from an older daemon. */
+  heartbeatCount: number;
 }
 
 export interface SidebarWorkspaceEntry extends SidebarStatusWorkspacePlacement {
@@ -236,6 +238,7 @@ export function createSidebarWorkspaceEntry(input: {
       input.workspace.lastUserAuthoredMessageAt === undefined
         ? input.workspace.lastUserMessageAt
         : input.workspace.lastUserAuthoredMessageAt,
+    heartbeatCount: input.workspace.heartbeatCount ?? 0,
     createdAt: input.workspace.createdAt,
     lastUserMessageAt: input.workspace.lastUserMessageAt,
     // The activity index holds one entry per workspace with an open root agent.

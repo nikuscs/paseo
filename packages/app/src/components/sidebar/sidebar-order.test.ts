@@ -91,6 +91,7 @@ function makeEntries(seed: number, count = 24): SidebarWorkspaceEntry[] {
       statusBucket: STATUSES[Math.floor(random() * STATUSES.length)]!,
       statusEnteredAt: pickTime(random),
       waitingOn: 0,
+      heartbeatCount: 0,
       activityAt: pickTime(random),
       lastUserMessageAt: pickTime(random),
       lastOwnMessageAt: pickTime(random, 0.4),
