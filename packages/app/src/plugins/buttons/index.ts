@@ -1,2 +1,6 @@
-export { pluginButtonStore, pluginSidebarFooterIconStore } from "./store";
-export type { RegisteredSidebarFooterIcon } from "./model";
+export {
+  pluginButtonStore,
+  pluginChangesMenuItemStore,
+  pluginSidebarFooterIconStore,
+} from "./store";
+export type { RegisteredChangesMenuItem, RegisteredSidebarFooterIcon } from "./model";

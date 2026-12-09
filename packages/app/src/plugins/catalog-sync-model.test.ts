@@ -178,6 +178,7 @@ function harness() {
         openPanel() {},
         addComposerPill: () => ({ update() {}, remove() {} }),
         addSidebarFooterIcon: () => ({ update() {}, remove() {} }),
+        addChangesMenuItem: () => ({ update() {}, remove() {} }),
         sidebarView: {
           getSelection: () => "default",
           readSelection: async () => "default",
@@ -739,6 +740,7 @@ function approvalHarness(initial?: Record<string, Record<string, "approved" | "d
         openPanel() {},
         addComposerPill: () => ({ update() {}, remove() {} }),
         addSidebarFooterIcon: () => ({ update() {}, remove() {} }),
+        addChangesMenuItem: () => ({ update() {}, remove() {} }),
         sidebarView: {
           getSelection: () => "default",
           readSelection: async () => "default",

@@ -24,6 +24,8 @@ import type {
   PluginButtonRegistration,
   PluginHeaderButtonContribution,
   PluginComposerPillContribution,
+  PluginChangesMenuItemContribution,
+  PluginChangesMenuItemRegistration,
   PluginSidebarFooterIconContribution,
   PluginSidebarFooterIconRegistration,
 } from "./buttons.js";
@@ -450,6 +452,13 @@ export interface PluginClientContext extends PluginCommandCapabilities, PluginCl
   addSidebarFooterIcon(
     contribution: PluginSidebarFooterIconContribution<PluginText>,
   ): PluginSidebarFooterIconRegistration<PluginText>;
+  /**
+   * A row in the Changes pane's options menu, after the built-in rows. Components and `onPress`
+   * receive `{ context: "changes", workspaceId, cwd, comparison }`, the comparison the pane shows.
+   */
+  addChangesMenuItem(
+    contribution: PluginChangesMenuItemContribution<PluginText>,
+  ): PluginChangesMenuItemRegistration<PluginText>;
   addComposerPillItem(contribution: PluginComposerPillItemContribution<PluginText>): PluginCleanup;
   addAttachmentSource(contribution: PluginAttachmentSourceContribution<PluginText>): PluginCleanup;
   addComposerItem(contribution: PluginComposerItemContribution): PluginCleanup;

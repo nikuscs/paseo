@@ -53,6 +53,7 @@ function createTestPlugin(): InstalledPlugin {
       subscribe: (() => ({ close: () => {} })) as never,
       addComposerPill: () => ({ update: () => {}, remove: () => {} }),
       addSidebarFooterIcon: () => ({ update: () => {}, remove: () => {} }),
+      addChangesMenuItem: () => ({ update: () => {}, remove: () => {} }),
       sidebarView: {
         getSelection: () => "default",
         readSelection: async () => "default",

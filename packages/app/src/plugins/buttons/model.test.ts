@@ -2,9 +2,20 @@ import { defineTranslations } from "@getpaseo/plugin/client";
 import { PluginTranslationRuntime } from "@getpaseo/plugin/client/host";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import type { PluginButton, PluginSidebarFooterButton } from "@getpaseo/plugin/client";
+import type {
+  PluginButton,
+  PluginChangesMenuItemButton,
+  PluginChangesMenuItemContext,
+  PluginSidebarFooterButton,
+} from "@getpaseo/plugin/client";
 import type { InstalledPlugin } from "../types";
-import { PluginButtonStore, PluginSidebarFooterIconStore, buttonMatches } from "./model";
+import {
+  PluginButtonStore,
+  PluginChangesMenuItemStore,
+  PluginSidebarFooterIconStore,
+  buttonMatches,
+} from "./model";
+import { buildPluginChangesMenuTarget } from "./changes";
 import { buttonPageId } from "./validation";
 
 function installation(): InstalledPlugin {
@@ -518,4 +529,133 @@ it("accepts non-empty trimmed unique menu entry IDs while keeping top-level butt
 it("serializes submenu page IDs without collisions when entry IDs contain slashes", () => {
   expect(buttonPageId(1, ["a/b"])).not.toBe(buttonPageId(1, ["a", "b"]));
   expect(buttonPageId(1, ["D42"])).toBe("plugin-button/1/D42");
+});
+
+describe("plugin changes menu items", () => {
+  function changesStore() {
+    return new PluginChangesMenuItemStore({
+      parseIcon(icon) {
+        if (icon !== "Scan") throw new Error("Unknown icon");
+        return icon;
+      },
+    });
+  }
+
+  function item(
+    onPress: PluginChangesMenuItemButton["behavior"] = { kind: "action", onPress: () => {} },
+  ): PluginChangesMenuItemButton {
+    return { title: "Open in Review", icon: "Scan", behavior: onPress };
+  }
+
+  const live: PluginChangesMenuItemContext = {
+    context: "changes",
+    workspaceId: "workspace",
+    cwd: "/repo",
+    comparison: {
+      kind: "base",
+      base: { kind: "rev", rev: "origin/main" },
+      head: { kind: "rev", rev: "HEAD" },
+      mergeBase: true,
+    },
+  };
+
+  it("registers one row per plugin and id, updates in place, and removes idempotently", () => {
+    const rows = changesStore();
+    const plugin = installation();
+    const registration = rows.addChangesMenuItem(plugin, { id: "review", button: item() });
+    expect(rows.getSnapshot()[0]).toMatchObject({
+      id: "review",
+      placement: "changes-menu",
+      button: { title: "Open in Review", icon: "Scan", visible: true },
+    });
+    expect(() => rows.addChangesMenuItem(plugin, { id: "review", button: item() })).toThrow(
+      "Duplicate plugin button: review",
+    );
+    registration.update({ visible: false });
+    expect(rows.getSnapshot()[0].button.visible).toBe(false);
+    registration.remove();
+    registration.remove();
+    expect(rows.getSnapshot()).toEqual([]);
+    plugin.i18n.dispose();
+  });
+
+  it("hands an action the live context and a nested menu action too", async () => {
+    const rows = changesStore();
+    const received: PluginChangesMenuItemContext[] = [];
+    rows.addChangesMenuItem(installation(), {
+      id: "top",
+      button: item({ kind: "action", onPress: (context) => void received.push(context) }),
+    });
+    rows.addChangesMenuItem(installation(), {
+      id: "nested",
+      button: item({
+        kind: "menu",
+        items: [
+          {
+            kind: "item",
+            id: "go",
+            title: "Go",
+            behavior: { kind: "action", onPress: (context) => void received.push(context) },
+          },
+        ],
+      }),
+    });
+    const [top, nested] = rows.getSnapshot();
+    await rows.run(top.key, [], live);
+    await rows.run(nested.key, ["go"], live);
+    expect(received).toEqual([live, live]);
+  });
+
+  it("describes the comparison the pane shows, or nothing when it cannot", () => {
+    const target = (
+      comparison: Parameters<typeof buildPluginChangesMenuTarget>[0]["comparison"],
+      compare: Parameters<typeof buildPluginChangesMenuTarget>[0]["compare"],
+    ) =>
+      buildPluginChangesMenuTarget({
+        serverId: "host-a",
+        workspaceId: "workspace",
+        cwd: "/repo",
+        comparison,
+        compare,
+      })?.context.comparison ?? null;
+    expect(target({ kind: "uncommitted" }, { mode: "uncommitted" })).toEqual({
+      kind: "uncommitted",
+      base: { kind: "rev", rev: "HEAD" },
+      head: { kind: "worktree" },
+      mergeBase: false,
+    });
+    expect(target({ kind: "base" }, { mode: "base", baseRef: "origin/main" })).toEqual({
+      kind: "base",
+      base: { kind: "rev", rev: "origin/main" },
+      head: { kind: "rev", rev: "HEAD" },
+      mergeBase: true,
+    });
+    expect(target({ kind: "all" }, { mode: "all", baseRef: "main" })).toMatchObject({
+      head: { kind: "worktree" },
+      mergeBase: true,
+    });
+    expect(
+      target(
+        { kind: "lastCommit" },
+        { mode: "range", base: { kind: "empty" }, head: { kind: "rev", rev: "HEAD" } },
+      ),
+    ).toEqual({
+      kind: "lastCommit",
+      base: { kind: "empty" },
+      head: { kind: "rev", rev: "HEAD" },
+      mergeBase: false,
+    });
+    // No base ref yet, or a turn mode still showing the fallback compare: nothing to describe.
+    expect(target({ kind: "base" }, { mode: "base" })).toBeNull();
+    expect(target({ kind: "lastTurn" }, { mode: "uncommitted" })).toBeNull();
+    expect(
+      buildPluginChangesMenuTarget({
+        serverId: "host-a",
+        workspaceId: null,
+        cwd: "/repo",
+        comparison: { kind: "uncommitted" },
+        compare: { mode: "uncommitted" },
+      }),
+    ).toBeNull();
+  });
 });

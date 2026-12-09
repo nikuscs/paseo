@@ -141,6 +141,7 @@ export type PluginClientRuntime = Pick<
   | "addComposerPill"
   | "addHeaderButton"
   | "addSidebarFooterIcon"
+  | "addChangesMenuItem"
 > & {
   hosts: ReturnType<typeof createPluginHosts>;
   sidebarView: SidebarViewSelectionStore;
@@ -932,6 +933,10 @@ export function runPluginClientBundle(
     addSidebarFooterIcon(contribution) {
       if (stopped) throw new Error("Plugin has stopped");
       return trackButton(runtime.addSidebarFooterIcon(contribution));
+    },
+    addChangesMenuItem(contribution) {
+      if (stopped) throw new Error("Plugin has stopped");
+      return trackButton(runtime.addChangesMenuItem(contribution));
     },
   };
   const uiRuntime = { ...pluginUiRuntime, Shortcut: shortcutRuntime.Shortcut };

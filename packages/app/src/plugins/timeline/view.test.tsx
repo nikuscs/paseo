@@ -30,6 +30,7 @@ vi.mock("../client-runtime", () => ({
     openPanel: () => undefined,
     addComposerPill: () => ({ update() {}, remove() {} }),
     addSidebarFooterIcon: () => ({ update() {}, remove() {} }),
+    addChangesMenuItem: () => ({ update() {}, remove() {} }),
     addHeaderButton: () => ({ update() {}, remove() {} }),
   }),
 }));

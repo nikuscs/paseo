@@ -45,6 +45,7 @@ function registry(version: string) {
         openPanel() {},
         addComposerPill: () => ({ update() {}, remove() {} }),
         addSidebarFooterIcon: () => ({ update() {}, remove() {} }),
+        addChangesMenuItem: () => ({ update() {}, remove() {} }),
         sidebarView: {
           getSelection: () => "default",
           readSelection: async () => "default",

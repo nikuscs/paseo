@@ -13,8 +13,39 @@ export interface PluginSidebarFooterIconContext {
   context: "sidebar-footer";
 }
 
+/** One end of what the Changes pane compares: a revision, or the empty tree before the first commit. */
+export type PluginChangesBase = { kind: "rev"; rev: string } | { kind: "empty" };
+
+/** The other end: a revision, or the working tree with its uncommitted edits. */
+export type PluginChangesHead = { kind: "rev"; rev: string } | { kind: "worktree" };
+
+/** What the Changes pane is diffing right now, as plain data a plugin can pass to a tool on the host. */
+export interface PluginChangesComparison {
+  /**
+   * The mode the user picked: `all` (everything on this branch plus uncommitted), `uncommitted`,
+   * `base` (committed work against the base branch), `lastCommit`, `commit`, `lastTurn`, or `turn`.
+   */
+  kind: "all" | "uncommitted" | "base" | "lastCommit" | "commit" | "lastTurn" | "turn";
+  base: PluginChangesBase;
+  head: PluginChangesHead;
+  /** The diff starts at the merge base of `base` and `head`, not at `base` itself. */
+  mergeBase: boolean;
+}
+
+/** A Changes pane menu item belongs to a workspace and sees what that pane is comparing. */
+export interface PluginChangesMenuItemContext {
+  context: "changes";
+  workspaceId: string;
+  /** The checkout directory on the plugin's host. */
+  cwd: string;
+  comparison: PluginChangesComparison;
+}
+
 /** Where a button is drawn. Each placement hands its components its own context. */
-export type PluginButtonTarget = PluginButtonContext | PluginSidebarFooterIconContext;
+export type PluginButtonTarget =
+  | PluginButtonContext
+  | PluginSidebarFooterIconContext
+  | PluginChangesMenuItemContext;
 
 export type PluginButtonIconProps<Context extends PluginButtonTarget = PluginButtonContext> =
   PluginHostProps & Context & PluginIconProps;
@@ -30,7 +61,7 @@ export type PluginButtonBehavior<
   Text extends PluginText = string,
   Context extends PluginButtonTarget = PluginButtonContext,
 > =
-  | { kind: "action"; onPress(): void | Promise<void> }
+  | { kind: "action"; onPress(context: Context): void | Promise<void> }
   | { kind: "menu"; items: readonly PluginButtonMenuEntry<Text, Context>[] }
   | { kind: "popover"; Content: ComponentType<PluginButtonContentProps<Context>> };
 export type PluginButtonMenuEntry<
@@ -97,4 +128,23 @@ export type PluginSidebarFooterIconRegistration<Text extends PluginText = string
 export interface PluginSidebarFooterIconContribution<Text extends PluginText = string> {
   id: string;
   button: PluginSidebarFooterButton<Text>;
+}
+
+export type PluginChangesMenuItemProps = PluginButtonIconProps<PluginChangesMenuItemContext>;
+export type PluginChangesMenuItemContentProps =
+  PluginButtonContentProps<PluginChangesMenuItemContext>;
+export type PluginChangesMenuItemButton<Text extends PluginText = string> = PluginButton<
+  Text,
+  PluginChangesMenuItemContext
+>;
+export type PluginChangesMenuItemRegistration<Text extends PluginText = string> =
+  PluginButtonRegistration<Text, PluginChangesMenuItemContext>;
+
+/**
+ * A row in the Changes pane's options menu (the ⋮ button), after the built-in rows. It shows in
+ * every workspace of the plugin's host. `button.label` is ignored: a row shows its title.
+ */
+export interface PluginChangesMenuItemContribution<Text extends PluginText = string> {
+  id: string;
+  button: PluginChangesMenuItemButton<Text>;
 }

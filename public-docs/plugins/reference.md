@@ -3193,6 +3193,40 @@ header has no room for plugin buttons, so each one is a row of the workspace men
 icon and title; its menus and popovers open as pages of that sheet. Placement and overflow are host
 decisions.
 
+## Changes menu items
+
+`client.addChangesMenuItem({ id, button })` adds a row to the Changes pane's options menu (`⋮`), after
+the built-in rows and behind a separator. It takes the same [button descriptor](#button-descriptor)
+and returns the same registration; the row shows its `title` and `icon`, and `label` is ignored. It
+shows in every workspace of the plugin's host. Its `onPress`, icon, and popover content receive
+`{ context: "changes", workspaceId, cwd, comparison }` for the pane that opened the menu. Type the
+descriptor as `PluginChangesMenuItemButton`.
+
+`comparison` is what the pane diffs now, as plain data: `kind` is the mode the user picked (`all`,
+`uncommitted`, `base`, `lastCommit`, `commit`, `lastTurn`, or `turn`), `base` is `{ kind: "rev", rev }`
+or `{ kind: "empty" }`, `head` is `{ kind: "rev", rev }` or `{ kind: "worktree" }`, and `mergeBase`
+says the diff starts at the merge base of the two. The row hides while the pane has no comparison to
+describe, such as Last turn before the host reports a turn.
+
+```tsx
+client.addChangesMenuItem({
+  id: "open-review",
+  button: {
+    title: "Open in Review",
+    icon: "Scan",
+    behavior: {
+      kind: "action",
+      async onPress({ cwd, comparison }) {
+        await client.rpc(openReview, { cwd, comparison });
+      },
+    },
+  },
+});
+```
+
+Apps released before Changes menu items have no `addChangesMenuItem`; check for the method as shown
+for [footer icons](#sidebar-footer-icons).
+
 ## Composer items
 
 `client.addComposerItem({ id, Component })` puts a component in the composer: the agent composer,
@@ -3649,12 +3683,12 @@ These contracts are exported from `@getpaseo/plugin/client`.
 
 ```tsx
 type PluginButtonBehavior =
-  | { kind: "action"; onPress(): void | Promise<void> }
+  | { kind: "action"; onPress(context: PluginButtonContext): void | Promise<void> }
   | { kind: "menu"; items: readonly PluginButtonMenuEntry[] }
   | { kind: "popover"; Content: React.ComponentType<PluginButtonContentProps> };
 ```
 
-An action runs on the client. Paseo marks the button busy until its promise settles, blocks repeated
+An action runs on the client and receives the button's context; a [Changes menu item](#changes-menu-items) gets the pane's current one. Paseo marks the button busy until its promise settles, blocks repeated
 presses, and shows failures in a toast. A failed action can be retried. Use the client's `paseo` for
 ordinary operations and `rpc` for plugin-specific backend work.
 

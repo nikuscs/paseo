@@ -10,7 +10,11 @@ import {
 import { createPluginClientStateSource } from "./client-state/source";
 import type { PluginClientRuntime } from "./evaluate";
 import { createPluginNavigation } from "./navigation";
-import { pluginButtonStore, pluginSidebarFooterIconStore } from "./buttons";
+import {
+  pluginButtonStore,
+  pluginChangesMenuItemStore,
+  pluginSidebarFooterIconStore,
+} from "./buttons";
 import { sidebarViewSelectionStore } from "./sidebar-view/controller";
 import type { InstalledPlugin } from "./types";
 import { pluginWorkspaceLayoutSource } from "./workspace-layout";
@@ -38,6 +42,9 @@ export function createPluginClientRuntime(
     },
     addSidebarFooterIcon(contribution) {
       return pluginSidebarFooterIconStore.addSidebarFooterIcon(installation, contribution);
+    },
+    addChangesMenuItem(contribution) {
+      return pluginChangesMenuItemStore.addChangesMenuItem(installation, contribution);
     },
     workspaceLayout: (workspaceId) => pluginWorkspaceLayoutSource(installation).layout(workspaceId),
     openPanel(panelId, options) {

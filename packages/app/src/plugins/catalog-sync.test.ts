@@ -251,6 +251,7 @@ function createHarness(initialApprovals?: Record<string, Record<string, "approve
         addComposerPill: () => ({ update() {}, remove() {} }),
         addHeaderButton: () => ({ update() {}, remove() {} }),
         addSidebarFooterIcon: () => ({ update() {}, remove() {} }),
+        addChangesMenuItem: () => ({ update() {}, remove() {} }),
         sidebarView: {
           getSelection: () => "default",
           readSelection: async () => "default",

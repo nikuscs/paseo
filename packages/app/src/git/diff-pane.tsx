@@ -42,6 +42,11 @@ import { DiffModeMenu } from "@/git/diff-mode-menu";
 import type { WorkingDiffComparison } from "@/git/working-diff-comparison/state";
 import { checkoutDiffCompareRefKey } from "@/git/diff-compare";
 import { ChangedFilesTree } from "@/git/changed-files-tree";
+import {
+  buildPluginChangesMenuTarget,
+  type PluginChangesMenuTarget,
+} from "@/plugins/buttons/changes";
+import { usePluginChangesMenu } from "@/plugins/buttons/view";
 import { JUMP_TO_FILE_CLEARANCE, JumpToFile } from "@/git/jump-to-file";
 import {
   selectPrHintFromStatus,
@@ -352,6 +357,7 @@ type ChangesToolbarMode =
       inlineDiff: ChangesToolbarToggle | null;
       hideTestFiles: ChangesToolbarToggle;
       refresh: ChangesToolbarRefreshAction | null;
+      pluginChanges: PluginChangesMenuTarget | null;
     }
   | {
       kind: "diff";
@@ -366,6 +372,7 @@ type ChangesToolbarMode =
       treeToggle: { visible: boolean; onToggle: () => void } | null;
       inlineDiff: ChangesToolbarToggle | null;
       hideTestFiles: ChangesToolbarToggle;
+      pluginChanges: PluginChangesMenuTarget | null;
     };
 
 function buildChangesToolbarMode(input: {
@@ -382,6 +389,7 @@ function buildChangesToolbarMode(input: {
   onOpenDiff: () => void;
   inlineDiff: ChangesToolbarToggle | null;
   hideTestFiles: ChangesToolbarToggle;
+  pluginChanges: PluginChangesMenuTarget | null;
   onRefresh: () => void;
   onCollapseAll: () => void;
   onExpandAll: () => void;
@@ -401,6 +409,7 @@ function buildChangesToolbarMode(input: {
       inlineDiff: input.inlineDiff,
       hideTestFiles: input.hideTestFiles,
       refresh,
+      pluginChanges: input.pluginChanges,
     };
   }
   const options: ChangesToolbarDiffOptions = {
@@ -432,6 +441,7 @@ function buildChangesToolbarMode(input: {
         : null,
     inlineDiff: input.inlineDiff,
     hideTestFiles: input.hideTestFiles,
+    pluginChanges: input.pluginChanges,
   };
 }
 
@@ -952,6 +962,7 @@ type ChangesOptionsMenuMode = Extract<ChangesToolbarMode, { kind: "tree" | "comb
 function ChangesOptionsMenu({ mode, compact }: { mode: ChangesOptionsMenuMode; compact: boolean }) {
   const { t } = useTranslation();
   const optionsLabel = t("workspace.git.diff.options");
+  const pluginMenu = usePluginChangesMenu(mode.pluginChanges);
   const content =
     mode.kind === "tree" ? (
       <ChangesTreeOptions onOpenDiff={mode.onOpenDiff} inlineDiff={mode.inlineDiff} />
@@ -980,7 +991,12 @@ function ChangesOptionsMenu({ mode, compact }: { mode: ChangesOptionsMenuMode; c
           uniProps={extraMutedIconColorMapping}
         />
       </ToolbarButton>
-      <DropdownMenuContent align="end" width={240} testID="changes-options-menu-content">
+      <DropdownMenuContent
+        align="end"
+        width={240}
+        testID="changes-options-menu-content"
+        pages={pluginMenu.pages}
+      >
         {content}
         <DropdownMenuSeparator />
         <DropdownMenuItem
@@ -991,6 +1007,12 @@ function ChangesOptionsMenu({ mode, compact }: { mode: ChangesOptionsMenuMode; c
         >
           {t("workspace.git.diff.hideTestFiles")}
         </DropdownMenuItem>
+        {pluginMenu.rows.length > 0 ? (
+          <>
+            <DropdownMenuSeparator />
+            {pluginMenu.rows}
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -2111,6 +2133,10 @@ export function ChangesSurface({
       {diffContent}
     </ChangesBody>
   );
+  const pluginChanges = useMemo(
+    () => buildPluginChangesMenuTarget({ serverId, workspaceId, cwd, comparison, compare }),
+    [compare, comparison, cwd, serverId, workspaceId],
+  );
   const toolbarMode = useMemo(
     () =>
       buildChangesToolbarMode({
@@ -2129,6 +2155,7 @@ export function ChangesSurface({
           ? { value: preferences.inlineDiff, onToggle: handleToggleInlineDiff }
           : null,
         hideTestFiles: { value: hideTestFiles, onToggle: handleToggleHideTestFiles },
+        pluginChanges,
         onRefresh: handleRefresh,
         onCollapseAll: handleCollapseAllFiles,
         onExpandAll: handleExpandAllFiles,
@@ -2159,6 +2186,7 @@ export function ChangesSurface({
       preferences.layout,
       isMobile,
       isRefreshing,
+      pluginChanges,
       presentation,
       refreshSupported,
       wrapLines,

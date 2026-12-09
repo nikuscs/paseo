@@ -5,6 +5,8 @@ import type {
   PluginButtonContext,
   PluginButtonRegistration,
   PluginButtonTarget,
+  PluginChangesMenuItemContext,
+  PluginChangesMenuItemContribution,
   PluginHeaderButtonContribution,
   PluginComposerPillContribution,
   PluginSidebarFooterIconContext,
@@ -18,7 +20,7 @@ import {
   type ResolvedPluginButton,
 } from "./validation";
 
-export type ButtonPlacement = "header" | "composer" | "sidebar-footer";
+export type ButtonPlacement = "header" | "composer" | "sidebar-footer" | "changes-menu";
 
 export interface RegisteredPluginButton<Context extends PluginButtonTarget = PluginButtonContext> {
   /** Unique across every button store, so menus and page ids never confuse two buttons. */
@@ -33,13 +35,14 @@ export interface RegisteredPluginButton<Context extends PluginButtonTarget = Plu
 }
 
 export type RegisteredSidebarFooterIcon = RegisteredPluginButton<PluginSidebarFooterIconContext>;
+export type RegisteredChangesMenuItem = RegisteredPluginButton<PluginChangesMenuItemContext>;
 
 let nextButtonKey = 0;
 
 function resolveAction<Context extends PluginButtonTarget>(
   behavior: PluginButtonBehavior<PluginText, Context>,
   path: readonly string[],
-): (() => void | Promise<void>) | null {
+): ((context: Context) => void | Promise<void>) | null {
   if (path.length === 0) return behavior.kind === "action" ? behavior.onPress : null;
   if (behavior.kind !== "menu") return null;
   const item = behavior.items.find((entry) => entry.id === path[0]);
@@ -137,14 +140,15 @@ export class PluginButtonRegistry<Context extends PluginButtonTarget> {
     this.replace(key, { open });
   }
 
-  async run(key: number, path: readonly string[] = []): Promise<void> {
+  /** `context` is what the action receives; a placement whose context changes passes the live one. */
+  async run(key: number, path: readonly string[] = [], context?: Context): Promise<void> {
     const entry = this.entries.find((candidate) => candidate.key === key);
     if (!entry || !entry.button.visible || entry.button.disabled || entry.pending) return;
     const action = resolveAction(entry.button.behavior, path);
     if (!action) return;
     this.replace(key, { pending: true });
     try {
-      await action();
+      await action(context ?? entry.context);
     } finally {
       this.replace(key, { pending: false });
     }
@@ -212,6 +216,36 @@ export class PluginSidebarFooterIconStore extends PluginButtonRegistry<PluginSid
     input: PluginSidebarFooterIconContribution<PluginText>,
   ): PluginButtonRegistration<PluginText, PluginSidebarFooterIconContext> {
     return this.register(installation, input, "sidebar-footer", SIDEBAR_FOOTER_CONTEXT);
+  }
+}
+
+/**
+ * Registered with no context of its own: the Changes pane owns it and hands every row the context
+ * it has when the menu renders. This placeholder only fills the entry.
+ */
+const CHANGES_MENU_REGISTRATION_CONTEXT: PluginChangesMenuItemContext = {
+  context: "changes",
+  workspaceId: "",
+  cwd: "",
+  comparison: {
+    kind: "uncommitted",
+    base: { kind: "empty" },
+    head: { kind: "worktree" },
+    mergeBase: false,
+  },
+};
+
+/** Rows of the Changes pane's options menu, from every workspace of a plugin's host. */
+export class PluginChangesMenuItemStore extends PluginButtonRegistry<PluginChangesMenuItemContext> {
+  constructor(validation: ButtonValidation) {
+    super(validation, () => true);
+  }
+
+  addChangesMenuItem(
+    installation: InstalledPlugin,
+    input: PluginChangesMenuItemContribution<PluginText>,
+  ): PluginButtonRegistration<PluginText, PluginChangesMenuItemContext> {
+    return this.register(installation, input, "changes-menu", CHANGES_MENU_REGISTRATION_CONTEXT);
   }
 }
 

@@ -7,6 +7,7 @@ import type {
   PluginButtonContext,
   PluginButtonIcon,
   PluginButtonTarget,
+  PluginChangesMenuItemContext,
   PluginHostProps,
 } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
@@ -66,15 +67,23 @@ import { toPluginTheme } from "../theme";
 import {
   buttonMatches,
   type PluginButtonRegistry,
+  type RegisteredChangesMenuItem,
   type RegisteredPluginButton,
   type RegisteredSidebarFooterIcon,
 } from "./model";
-import { pluginButtonStore, pluginSidebarFooterIconStore } from "./store";
+import {
+  pluginButtonStore,
+  pluginChangesMenuItemStore,
+  pluginSidebarFooterIconStore,
+} from "./store";
+import type { PluginChangesMenuTarget } from "./changes";
 import { resolvePluginPlatform } from "../platform";
 
 interface ButtonView<Context extends PluginButtonTarget> {
   entry: RegisteredPluginButton<Context>;
   store: PluginButtonRegistry<Context>;
+  /** What the button's components and actions receive: the entry's, or the live one a menu passes. */
+  context: Context;
   props: PluginHostProps & Context;
   environment: PluginEnvironment;
   toast: ReturnType<typeof useToast>;
@@ -136,7 +145,7 @@ function ButtonEnvironment<Context extends PluginButtonTarget>({
 }
 
 function buttonIconSize(placement: RegisteredPluginButton["placement"], compact: boolean): number {
-  if (placement === "composer") return 14;
+  if (placement === "composer" || placement === "changes-menu") return 14;
   // Sized like the footer's own icons, which take their touch size on compact layouts.
   if (placement === "sidebar-footer") return iconSizeFor("md")[controlSizingForLayout(compact)];
   return 16;
@@ -174,7 +183,7 @@ function pressButton<Context extends PluginButtonTarget>(
   view: ButtonView<Context>,
   path: readonly string[],
 ) {
-  void view.store.run(view.entry.key, path).catch((error: unknown) => {
+  void view.store.run(view.entry.key, path, view.context).catch((error: unknown) => {
     view.toast.error(error instanceof Error ? error.message : String(error));
   });
 }
@@ -329,6 +338,8 @@ const SURFACE_PLACEMENTS: Record<RegisteredPluginButton["placement"], SurfacePla
   header: { side: "bottom", align: "end", offset: 4 },
   composer: { side: "top", align: "start", offset: 12 },
   "sidebar-footer": { side: "top", align: "start", offset: 8 },
+  // Drawn only as rows of the Changes menu, never as a control of its own.
+  "changes-menu": { side: "bottom", align: "end", offset: 4 },
 };
 
 function ButtonControl<Context extends PluginButtonTarget>({
@@ -495,9 +506,11 @@ function createButtonView<Context extends PluginButtonTarget>({
   compact,
   hostLabel,
   theme,
+  context = entry.context,
 }: {
   entry: RegisteredPluginButton<Context>;
   store: PluginButtonRegistry<Context>;
+  context?: Context;
   client: ReturnType<typeof useHostRuntimeClient>;
   toast: ReturnType<typeof useToast>;
   compact: boolean;
@@ -508,6 +521,7 @@ function createButtonView<Context extends PluginButtonTarget>({
   return {
     entry,
     store,
+    context,
     toast,
     environment: {
       installation: entry.installation,
@@ -515,7 +529,7 @@ function createButtonView<Context extends PluginButtonTarget>({
       state: createPluginClientStateSource(entry.installation.serverId),
     },
     props: {
-      ...entry.context,
+      ...context,
       theme,
       host: { id: entry.installation.serverId, label: hostLabel },
       layout: { compact, platform: resolvePluginPlatform() },
@@ -576,6 +590,7 @@ function PluginButtonHost<Context extends PluginButtonTarget>({
 function useMenuButtonView<Context extends PluginButtonTarget>(
   entry: RegisteredPluginButton<Context>,
   store: PluginButtonRegistry<Context>,
+  context: Context | undefined,
 ): ButtonView<Context> | null {
   const theme = usePluginTheme();
   const client = useHostRuntimeClient(entry.installation.serverId);
@@ -583,21 +598,23 @@ function useMenuButtonView<Context extends PluginButtonTarget>(
   const compact = useIsCompactFormFactor();
   const hostLabel = useHostLabel(entry.installation.serverId);
   return useMemo(
-    () => createButtonView({ entry, store, client, toast, compact, hostLabel, theme }),
-    [entry, store, client, toast, compact, hostLabel, theme],
+    () => createButtonView({ entry, store, context, client, toast, compact, hostLabel, theme }),
+    [entry, store, context, client, toast, compact, hostLabel, theme],
   );
 }
 
 function MenuButtonRow<Context extends PluginButtonTarget>({
   entry,
   store,
+  context,
   testID,
 }: {
   entry: RegisteredPluginButton<Context>;
   store: PluginButtonRegistry<Context>;
+  context: Context | undefined;
   testID?: string;
 }) {
-  const view = useMenuButtonView(entry, store);
+  const view = useMenuButtonView(entry, store, context);
   if (!view) return null;
   const { button } = entry;
   return (
@@ -621,15 +638,17 @@ function MenuButtonRow<Context extends PluginButtonTarget>({
 function MenuButtonPage<Context extends PluginButtonTarget>({
   entry,
   store,
+  context,
   behavior,
   path,
 }: {
   entry: RegisteredPluginButton<Context>;
   store: PluginButtonRegistry<Context>;
+  context: Context | undefined;
   behavior: PluginButtonBehavior<Context>;
   path: readonly string[];
 }) {
-  const view = useMenuButtonView(entry, store);
+  const view = useMenuButtonView(entry, store, context);
   if (!view) return null;
   return <ButtonSurfaceBody view={view} behavior={behavior} path={path} />;
 }
@@ -644,11 +663,16 @@ export interface PluginButtonsMenu {
 function buttonsMenu<Context extends PluginButtonTarget>(
   entries: readonly RegisteredPluginButton<Context>[],
   store: PluginButtonRegistry<Context>,
-  rowTestID?: (entry: RegisteredPluginButton<Context>) => string,
+  options: {
+    rowTestID?: (entry: RegisteredPluginButton<Context>) => string;
+    /** Replaces each entry's own context, for a placement whose context changes while it is open. */
+    context?: Context;
+  } = {},
 ): PluginButtonsMenu {
+  const { rowTestID, context } = options;
   const rows = entries.map((entry) => (
     <WithPluginTheme key={entry.key}>
-      <MenuButtonRow entry={entry} store={store} testID={rowTestID?.(entry)} />
+      <MenuButtonRow entry={entry} store={store} context={context} testID={rowTestID?.(entry)} />
     </WithPluginTheme>
   ));
   const pages = entries.flatMap((entry): MenuPageDefinition[] => {
@@ -656,7 +680,13 @@ function buttonsMenu<Context extends PluginButtonTarget>(
     if (behavior.kind === "action") return [];
     const render: RenderButtonPage<Context> = (pageBehavior, path) => (
       <WithPluginTheme>
-        <MenuButtonPage entry={entry} store={store} behavior={pageBehavior} path={path} />
+        <MenuButtonPage
+          entry={entry}
+          store={store}
+          context={context}
+          behavior={pageBehavior}
+          path={path}
+        />
       </WithPluginTheme>
     );
     return [
@@ -803,8 +833,42 @@ export function usePluginSidebarFooterMenu(
   entries: readonly RegisteredSidebarFooterIcon[],
 ): PluginButtonsMenu {
   return useMemo(
-    () => buttonsMenu(entries, pluginSidebarFooterIconStore, sidebarFooterIconTestID),
+    () =>
+      buttonsMenu(entries, pluginSidebarFooterIconStore, { rowTestID: sidebarFooterIconTestID }),
     [entries],
+  );
+}
+
+const NO_CHANGES_MENU_ITEMS: readonly RegisteredChangesMenuItem[] = [];
+const EMPTY_PLUGIN_MENU: PluginButtonsMenu = { rows: [], pages: [] };
+
+/**
+ * Plugin rows and pages for the Changes pane's options menu. Only plugins of the workspace's own
+ * host contribute, like header buttons. Pass null while the pane has no comparison to describe.
+ */
+export function usePluginChangesMenu(target: PluginChangesMenuTarget | null): PluginButtonsMenu {
+  const registered = useSyncExternalStore(
+    pluginChangesMenuItemStore.subscribe,
+    pluginChangesMenuItemStore.getSnapshot,
+    pluginChangesMenuItemStore.getSnapshot,
+  );
+  const serverId = target?.serverId;
+  const context: PluginChangesMenuItemContext | undefined = target?.context;
+  const entries = useMemo(
+    () =>
+      serverId === undefined
+        ? NO_CHANGES_MENU_ITEMS
+        : registered.filter(
+            (entry) => entry.installation.serverId === serverId && entry.button.visible,
+          ),
+    [registered, serverId],
+  );
+  return useMemo(
+    () =>
+      context && entries.length > 0
+        ? buttonsMenu(entries, pluginChangesMenuItemStore, { context })
+        : EMPTY_PLUGIN_MENU,
+    [entries, context],
   );
 }
 

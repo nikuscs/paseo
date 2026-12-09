@@ -838,7 +838,7 @@ also bind the frame and block them.
 
 ## Contribute buttons
 
-Header buttons, composer pills, and sidebar footer icons share the client-only descriptor and
+Header buttons, composer pills, sidebar footer icons, and Changes menu items share the client-only descriptor and
 registration lifecycle in `packages/app/src/plugins/buttons/`. The [public button reference](../public-docs/plugins/reference.md#header-buttons)
 owns the author API and placement rules. Keep presentation policy in this module so another
 placement can reuse behavior without copying registration or action state. The header overflow,
@@ -851,6 +851,13 @@ to no workspace, so they live in their own registry (`PluginSidebarFooterIconSto
 `{ context: "sidebar-footer" }` rather than a new member of `PluginButtonContext`, which would break
 exhaustive switches in plugin code. The view's components stay generic too, so they read the
 plugin theme from a provider instead of a `withUnistyles` wrapper, which would erase the generic.
+
+Changes menu items (`addChangesMenuItem`, `PluginChangesMenuItemStore`) are rows of the Changes
+pane's ⋮ menu, after the built-ins and behind a separator, from plugins on the workspace's own host.
+Their context follows the pane, so the registration holds a placeholder: `usePluginChangesMenu`
+takes the live `{ context: "changes", workspaceId, cwd, comparison }` that `buildPluginChangesMenuTarget`
+derives from the pane's `WorkingDiffComparison` and `CheckoutDiffCompare`, and passes it to the
+row's components and to `onPress`. Rows hide when it returns null.
 
 The footer's icon row is a user-ordered list like the sidebar sections: `resolveSidebarFooterIcons`
 in `packages/app/src/sidebar-nav/model.ts`, stored in `sidebarFooterIcons`, with plugin icons keyed
