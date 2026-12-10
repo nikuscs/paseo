@@ -1,27 +1,29 @@
 import { getHostRuntimeStore } from "@/runtime/host-runtime";
-import type { PluginHostIdsSource } from "./source";
+import type { PluginConnectedHostsSource } from "./source";
 
 interface PluginHostsRuntime {
   getHosts(): readonly { serverId: string }[];
+  getSnapshot?(serverId: string): { connectionStatus: string } | null | undefined;
+  subscribeAll?(listener: () => void): () => void;
   subscribeHostList(listener: () => void): () => void;
   acquireDirectoryDemand(serverId: string): () => void;
 }
 
 /**
- * Every configured host, online or not, as Paseo's own sidebar lists them. Directory demand
- * restores a host's cached directory at once and refreshes it whenever the host is online, so a
- * plugin keeps an offline or reconnecting host's rows instead of losing them until it is back.
+ * Exposes all configured servers to plugin client-state hooks so cached workspaces,
+ * agents, and projects stay readable across transient disconnects and failovers.
  */
-export function createPluginHostIds(getRuntime: () => PluginHostsRuntime): PluginHostIdsSource {
+export function createConnectedPluginHosts(
+  getRuntime: () => PluginHostsRuntime,
+): PluginConnectedHostsSource {
   let snapshot: readonly string[] = [];
   const listeners = new Set<() => void>();
   let release: (() => void) | null = null;
 
-  const source: PluginHostIdsSource = {
+  const source: PluginConnectedHostsSource = {
     getSnapshot() {
-      const next = getRuntime()
-        .getHosts()
-        .map((host) => host.serverId);
+      const runtime = getRuntime();
+      const next = runtime.getHosts().map((host) => host.serverId);
       if (next.length !== snapshot.length || next.some((id, index) => id !== snapshot[index]))
         snapshot = Object.freeze(next);
       return snapshot;
@@ -43,10 +45,11 @@ export function createPluginHostIds(getRuntime: () => PluginHostsRuntime): Plugi
             if (!demands.has(id)) demands.set(id, runtime.acquireDirectoryDemand(id));
           }
         };
-        const releaseHosts = runtime.subscribeHostList(() => {
+        const notify = () => {
           reconcile();
           for (const subscriber of listeners) subscriber();
-        });
+        };
+        const releaseHosts = runtime.subscribeHostList(notify);
         reconcile();
         release = () => {
           releaseHosts();
@@ -65,4 +68,4 @@ export function createPluginHostIds(getRuntime: () => PluginHostsRuntime): Plugi
   };
   return source;
 }
-export const pluginHostIds = createPluginHostIds(getHostRuntimeStore);
+export const connectedPluginHosts = createConnectedPluginHosts(getHostRuntimeStore);

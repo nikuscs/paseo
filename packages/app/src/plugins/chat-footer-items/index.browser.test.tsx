@@ -18,7 +18,7 @@ import { CoreRegistriesProvider } from "@/core-actions/testing";
 import { createPaneFocusContextValue, PaneFocusProvider } from "@/panels/pane-context";
 import { useSessionStore } from "@/stores/session-store";
 import { seedSessionWorkspaces } from "@/test/seed-session";
-import { pluginHostIds } from "../client-state/plugin-hosts";
+import { connectedPluginHosts } from "../client-state/connected-hosts";
 import { agent as agentFixture, workspace as workspaceFixture } from "../client-state/fixtures";
 import { pluginRegistry } from "../registry";
 import type { InstalledPlugin } from "../types";
@@ -143,7 +143,7 @@ describe("PluginChatFooterItems", () => {
   });
 
   it("mounts items from multiple plugins on the matching host, passes identity + openScreen, and keeps a raw bounded canvas", () => {
-    vi.spyOn(pluginHostIds, "getSnapshot").mockReturnValue(["host-a"]);
+    vi.spyOn(connectedPluginHosts, "getSnapshot").mockReturnValue(["host-a"]);
     useSessionStore.getState().initializeSession("host-a", null);
     seedSessionWorkspaces("host-a", new Map([[workspaceFixture.id, workspaceFixture]]));
     useSessionStore
