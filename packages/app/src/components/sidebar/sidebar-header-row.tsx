@@ -63,11 +63,15 @@ interface SidebarHeaderRowProps {
 }
 
 export function SidebarHeaderRow(props: SidebarHeaderRowProps) {
-  return props.variant === "icon" ? (
-    <SidebarHeaderIconButton {...props} />
-  ) : (
-    <SidebarHeaderLabelRow {...props} />
-  );
+  if (props.variant === "icon") return <SidebarHeaderIconButton {...props} />;
+  if (props.variant === "compact") return <SidebarDensityLabelRow {...props} />;
+  return <SidebarHeaderLabelRow {...props} rowDensity="comfortable" />;
+}
+
+/** Only compact rows follow the sidebar row density, so the other variants never read settings. */
+function SidebarDensityLabelRow(props: SidebarHeaderRowProps) {
+  const rowDensity = useSidebarRowDensity();
+  return <SidebarHeaderLabelRow {...props} rowDensity={rowDensity} />;
 }
 
 /**
@@ -137,14 +141,14 @@ function SidebarHeaderLabelRow({
   shortcutKeys = null,
   trailing,
   rowRef,
-}: SidebarHeaderRowProps) {
+  rowDensity,
+}: SidebarHeaderRowProps & { rowDensity: SidebarRowDensity }) {
   const isCompact = useIsCompactFormFactor();
   const [isHovered, setIsHovered] = useState(false);
   const handlePointerEnter = useCallback(() => setIsHovered(true), []);
   const handlePointerLeave = useCallback(() => setIsHovered(false), []);
   const isHighlighted = isHovered || isActive;
   const iconSize = ROW_ICON_SIZES[variant];
-  const rowDensity = useSidebarRowDensity();
 
   let right = trailing ?? null;
   if (right === null && shortcutKeys && isHovered) {
@@ -234,13 +238,13 @@ export function SidebarRowLabel({
 const SELECTED_STATE = { selected: true } as const;
 
 /**
- * Touch-sized, every row's icon is `md`, so it fills the avatar rail and the label starts on the
- * titles' rail. Compact header rows also keep `md` (`16pt`) on pointer so plugin labels land on the
- * same title rail (`x=40`) as workspace rows.
+ * Touch-sized, header and inline rows take `md`, so the icon fills the avatar rail and the label
+ * starts on the titles' rail. The fork's compact nav rows keep their `sm` glyph (14pt on pointer),
+ * as before the upstream merge; their compact row's height and rail alignment are sized for it.
  */
 const ROW_ICON_SIZES: Record<SidebarHeaderRowVariant, DensityIconSizes> = {
   header: "md",
-  compact: "md",
+  compact: "sm",
   inline: { touch: "md", pointer: "sm" },
   // The "icon" variant draws its own `md` glyph; the label row never renders it.
   icon: "md",
