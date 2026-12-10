@@ -2,7 +2,16 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { EnrichedMarkdownText, preloadMarkdownParser } from "react-native-enriched-markdown";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { ToastApi } from "@/components/toast-host";
+import { ToastApiProvider } from "@/contexts/toast-api-context";
 import { WEB_RENDERERS } from "./renderers.web";
+
+// The fork's web tables carry a copy button, which reports through the toast API.
+const toast: ToastApi = {
+  show: () => () => {},
+  copied: () => {},
+  error: () => {},
+};
 
 let root: Root;
 let container: HTMLDivElement;
@@ -32,12 +41,14 @@ async function renderAndPressImages(markdown: string, imageAlts: string[]) {
   pressed = [];
   flushSync(() => {
     root.render(
-      <EnrichedMarkdownText
-        markdown={markdown}
-        flavor="github"
-        renderers={WEB_RENDERERS}
-        onImagePress={recordPress}
-      />,
+      <ToastApiProvider api={toast}>
+        <EnrichedMarkdownText
+          markdown={markdown}
+          flavor="github"
+          renderers={WEB_RENDERERS}
+          onImagePress={recordPress}
+        />
+      </ToastApiProvider>,
     );
   });
   for (const alt of imageAlts) {

@@ -118,19 +118,25 @@ const FOOTER_TEST_INTENT = makeIntent({
   leadingUsageItemShown: false,
 });
 
+/** Three pointer-sized slots (28px) plus the row's 8px padding on each side. */
+const FOOTER_HARNESS_STYLE = { width: 3 * 28 + 2 * 8 + 4 };
+
 function SidebarFooterHarness({ queryClient }: { queryClient: QueryClient }) {
   return (
     <TabRailProviders queryClient={queryClient}>
       <ViewportProvider>
         <ShellLayoutProvider intent={FOOTER_TEST_INTENT} reconcileOverlayStore={false}>
-          <SidebarFooter
-            handleOpenProject={NOOP}
-            handleSettings={NOOP}
-            labels={FOOTER_LABELS}
-            handleAddHost={NOOP}
-            handleManageHosts={NOOP}
-            handleOpenHostSettings={NOOP}
-          />
+          {/* The fork's footer splits the width it measures, so the harness sets the row's width. */}
+          <View style={FOOTER_HARNESS_STYLE}>
+            <SidebarFooter
+              handleOpenProject={NOOP}
+              handleSettings={NOOP}
+              labels={FOOTER_LABELS}
+              handleAddHost={NOOP}
+              handleManageHosts={NOOP}
+              handleOpenHostSettings={NOOP}
+            />
+          </View>
         </ShellLayoutProvider>
       </ViewportProvider>
     </TabRailProviders>
@@ -305,7 +311,7 @@ describe("Phase 2 ShellLayout Frame-1 rendering", () => {
     expect(container.querySelector('[data-testid="header-compact"]')).toBeNull();
   });
 
-  it("renders real SidebarFooter inline buttons and overflow trigger on Frame 1 without an empty rowWidth=0 pass", async () => {
+  it("renders real SidebarFooter inline buttons and overflow trigger once the row measures", async () => {
     await setBrowserViewport(600, 800);
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
@@ -313,11 +319,14 @@ describe("Phase 2 ShellLayout Frame-1 rendering", () => {
       root.render(<SidebarFooterHarness queryClient={queryClient} />);
     });
 
-    // At 200px wide on touch (44px controls, 1px right border -> 199px), Frame 1 immediately
-    // renders add-project, hosts, overflow trigger, and settings without waiting for onLayout.
-    expect(container.querySelector('[data-testid="sidebar-add-project"]')).not.toBeNull();
-    expect(container.querySelector('[data-testid="sidebar-hosts-trigger"]')).not.toBeNull();
+    // Three slots hold add-project, the overflow trigger, and settings; Hosts and Help move behind
+    // the caret. The fork's footer is the user's Settings > Sidebar list with plugin icons, so it
+    // splits the row once it has measured it.
+    await expect
+      .poll(() => container.querySelector('[data-testid="sidebar-add-project"]'))
+      .not.toBeNull();
     expect(container.querySelector('[data-testid="sidebar-footer-overflow"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="sidebar-hosts-trigger"]')).toBeNull();
     expect(container.querySelector('[data-testid="sidebar-settings"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="sidebar-usage-icon"]')).toBeNull();
     expect(container.querySelector('[data-testid="sidebar-help"]')).toBeNull();
@@ -363,13 +372,12 @@ describe("Phase 2 ShellLayout Frame-1 rendering", () => {
 
     expect(container.querySelector('[data-testid="sync-header-full"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="sync-header-compact"]')).toBeNull();
-    expect(container.querySelector('[data-testid="sidebar-usage-icon"]')).not.toBeNull();
 
-    // Showing the Usage sidebar row removes the duplicate footer icon while keeping the full header.
+    // The fork's footer reads the Usage row from the user's settings, not the shell intent, so
+    // the intent's Usage flag leaves the footer as it is and keeps the full header.
     await act(async () => {
       root.render(<SyncShellHarness queryClient={queryClient} usageItemShown={true} />);
     });
-    expect(container.querySelector('[data-testid="sidebar-usage-icon"]')).toBeNull();
     expect(container.querySelector('[data-testid="sync-header-full"]')).not.toBeNull();
 
     // Crossing below 600px switches AdaptiveWorkspaceChrome to compact synchronously.
@@ -665,8 +673,9 @@ describe("Phase 3 persistent RegionSlot, LeftSidebar, WorkspaceCenterColumn, and
         listScroll,
       );
 
-      // Fold across 600px to 480px compact -> workspace list stays mounted in exact same RegionSlot
-      // while phone chrome swaps the desktop footer for floating controls.
+      // Fold across 600px to 480px compact -> workspace list stays mounted in exact same RegionSlot.
+      // The fork keeps its phone sidebar: nav rows with the close button, the list and the footer,
+      // without upstream's floating controls.
       await setBrowserViewport(480, 800);
       await expect
         .poll(() => container.querySelector('[data-testid="sidebar-close"]'))
@@ -675,8 +684,8 @@ describe("Phase 3 persistent RegionSlot, LeftSidebar, WorkspaceCenterColumn, and
       expect(container.querySelector('[data-testid="sidebar-project-workspace-list-scroll"]')).toBe(
         listScroll,
       );
-      expect(container.querySelector('[data-testid="sidebar-floating-controls"]')).not.toBeNull();
-      expect(container.querySelector('[data-testid="sidebar-footer"]')).toBeNull();
+      expect(container.querySelector('[data-testid="sidebar-floating-controls"]')).toBeNull();
+      expect(container.querySelector('[data-testid="sidebar-footer"]')).not.toBeNull();
       expect(getComputedStyle(slot!).position).toBe("absolute");
 
       // Unfold back to 1280px -> switches back to relative dock in place without remounting list
