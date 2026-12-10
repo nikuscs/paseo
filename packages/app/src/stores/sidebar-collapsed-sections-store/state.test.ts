@@ -62,6 +62,7 @@ describe("sidebar collapsed projects transitions", () => {
       collapsedWorkspaceGroupKeys: [],
       collapsedPinned: false,
       collapsedWorkspaces: false,
+      collapsedPlugins: false,
       expandedArchived: false,
     });
   });

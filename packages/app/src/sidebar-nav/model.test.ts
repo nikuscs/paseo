@@ -331,6 +331,8 @@ describe("moveSidebarNavItem", () => {
       "search",
       kanbanKey,
       "schedules",
+      // The fork's New agent built-in has no stored entry, so it follows the stored ones.
+      "new-agent",
     ]);
   });
 

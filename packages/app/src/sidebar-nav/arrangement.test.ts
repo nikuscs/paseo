@@ -208,6 +208,7 @@ describe("moveSidebarItem", () => {
 
     expect(shownKeys(arrangeSidebarItems("wide", apply(from, change)).header)).toEqual([
       "new-workspace",
+      "new-agent",
       "schedules",
       "search",
       inboxKey,
@@ -240,6 +241,7 @@ describe("arrangeSidebarItems on wide", () => {
         place: "header",
         rows: [
           { key: "new-workspace", move: [false, true] },
+          { key: "new-agent", move: [true, true] },
           { key: "search", move: [true, true] },
           { key: "schedules", move: [true, true] },
           { key: inboxKey, move: [true, false] },
@@ -261,7 +263,7 @@ describe("arrangeSidebarItems on wide", () => {
       sources({ header: [{ key: "schedules", visible: false }] }),
     );
 
-    expect(shownKeys(arrangement.header)).toEqual(["new-workspace", "search"]);
+    expect(shownKeys(arrangement.header)).toEqual(["new-workspace", "new-agent", "search"]);
   });
 
   it("types each place by its section", () => {
