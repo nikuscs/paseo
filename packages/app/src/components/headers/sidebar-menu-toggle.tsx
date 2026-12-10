@@ -9,7 +9,6 @@ import { selectIsAgentListOpen, usePanelStore } from "@/stores/panel-store";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { getShortcutOs } from "@/utils/shortcut-platform";
 import { useHasWindowChromeObstruction, useOwnsWindowChromeCorner } from "@/utils/desktop-window";
-import { useEffectiveOverlay, useLeadingPresentation } from "@/shell-layout/provider";
 import {
   extraMutedIconColorMapping,
   iconButtonChromeGlyphSize,
@@ -104,8 +103,6 @@ export function SidebarMenuToggle({ style, ...props }: SidebarMenuToggleProps = 
   const isMobile = useIsCompactFormFactor();
   const ownsTopLeft = useOwnsWindowChromeCorner("top-left");
   const hasTopLeftWindowControls = useHasWindowChromeObstruction("top-left");
-  const leftSidebarPresentation = useLeadingPresentation();
-  const isOverlayOpen = useEffectiveOverlay() === "leading";
   const resolvedStyle = useMemo(
     () => [isMobile ? styles.leadingToggleCompact : styles.leadingToggleWide, style],
     [isMobile, style],
@@ -119,15 +116,7 @@ export function SidebarMenuToggle({ style, ...props }: SidebarMenuToggleProps = 
     return null;
   }
 
-  // Without left window controls, the sidebar's own top bar owns the toggle while docked or open.
-  if (!isMobile && !hasTopLeftWindowControls && leftSidebarPresentation === "dock") {
-    return null;
-  }
-
-  if (
-    !isMobile &&
-    (hasTopLeftWindowControls || (leftSidebarPresentation === "overlay" && isOverlayOpen))
-  ) {
+  if (!isMobile && hasTopLeftWindowControls) {
     return (
       <View pointerEvents="none" style={placeholderStyle}>
         <View style={styles.desktopMenuIconSpace} />

@@ -30,7 +30,6 @@ import { StyleSheet, useUnistyles } from "react-native-unistyles";
 import { hiddenSeparatorStyles, useSeparatorLines } from "@/components/separator-lines";
 import { TitlebarDragSurface } from "@/components/desktop/titlebar-drag-surface";
 import { SidebarCloseButton } from "@/components/headers/sidebar-close-button";
-import { WindowSidebarMenuToggle } from "@/components/headers/sidebar-menu-toggle";
 import { resolveDesktopSidebarWidth } from "@/components/desktop-sidebar-layout";
 import { useLeadingRegionLayout, useSetLeadingResizeActive } from "@/shell-layout/provider";
 import { ResizableDockFrame } from "@/shell-layout/resizable-dock-frame";
@@ -66,7 +65,6 @@ import {
   TOOLBAR_CONTROL_SIZES,
   TOUCH_TARGET,
 } from "@/components/ui/control-geometry";
-import { iconButtonChromeHang } from "@/components/ui/icon-button-chrome";
 import { SidebarResizeHandle } from "@/components/sidebar-resize-handle";
 import { DensityIcon } from "@/components/ui/density-icon";
 import { Shortcut } from "@/components/ui/shortcut";
@@ -91,7 +89,8 @@ import {
 } from "@/sidebar-nav";
 import { useSidebarFooterIcons } from "@/sidebar-nav/use-sidebar-nav-items";
 import { usePanelStore } from "@/stores/panel-store";
-import { useHasWindowChromeObstruction, WindowChromeSafeArea } from "@/utils/desktop-window";
+import { useOwnsWindowChromeCorner, WindowChromeSafeArea } from "@/utils/desktop-window";
+import { useTopBand } from "@/window-layout";
 import { useCloseAgentListGesture } from "@/mobile-panels/gestures";
 import { MobilePanelOverlay } from "@/mobile-panels/presentation";
 import { buildSettingsHostSectionRoute, buildSettingsSectionRoute } from "@/utils/host-routes";
@@ -139,7 +138,6 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
   const closeSidebar = usePanelStore((state) => state.showMobileAgent);
   const setSidebarWidth = usePanelStore((state) => state.setSidebarWidth);
   const hasActiveHostFilter = useSidebarViewStore((state) => state.hostFilters.length > 0);
-  const hasTopLeftWindowControls = useHasWindowChromeObstruction("top-left");
   const hasNavRows = useVisibleSidebarNavItems().length > 0;
 
   const {
@@ -489,7 +487,6 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
             <View style={sidebarSurfaceStyle}>
               <SidebarTopChrome
                 isCompact={isCompactLayout}
-                showSidebarToggle={!hasTopLeftWindowControls && (isDocked || active)}
                 hasNavRows={hasNavRows}
                 accentForeground={theme.colors.accentForeground}
               />
@@ -562,40 +559,49 @@ function SidebarWorkspaceBody({
 
 function SidebarTopChrome({
   isCompact,
-  showSidebarToggle,
   hasNavRows,
   accentForeground,
 }: {
   isCompact: boolean;
-  showSidebarToggle: boolean;
   hasNavRows: boolean;
   accentForeground: string;
 }) {
+  const ownsTopLeft = useOwnsWindowChromeCorner("top-left");
+  const inTopBand = useTopBand() !== null;
   if (isCompact) {
     return <WindowChromeSafeArea placement="below" />;
   }
+  // As before the upstream merge: macOS (and a dev build) draws the header-height chrome row;
+  // Windows, Linux and the browser start the nav rows under a thin drag strip, and the sidebar
+  // toggle stays in the workspace header.
+  const showsChromeRow = ownsTopLeft || Boolean(DEV_BUILD_LABEL);
+  // With every top item hidden the sidebar starts at the Workspaces section: no strip above it.
+  const showsDragStrip = hasNavRows && !showsChromeRow && !inTopBand;
   return (
-    <View style={[styles.sidebarDragArea, !hasNavRows && styles.sidebarDragAreaGap]}>
-      <TitlebarDragSurface style={styles.desktopChromeRow}>
-        {showSidebarToggle ? (
-          <WindowSidebarMenuToggle style={styles.topBarLeadingToggle} tooltipSide="bottom" />
-        ) : null}
-        <View style={styles.chromeSpacer} />
-        {DEV_BUILD_LABEL ? (
-          <View
-            pointerEvents="none"
-            style={styles.devBuildBadge}
-            testID="dev-build-label"
-            accessibilityLabel={`Development build: ${DEV_BUILD_LABEL}`}
-          >
-            <GitBranch size={12} color={accentForeground} />
-            <Text numberOfLines={1} ellipsizeMode="tail" style={styles.devBuildBadgeText}>
-              {DEV_BUILD_LABEL}
-            </Text>
-          </View>
-        ) : null}
-        {/* Search and New workspace stay rows in the fork's sidebar nav, not top bar icons. */}
-      </TitlebarDragSurface>
+    <View
+      style={[styles.sidebarDragArea, showsChromeRow && !hasNavRows && styles.sidebarDragAreaGap]}
+    >
+      {showsChromeRow ? (
+        <TitlebarDragSurface style={styles.desktopChromeRow}>
+          <View style={styles.chromeSpacer} />
+          {DEV_BUILD_LABEL ? (
+            <View
+              pointerEvents="none"
+              style={styles.devBuildBadge}
+              testID="dev-build-label"
+              accessibilityLabel={`Development build: ${DEV_BUILD_LABEL}`}
+            >
+              <GitBranch size={12} color={accentForeground} />
+              <Text numberOfLines={1} ellipsizeMode="tail" style={styles.devBuildBadgeText}>
+                {DEV_BUILD_LABEL}
+              </Text>
+            </View>
+          ) : null}
+        </TitlebarDragSurface>
+      ) : null}
+      {showsDragStrip ? (
+        <TitlebarDragSurface style={styles.desktopDragStrip} testID="sidebar-nav-drag-strip" />
+      ) : null}
     </View>
   );
 }
@@ -975,8 +981,9 @@ const styles = StyleSheet.create((theme) => ({
     borderBottomWidth: theme.borderWidth[1],
     borderBottomColor: "transparent",
   },
-  topBarLeadingToggle: {
-    marginLeft: iconButtonChromeHang("large"),
+  desktopDragStrip: {
+    position: "relative",
+    height: theme.spacing[2],
   },
   chromeSpacer: {
     flex: 1,
