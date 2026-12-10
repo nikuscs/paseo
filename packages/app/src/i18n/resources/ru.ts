@@ -99,6 +99,7 @@ export const ru: TranslationResources = {
       workspacePlaceholder: "Поиск рабочих пространств...",
       actionPlaceholder: "Поиск действий...",
       searchingFiles: "Поиск файлов...",
+      clearSearch: "Очистить поиск",
       noMatches: "Нет совпадений",
       actions: "Действия",
       agent: "Агент",
@@ -1463,6 +1464,9 @@ export const ru: TranslationResources = {
     pinned: {
       title: "Закреплённые",
     },
+    plugins: {
+      title: "Плагины",
+    },
     host: {
       noHost: "Нет хоста",
       switchTitle: "Сменить хост",
@@ -1474,6 +1478,7 @@ export const ru: TranslationResources = {
       hosts: "Хосты",
       settings: "Настройки",
       closeSidebar: "Закрыть боковую панель",
+      more: "Ещё",
       moreActions: "Дополнительные действия",
     },
     footer: {
@@ -3277,6 +3282,16 @@ export const ru: TranslationResources = {
           title: "Значки внизу",
           description:
             "Выберите, какие значки отображаются в нижнем ряду боковой панели и в каком порядке. «Помощь и поддержка» остаётся у правого края, а «Настройки» видны всегда",
+        },
+        listTop: {
+          title: "Начало списка",
+          description: "Если выключено, Использование переходит в меню «Ещё»",
+        },
+        plugins: {
+          title: "Плагины",
+        },
+        more: {
+          title: "Меню «Ещё»",
         },
         moveUp: "Переместить вверх",
         moveDown: "Переместить вниз",

@@ -525,10 +525,11 @@ const styles = StyleSheet.create((theme) => {
       flexShrink: 1,
       maxWidth: 280,
     },
+    // The label grows to push the chevron to the end, so the trigger reads as a control and not as
+    // a hand-rolled settings row.
     triggerBase: {
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "space-between",
       gap: theme.spacing[2],
       borderWidth: 1,
       borderColor: theme.colors.borderAccent,
@@ -542,6 +543,7 @@ const styles = StyleSheet.create((theme) => {
       backgroundColor: theme.colors.surface2,
     },
     triggerLabel: {
+      flexGrow: 1,
       flexShrink: 1,
       color: theme.colors.foreground,
       ...geometry.buttonTextMd,
@@ -550,10 +552,10 @@ const styles = StyleSheet.create((theme) => {
     chevron: {
       transform: [{ translateY: 1 }],
     },
+    // The label takes the free width, which puts the trailing mark at the end.
     optionRow: {
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "space-between",
       gap: theme.spacing[2],
       height: ROW_HEIGHT,
       paddingHorizontal: theme.spacing[2],

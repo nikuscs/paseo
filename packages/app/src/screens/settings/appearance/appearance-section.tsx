@@ -11,7 +11,7 @@ import {
 } from "@getpaseo/highlight";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { DropdownTrigger } from "@/components/ui/dropdown-trigger";
-import { SettingsSection } from "@/components/settings/headings/settings-section";
+import { SettingsCard, SettingsRow, SettingsSection } from "@/components/settings";
 import { ThemePicker } from "@/appearance/theme-picker";
 import { FormTextInput } from "@/components/ui/form-field";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -92,7 +92,6 @@ interface FontFamilyRowProps {
   defaultFamily: string;
   value: string;
   draft: string;
-  withBorder: boolean;
   requireMonospace?: boolean;
   onChangeDraft: (value: string) => void;
   onCommit: (value: string) => string;
@@ -105,7 +104,6 @@ function FontFamilyRow({
   defaultFamily,
   value,
   draft,
-  withBorder,
   requireMonospace = false,
   onChangeDraft,
   onCommit,
@@ -150,11 +148,7 @@ function FontFamilyRow({
   }, [value]);
 
   return (
-    <View style={withBorder ? styles.rowWithBorder : settingsStyles.row}>
-      <View style={settingsStyles.rowContent}>
-        <Text style={settingsStyles.rowTitle}>{title}</Text>
-        <Text style={settingsStyles.rowHint}>{hint}</Text>
-      </View>
+    <SettingsRow label={title} hint={hint} controlLayout="fill">
       {enumeration.status === "granted" ? (
         <FontFamilyPicker
           title={title}
@@ -178,12 +172,11 @@ function FontFamilyRow({
           autoCapitalize="none"
           autoCorrect={false}
           spellCheck={false}
-          frameStyle={styles.fontFamilyFrame}
           inputStyle={styles.fontFamilyInput}
           accessibilityLabel={accessibilityLabel}
         />
       )}
-    </View>
+    </SettingsRow>
   );
 }
 
@@ -192,7 +185,6 @@ interface FontSizeRowProps {
   hint: string;
   accessibilityLabel: string;
   draft: string;
-  withBorder?: boolean;
   /** A line height is a multiple with decimals; sizes are whole pixels. */
   unit?: "px" | "multiple";
   onChangeDraft: (value: string) => void;
@@ -204,7 +196,6 @@ function FontSizeRow({
   hint,
   accessibilityLabel,
   draft,
-  withBorder = true,
   unit = "px",
   onChangeDraft,
   onCommit,
@@ -216,11 +207,7 @@ function FontSizeRow({
   }, [onCommit]);
 
   return (
-    <View style={withBorder ? styles.rowWithBorder : settingsStyles.row}>
-      <View style={settingsStyles.rowContent}>
-        <Text style={settingsStyles.rowTitle}>{title}</Text>
-        <Text style={settingsStyles.rowHint}>{hint}</Text>
-      </View>
+    <SettingsRow label={title} hint={hint}>
       <View style={styles.sizeField}>
         <FormTextInput
           ref={inputRef}
@@ -237,7 +224,7 @@ function FontSizeRow({
         />
         <Text style={styles.unit}>{unit === "px" ? "px" : "×"}</Text>
       </View>
-    </View>
+    </SettingsRow>
   );
 }
 
@@ -250,28 +237,31 @@ function ContentWidthRow({
   onChange: (value: ContentWidthPreset) => void;
 }) {
   const { t } = useTranslation();
+  const options = useMemo(
+    () => [
+      { value: "default" as const, label: t("settings.appearance.layout.contentWidthDefault") },
+      { value: "wide" as const, label: t("settings.appearance.layout.contentWidthWide") },
+      { value: "full" as const, label: t("settings.appearance.layout.contentWidthFull") },
+    ],
+    [t],
+  );
 
   return (
-    <View style={styles.contentWidthRow}>
-      <View>
-        <Text style={settingsStyles.rowTitle}>{t("settings.appearance.layout.contentWidth")}</Text>
-        <Text style={settingsStyles.rowHint}>
-          {typeof value === "number"
-            ? t("settings.appearance.layout.contentWidthCustom", { width: value })
-            : t("settings.appearance.layout.contentWidthHint")}
-        </Text>
-      </View>
+    <SettingsRow
+      label={t("settings.appearance.layout.contentWidth")}
+      hint={
+        typeof value === "number"
+          ? t("settings.appearance.layout.contentWidthCustom", { width: value })
+          : t("settings.appearance.layout.contentWidthHint")
+      }
+    >
       <SegmentedControl<ContentWidthPreset>
         testID="content-width-options"
         value={typeof value === "number" ? null : value}
         onValueChange={onChange}
-        options={[
-          { value: "default", label: t("settings.appearance.layout.contentWidthDefault") },
-          { value: "wide", label: t("settings.appearance.layout.contentWidthWide") },
-          { value: "full", label: t("settings.appearance.layout.contentWidthFull") },
-        ]}
+        options={options}
       />
-    </View>
+    </SettingsRow>
   );
 }
 
@@ -310,15 +300,10 @@ function SyntaxRow({ value, onChange }: SyntaxRowProps) {
   const { t } = useTranslation();
   const selectedLabel = syntaxLabelForId(value);
   return (
-    <View style={settingsStyles.row}>
-      <View style={settingsStyles.rowContent}>
-        <Text style={settingsStyles.rowTitle}>
-          {t("settings.appearance.syntax.highlightTheme")}
-        </Text>
-        <Text style={settingsStyles.rowHint}>
-          {t("settings.appearance.syntax.highlightThemeHint")}
-        </Text>
-      </View>
+    <SettingsRow
+      label={t("settings.appearance.syntax.highlightTheme")}
+      hint={t("settings.appearance.syntax.highlightThemeHint")}
+    >
       <DropdownMenu>
         <DropdownTrigger
           accessibilityLabel={t("settings.appearance.syntax.highlightThemeAccessibility", {
@@ -338,7 +323,7 @@ function SyntaxRow({ value, onChange }: SyntaxRowProps) {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-    </View>
+    </SettingsRow>
   );
 }
 
@@ -530,7 +515,7 @@ export function AppearanceSection() {
         </View>
       </SettingsSection>
       <SettingsSection title={t("settings.appearance.fonts.title")}>
-        <View style={settingsStyles.card}>
+        <SettingsCard>
           {showInterfaceFontFamilyRow ? (
             <FontFamilyRow
               title={t("settings.appearance.fonts.interfaceFont")}
@@ -539,7 +524,6 @@ export function AppearanceSection() {
               defaultFamily={uiDefaultFamily}
               value={settings.uiFontFamily}
               draft={uiFontDraft}
-              withBorder={false}
               onChangeDraft={setUiFontDraft}
               onCommit={commitUiFontFamily}
             />
@@ -549,7 +533,6 @@ export function AppearanceSection() {
             hint={t("settings.appearance.fonts.interfaceSizeHint")}
             accessibilityLabel={t("settings.appearance.fonts.interfaceSizeAccessibility")}
             draft={uiBaseSizeDraft}
-            withBorder={showInterfaceFontFamilyRow}
             onChangeDraft={handleUiBaseSizeChange}
             onCommit={commitUiBaseSize}
           />
@@ -577,7 +560,6 @@ export function AppearanceSection() {
             defaultFamily={monoDefaultFamily}
             value={settings.monoFontFamily}
             draft={monoFontDraft}
-            withBorder
             requireMonospace
             onChangeDraft={setMonoFontDraft}
             onCommit={commitMonoFontFamily}
@@ -590,65 +572,50 @@ export function AppearanceSection() {
             onChangeDraft={handleCodeSizeChange}
             onCommit={commitCodeSize}
           />
-          <View style={[settingsStyles.row, settingsStyles.rowBorder]}>
-            <View style={settingsStyles.rowContent}>
-              <Text style={settingsStyles.rowTitle}>
-                {t("settings.appearance.fonts.wrapLines")}
-              </Text>
-              <Text style={settingsStyles.rowHint}>
-                {t("settings.appearance.fonts.wrapLinesHint")}
-              </Text>
-            </View>
+          <SettingsRow
+            label={t("settings.appearance.fonts.wrapLines")}
+            hint={t("settings.appearance.fonts.wrapLinesHint")}
+          >
             <Switch
               value={wrapLines}
               onValueChange={setWrapLines}
               accessibilityLabel={t("settings.appearance.fonts.wrapLines")}
               testID="wrap-lines-toggle"
             />
-          </View>
-        </View>
+          </SettingsRow>
+        </SettingsCard>
       </SettingsSection>
       <SettingsSection title={t("settings.appearance.layout.title")}>
-        <View style={settingsStyles.card}>
+        <SettingsCard>
           <ContentWidthRow value={settings.contentWidth} onChange={handleContentWidthChange} />
-          <View style={[settingsStyles.row, settingsStyles.rowBorder]}>
-            <View style={settingsStyles.rowContent}>
-              <Text style={settingsStyles.rowTitle}>
-                {t("settings.appearance.layout.separatorLines")}
-              </Text>
-              <Text style={settingsStyles.rowHint}>
-                {t("settings.appearance.layout.separatorLinesHint")}
-              </Text>
-            </View>
+          <SettingsRow
+            label={t("settings.appearance.layout.separatorLines")}
+            hint={t("settings.appearance.layout.separatorLinesHint")}
+          >
             <Switch
               value={settings.separatorLines}
               onValueChange={handleSeparatorLinesChange}
               accessibilityLabel={t("settings.appearance.layout.separatorLines")}
               testID="separator-lines-toggle"
             />
-          </View>
-          <View style={[settingsStyles.row, settingsStyles.rowBorder]}>
-            <View style={settingsStyles.rowContent}>
-              <Text style={settingsStyles.rowTitle}>
-                {t("settings.appearance.layout.workspaceHeaderProjectIcon")}
-              </Text>
-              <Text style={settingsStyles.rowHint}>
-                {t("settings.appearance.layout.workspaceHeaderProjectIconHint")}
-              </Text>
-            </View>
+          </SettingsRow>
+          <SettingsRow
+            label={t("settings.appearance.layout.workspaceHeaderProjectIcon")}
+            hint={t("settings.appearance.layout.workspaceHeaderProjectIconHint")}
+          >
             <Switch
               value={settings.workspaceHeaderProjectIcon}
               onValueChange={handleWorkspaceHeaderProjectIconChange}
               accessibilityLabel={t("settings.appearance.layout.workspaceHeaderProjectIcon")}
               testID="workspace-header-project-icon-toggle"
             />
-          </View>
-        </View>
+          </SettingsRow>
+        </SettingsCard>
       </SettingsSection>
       <SettingsSection title={t("settings.appearance.syntax.title")}>
-        <View style={settingsStyles.card}>
+        <SettingsCard>
           <SyntaxRow value={settings.syntaxTheme} onChange={handleSyntaxThemeChange} />
-        </View>
+        </SettingsCard>
         <View style={styles.preview}>
           <AppearancePreview overrides={previewOverrides} />
         </View>
@@ -661,22 +628,8 @@ const styles = StyleSheet.create((theme) => ({
   preview: {
     marginTop: theme.spacing[4],
   },
-  rowWithBorder: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: theme.spacing[4],
-    paddingHorizontal: theme.spacing[4],
-    borderTopWidth: theme.borderWidth[1],
-    borderTopColor: theme.colors.border,
-  },
   themeCard: {
     padding: theme.spacing[3],
-  },
-  fontFamilyFrame: {
-    flexGrow: 1,
-    flexShrink: 1,
-    maxWidth: 280,
   },
   fontFamilyInput: {
     textAlign: "left",
@@ -691,11 +644,6 @@ const styles = StyleSheet.create((theme) => ({
   },
   sizeInput: {
     textAlign: "right",
-  },
-  contentWidthRow: {
-    alignItems: "flex-start",
-    gap: theme.spacing[2],
-    padding: theme.spacing[4],
   },
   // Wide enough for "px", so the "×" field lines up with the size fields above and below it.
   unit: {

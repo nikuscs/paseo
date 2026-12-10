@@ -20,7 +20,13 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { Pressable, Text, View, useWindowDimensions } from "react-native";
+import {
+  Pressable,
+  Text,
+  View,
+  useWindowDimensions,
+  type GestureResponderEvent,
+} from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import AlertCircle from "lucide-react-native/icons/circle-alert";
 import ChevronDown from "lucide-react-native/icons/chevron-down";
@@ -34,6 +40,7 @@ import {
   MenuSeparator,
   MenuSubTrigger,
   useMenuContext,
+  useMenuTrigger,
   type MenuPageDefinition,
 } from "@/components/ui/menu";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
@@ -48,10 +55,10 @@ import {
   iconButtonChromeStyle,
   type IconButtonChromeState,
 } from "@/components/ui/icon-button-chrome";
-import { composerPillStyles } from "@/composer/pill-styles";
+import { Pill, PILL_ICON_SIZE, type PillProps } from "@/components/ui/pill";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useToast } from "@/contexts/toast-context";
-import { useHostRuntimeClient, useHosts } from "@/runtime/host-runtime";
+import { useHosts } from "@/runtime/host-runtime";
 import { density } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
 import { createPluginClientStateSource } from "../client-state/source";
@@ -176,6 +183,53 @@ function ButtonIcon<Context extends PluginButtonTarget>({
           weak type check. */}
       <Icon key={view.entry.key} {...view.props} size={size} color={color} />
     </View>
+  );
+}
+
+function ButtonGlyph<Context extends PluginButtonTarget>({
+  view,
+  icon,
+  size,
+}: {
+  view: ButtonView<Context>;
+  icon: PluginButtonIcon<Context>;
+  size: number;
+}) {
+  const Icon = pluginIconComponent(icon);
+  return (
+    <Icon
+      key={view.entry.key}
+      {...view.props}
+      size={size}
+      color={view.props.theme.colors.foregroundMuted}
+    />
+  );
+}
+
+/** A composer pill that opens its button's menu or popover above it. */
+function ComposerMenuPill({ ref, onPress, disabled, accessibilityState, ...props }: PillProps) {
+  const trigger = useMenuTrigger({ ref, disabled: Boolean(disabled) });
+  const { onPress: toggle } = trigger;
+  const handlePress = useCallback(
+    (event: GestureResponderEvent) => {
+      onPress?.(event);
+      toggle();
+    },
+    [onPress, toggle],
+  );
+  const state = useMemo(
+    () => ({ ...accessibilityState, expanded: trigger.open }),
+    [accessibilityState, trigger.open],
+  );
+  return (
+    <Pill
+      {...props}
+      {...trigger.webProps}
+      ref={trigger.ref}
+      disabled={disabled}
+      accessibilityState={state}
+      onPress={handlePress}
+    />
   );
 }
 
@@ -371,20 +425,13 @@ function ButtonControl<Context extends PluginButtonTarget>({
   const buttonStyle = useCallback(
     ({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => {
       if (footer) return [styles.footerButton, disabled && styles.disabled];
-      if (composer)
-        return [
-          composerPillStyles.body,
-          styles.button,
-          (hovered || pressed || entry.open) && styles.active,
-          disabled && styles.disabled,
-        ];
       return headerButtonStyle(
         props.layout.compact,
         { hovered, pressed, open: entry.open },
         disabled,
       );
     },
-    [composer, disabled, entry.open, footer, props.layout.compact],
+    [disabled, entry.open, footer, props.layout.compact],
   );
   const renderContents = ({ hovered, pressed }: { hovered?: boolean; pressed: boolean }) => (
     <>
@@ -401,7 +448,7 @@ function ButtonControl<Context extends PluginButtonTarget>({
         />
       )}
       {label ? (
-        <Text numberOfLines={1} style={composer ? styles.composerLabel : styles.label}>
+        <Text numberOfLines={1} style={styles.label}>
           {label}
         </Text>
       ) : null}
@@ -416,30 +463,76 @@ function ButtonControl<Context extends PluginButtonTarget>({
     () => ({ busy: entry.pending, disabled }),
     [entry.pending, disabled],
   );
-  const trigger = expanded ? (
-    <MenuTrigger
-      accessibilityRole="button"
-      accessibilityLabel={button.title}
-      accessibilityState={accessibilityState}
-      disabled={disabled}
-      style={buttonStyle}
-      testID={testID}
-    >
-      {renderContents}
-    </MenuTrigger>
-  ) : (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={button.title}
-      accessibilityState={accessibilityState}
-      disabled={disabled}
-      onPress={press}
-      style={buttonStyle}
-      testID={testID}
-    >
-      {renderContents}
-    </Pressable>
+  const mutedColor = props.theme.colors.foregroundMuted;
+  const pillIcon = useMemo(
+    () =>
+      entry.pending ? (
+        <LoadingSpinner size={PILL_ICON_SIZE} color={mutedColor} />
+      ) : (
+        <View
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
+          <ButtonGlyph view={view} icon={button.icon} size={PILL_ICON_SIZE} />
+        </View>
+      ),
+    [button.icon, entry.pending, mutedColor, view],
   );
+  const pillChevron = useMemo(
+    () =>
+      chevron ? (
+        <View testID="plugin-button-chevron">
+          <Chevron size={12} color={mutedColor} />
+        </View>
+      ) : undefined,
+    [Chevron, chevron, mutedColor],
+  );
+  let trigger: ReactElement;
+  if (composer) {
+    const pillProps: PillProps = {
+      accessibilityRole: "button",
+      accessibilityLabel: button.title,
+      accessibilityState,
+      disabled,
+      raised: entry.open,
+      icon: pillIcon,
+      label,
+      trailing: pillChevron,
+      style: styles.composerPill,
+      testID,
+    };
+    trigger = expanded ? (
+      <ComposerMenuPill {...pillProps} />
+    ) : (
+      <Pill {...pillProps} onPress={press} />
+    );
+  } else {
+    trigger = expanded ? (
+      <MenuTrigger
+        accessibilityRole="button"
+        accessibilityLabel={button.title}
+        accessibilityState={accessibilityState}
+        disabled={disabled}
+        style={buttonStyle}
+        testID={testID}
+      >
+        {renderContents}
+      </MenuTrigger>
+    ) : (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={button.title}
+        accessibilityState={accessibilityState}
+        disabled={disabled}
+        onPress={press}
+        style={buttonStyle}
+        testID={testID}
+      >
+        {renderContents}
+      </Pressable>
+    );
+  }
   const pages = useMemo(
     () =>
       buttonPages(entry.key, button.behavior, ROOT_PATH, (behavior, path) => (
@@ -501,7 +594,6 @@ function BrokenButton({
 function createButtonView<Context extends PluginButtonTarget>({
   entry,
   store,
-  client,
   toast,
   compact,
   hostLabel,
@@ -511,13 +603,11 @@ function createButtonView<Context extends PluginButtonTarget>({
   entry: RegisteredPluginButton<Context>;
   store: PluginButtonRegistry<Context>;
   context?: Context;
-  client: ReturnType<typeof useHostRuntimeClient>;
   toast: ReturnType<typeof useToast>;
   compact: boolean;
   hostLabel: string;
   theme: PluginTheme;
-}): ButtonView<Context> | null {
-  if (!client) return null;
+}): ButtonView<Context> {
   return {
     entry,
     store,
@@ -558,18 +648,16 @@ function PluginButtonHost<Context extends PluginButtonTarget>({
   testID?: string;
 }) {
   const theme = usePluginTheme();
-  const client = useHostRuntimeClient(entry.installation.serverId);
   const toast = useToast();
   const hostLabel = useHostLabel(entry.installation.serverId);
   const view = useMemo(
-    () => createButtonView({ entry, store, client, toast, compact, hostLabel, theme }),
-    [entry, store, client, toast, compact, hostLabel, theme],
+    () => createButtonView({ entry, store, toast, compact, hostLabel, theme }),
+    [entry, store, toast, compact, hostLabel, theme],
   );
   const renderError = useCallback(
     (error: string) => <BrokenButton title={entry.button.title} error={error} compact={compact} />,
     [entry.button.title, compact],
   );
-  if (!view) return null;
   return (
     <SurfaceErrorBoundary
       installation={entry.installation}
@@ -591,15 +679,14 @@ function useMenuButtonView<Context extends PluginButtonTarget>(
   entry: RegisteredPluginButton<Context>,
   store: PluginButtonRegistry<Context>,
   context: Context | undefined,
-): ButtonView<Context> | null {
+): ButtonView<Context> {
   const theme = usePluginTheme();
-  const client = useHostRuntimeClient(entry.installation.serverId);
   const toast = useToast();
   const compact = useIsCompactFormFactor();
   const hostLabel = useHostLabel(entry.installation.serverId);
   return useMemo(
-    () => createButtonView({ entry, store, context, client, toast, compact, hostLabel, theme }),
-    [entry, store, context, client, toast, compact, hostLabel, theme],
+    () => createButtonView({ entry, store, context, toast, compact, hostLabel, theme }),
+    [entry, store, context, toast, compact, hostLabel, theme],
   );
 }
 
@@ -615,7 +702,6 @@ function MenuButtonRow<Context extends PluginButtonTarget>({
   testID?: string;
 }) {
   const view = useMenuButtonView(entry, store, context);
-  if (!view) return null;
   const { button } = entry;
   return (
     <SurfaceErrorBoundary installation={entry.installation} Surface={button.icon}>
@@ -649,7 +735,6 @@ function MenuButtonPage<Context extends PluginButtonTarget>({
   path: readonly string[];
 }) {
   const view = useMenuButtonView(entry, store, context);
-  if (!view) return null;
   return <ButtonSurfaceBody view={view} behavior={behavior} path={path} />;
 }
 
@@ -785,7 +870,10 @@ export function PluginHeaderButtons({
     <View
       accessibilityRole="toolbar"
       accessibilityLabel={t("workspace.header.actions.workspaceActions")}
-      style={styles.headerButtons}
+      style={[
+        styles.headerButtons,
+        compact ? styles.headerButtonsCompact : styles.headerButtonsWide,
+      ]}
     >
       {visible.map((entry) => (
         <WithPluginTheme key={entry.key}>
@@ -876,7 +964,12 @@ const styles = StyleSheet.create((theme) => ({
   headerButtons: {
     flexDirection: "row",
     alignItems: "center",
-    gap: { xs: theme.spacing[1], md: theme.spacing[2] },
+  },
+  headerButtonsCompact: {
+    gap: theme.spacing[1],
+  },
+  headerButtonsWide: {
+    gap: theme.spacing[2],
   },
   headerButton: {
     height: HEADER_CONTROL_HEIGHT,
@@ -903,11 +996,7 @@ const styles = StyleSheet.create((theme) => ({
   active: { backgroundColor: theme.colors.surface2 },
   disabled: { opacity: theme.opacity[50] },
   tooltipLabel: { fontSize: theme.fontSize.sm, color: theme.colors.foreground },
-  composerLabel: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.foregroundMuted,
-    flexShrink: 1,
-  },
+  composerPill: { maxWidth: 160 },
   label: { fontSize: theme.fontSize.sm, color: theme.colors.foregroundMuted, flexShrink: 1 },
   iconBox: (size: number) => ({
     width: size,

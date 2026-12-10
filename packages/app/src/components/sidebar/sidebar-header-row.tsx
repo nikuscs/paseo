@@ -8,7 +8,11 @@ import {
 } from "react";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
-import { HEADER_INNER_HEIGHT, HEADER_INNER_HEIGHT_MOBILE } from "@/constants/layout";
+import {
+  HEADER_INNER_HEIGHT,
+  HEADER_INNER_HEIGHT_MOBILE,
+  useIsCompactFormFactor,
+} from "@/constants/layout";
 import { DensityIcon } from "@/components/ui/density-icon";
 import { SidebarFooterIconHighlight } from "@/components/sidebar/sidebar-footer-icon-highlight";
 import { PressHighlight } from "@/components/ui/press-highlight";
@@ -18,7 +22,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useSidebarRowDensity } from "@/components/sidebar/display-preferences/model";
 import type { SidebarRowDensity } from "@/components/sidebar/display-preferences/row-density";
 import { sidebarRowMetrics } from "@/components/sidebar/sidebar-row-metrics";
-import { density, densityIconBox } from "@/styles/density";
+import {
+  SIDEBAR_ITEM_HIT_SLOP,
+  SIDEBAR_ONE_LINE_ROW_HEIGHT,
+} from "@/components/sidebar/sidebar-metrics";
+import { density, densityIconBox, type DensityIconSizes } from "@/styles/density";
 import type { ShortcutKey } from "@/utils/format-shortcut";
 
 type SidebarHeaderRowVariant = "header" | "compact" | "inline" | "icon";
@@ -130,11 +138,12 @@ function SidebarHeaderLabelRow({
   trailing,
   rowRef,
 }: SidebarHeaderRowProps) {
+  const isCompact = useIsCompactFormFactor();
   const [isHovered, setIsHovered] = useState(false);
   const handlePointerEnter = useCallback(() => setIsHovered(true), []);
   const handlePointerLeave = useCallback(() => setIsHovered(false), []);
   const isHighlighted = isHovered || isActive;
-  const iconSize = variant === "header" ? "md" : "sm";
+  const iconSize = ROW_ICON_SIZES[variant];
   const rowDensity = useSidebarRowDensity();
 
   let right = trailing ?? null;
@@ -161,12 +170,13 @@ function SidebarHeaderLabelRow({
   );
 
   return (
-    <View ref={rowRef} collapsable={false} style={getContainerStyle(variant)}>
+    <View ref={rowRef} collapsable={false} style={getContainerStyle(variant, isCompact)}>
       <PressRow
         style={[styles.row, isHighlighted && styles.rowHighlighted]}
         onPointerEnter={handlePointerEnter}
         onPointerLeave={handlePointerLeave}
         onPress={onPress}
+        hitSlop={SIDEBAR_ITEM_HIT_SLOP}
         pressTestID={testID}
         nativeID={nativeID}
         accessible
@@ -202,7 +212,7 @@ export function SidebarRowLabel({
 }: {
   icon: SidebarRowIcon | null;
   label: string;
-  iconSize?: "sm" | "md";
+  iconSize?: DensityIconSizes;
   isHighlighted: boolean;
 }) {
   return (
@@ -214,7 +224,7 @@ export function SidebarRowLabel({
           color={isHighlighted ? "foreground" : "foregroundMuted"}
         />
       ) : (
-        <View style={iconSize === "md" ? styles.iconSpacer : styles.iconSpacerCompact} />
+        <View style={styles.iconSpacer(iconSize)} />
       )}
       <Text style={[styles.label, isHighlighted && styles.labelHighlighted]}>{label}</Text>
     </>
@@ -223,17 +233,32 @@ export function SidebarRowLabel({
 
 const SELECTED_STATE = { selected: true } as const;
 
+/**
+ * Touch-sized, every row's icon is `md`, so it fills the avatar rail and the label starts on the
+ * titles' rail. Compact header rows also keep `md` (`16pt`) on pointer so plugin labels land on the
+ * same title rail (`x=40`) as workspace rows.
+ */
+const ROW_ICON_SIZES: Record<SidebarHeaderRowVariant, DensityIconSizes> = {
+  header: "md",
+  compact: "md",
+  inline: { touch: "md", pointer: "sm" },
+  // The "icon" variant draws its own `md` glyph; the label row never renders it.
+  icon: "md",
+};
+
 const styles = StyleSheet.create((theme) => ({
   container: {
-    height: {
-      xs: HEADER_INNER_HEIGHT_MOBILE,
-      md: HEADER_INNER_HEIGHT,
-    },
     paddingHorizontal: theme.spacing[2],
     justifyContent: "center",
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
     userSelect: "none",
+  },
+  containerHeightCompact: {
+    height: HEADER_INNER_HEIGHT_MOBILE,
+  },
+  containerHeightWide: {
+    height: HEADER_INNER_HEIGHT,
   },
   containerCompact: {
     paddingHorizontal: theme.spacing[2],
@@ -267,9 +292,9 @@ const styles = StyleSheet.create((theme) => ({
     flexDirection: "row",
     alignItems: "center",
     gap: theme.spacing[2],
-    // Same row geometry as the settings sidebar items, and the row's height. Shorter than the
-    // header strip so the hover highlight clears the strip's bottom separator.
-    minHeight: density.tightRowHeight,
+    // A sidebar list's one-line row, and the row's height. Shorter than the header strip, so the
+    // hover highlight clears the strip's bottom separator.
+    minHeight: SIDEBAR_ONE_LINE_ROW_HEIGHT,
     paddingVertical: theme.spacing[1],
     // Match the project rows' inner padding so the icons align on one vertical
     // edge with the list below.
@@ -281,8 +306,10 @@ const styles = StyleSheet.create((theme) => ({
     const { minHeight, paddingVertical } = sidebarRowMetrics(theme, rowDensity).row;
     return { minHeight, paddingVertical };
   },
-  iconSpacer: { width: densityIconBox("md"), height: densityIconBox("md") },
-  iconSpacerCompact: { width: densityIconBox("sm"), height: densityIconBox("sm") },
+  iconSpacer: (size: DensityIconSizes) => ({
+    width: densityIconBox(size),
+    height: densityIconBox(size),
+  }),
   label: {
     flexShrink: 1,
     fontSize: theme.fontSize.base,
@@ -315,10 +342,13 @@ const styles = StyleSheet.create((theme) => ({
   },
 }));
 
-function getContainerStyle(variant: SidebarHeaderRowVariant) {
+function getContainerStyle(variant: SidebarHeaderRowVariant, isCompact: boolean) {
   switch (variant) {
     case "header":
-      return styles.container;
+      return [
+        styles.container,
+        isCompact ? styles.containerHeightCompact : styles.containerHeightWide,
+      ];
     case "compact":
       return styles.containerCompact;
     case "inline":

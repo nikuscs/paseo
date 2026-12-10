@@ -1,6 +1,6 @@
 import { SidebarViewPicker } from "@/plugins/sidebar-view";
 import { useCallback, useMemo, type ComponentType, type ReactElement } from "react";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type { LucideIcon } from "lucide-react-native";
@@ -23,7 +23,7 @@ import { Shortcut } from "@/components/ui/shortcut";
 import { Switch } from "@/components/ui/switch";
 import { useAppSettings } from "@/hooks/use-settings";
 import { useShortcutKeys } from "@/keyboard";
-import { SettingsSection } from "@/components/settings/headings/settings-section";
+import { SettingsCard, SettingsRow, SettingsSection } from "@/components/settings";
 import {
   builtinSidebarNavLabelKey,
   builtinSidebarNavShortcutAction,
@@ -37,7 +37,6 @@ import {
 } from "@/sidebar-nav/model";
 import { pluginIconComponent, serializablePluginIcon } from "@/plugins/icons";
 import { useSidebarFooterIcons, useSidebarNavItems } from "@/sidebar-nav/use-sidebar-nav-items";
-import { settingsStyles } from "@/styles/settings";
 import { ICON_SIZE, type Theme } from "@/styles/theme";
 
 const mutedColorMapping = (theme: Theme) => ({ color: theme.colors.foregroundMuted });
@@ -86,12 +85,6 @@ function navItemLabel(t: TFunction, item: SidebarNavItem): string {
   return item.kind === "builtin" ? t(builtinSidebarNavLabelKey(item.id)) : item.group.title;
 }
 
-/** Own component so the row can stay hook-free about which items have a shortcut. */
-function NavItemShortcut({ action }: { action: string | null }): ReactElement | null {
-  const chord = useShortcutKeys(action);
-  return chord ? <Shortcut chord={chord} /> : null;
-}
-
 interface SidebarListRowItem {
   key: string;
   visible: boolean;
@@ -120,6 +113,7 @@ function SidebarNavRow({
 }: SidebarNavRowProps): ReactElement {
   const { t } = useTranslation();
   const { label } = item;
+  const chord = useShortcutKeys(item.shortcutAction);
 
   const handleMoveUp = useCallback(() => onMove(item.key, "up"), [item.key, onMove]);
   const handleMoveDown = useCallback(() => onMove(item.key, "down"), [item.key, onMove]);
@@ -128,20 +122,22 @@ function SidebarNavRow({
     [item.key, onSetVisible],
   );
 
-  const rowStyle = useMemo(
-    () => [settingsStyles.row, isFirst ? null : settingsStyles.rowBorder, styles.row],
-    [isFirst],
+  const leading = useMemo(
+    () => <ThemedNavIcon Icon={item.Icon} uniProps={mutedColorMapping} />,
+    [item.Icon],
+  );
+  const shortcutAccessory = useMemo(
+    () => (chord ? <Shortcut chord={chord} /> : undefined),
+    [chord],
   );
 
   return (
-    <View style={rowStyle} testID={`sidebar-nav-item-${item.key}`}>
-      <View style={styles.rowMain}>
-        <ThemedNavIcon Icon={item.Icon} uniProps={mutedColorMapping} />
-        <Text style={settingsStyles.rowTitle} numberOfLines={1}>
-          {label}
-        </Text>
-        <NavItemShortcut action={item.shortcutAction} />
-      </View>
+    <SettingsRow
+      leading={leading}
+      label={label}
+      labelAccessory={shortcutAccessory}
+      testID={`sidebar-nav-item-${item.key}`}
+    >
       <View style={styles.rowActions}>
         {isMovable ? (
           <>
@@ -170,7 +166,7 @@ function SidebarNavRow({
           testID={`sidebar-nav-toggle-${item.key}`}
         />
       </View>
-    </View>
+    </SettingsRow>
   );
 }
 
@@ -209,7 +205,7 @@ function SidebarItemsCard({ section }: { section: SidebarSection }): ReactElemen
       testID={`sidebar-nav-section-${section}`}
     >
       {section === "header" ? <SidebarNavCompactCard /> : null}
-      <View style={settingsStyles.card}>
+      <SettingsCard>
         {rows.map((item, index) => (
           <SidebarNavRow
             key={item.key}
@@ -220,7 +216,7 @@ function SidebarItemsCard({ section }: { section: SidebarSection }): ReactElemen
             onSetVisible={setVisible}
           />
         ))}
-      </View>
+      </SettingsCard>
     </SettingsSection>
   );
 }
@@ -236,23 +232,20 @@ function SidebarNavCompactCard(): ReactElement {
     [updateSettings],
   );
   return (
-    <View style={[settingsStyles.card, styles.compactCard]}>
-      <View style={settingsStyles.row}>
-        <View style={settingsStyles.rowContent}>
-          <Text style={settingsStyles.rowTitle}>
-            {t("settings.appearance.sidebar.header.compact")}
-          </Text>
-          <Text style={settingsStyles.rowHint}>
-            {t("settings.appearance.sidebar.header.compactHint")}
-          </Text>
-        </View>
-        <Switch
-          value={settings.sidebarNavCompact}
-          onValueChange={handleChange}
-          accessibilityLabel={t("settings.appearance.sidebar.header.compact")}
-          testID="sidebar-nav-compact-toggle"
-        />
-      </View>
+    <View style={styles.compactCard}>
+      <SettingsCard>
+        <SettingsRow
+          label={t("settings.appearance.sidebar.header.compact")}
+          hint={t("settings.appearance.sidebar.header.compactHint")}
+        >
+          <Switch
+            value={settings.sidebarNavCompact}
+            onValueChange={handleChange}
+            accessibilityLabel={t("settings.appearance.sidebar.header.compact")}
+            testID="sidebar-nav-compact-toggle"
+          />
+        </SettingsRow>
+      </SettingsCard>
     </View>
   );
 }
@@ -293,7 +286,7 @@ function SidebarFooterIconsCard(): ReactElement {
       info={t("settings.appearance.sidebar.footerIcons.description")}
       testID="sidebar-nav-section-footer-icons"
     >
-      <View style={settingsStyles.card}>
+      <SettingsCard>
         {rows.map((item, index) => (
           <SidebarNavRow
             key={item.key}
@@ -315,7 +308,7 @@ function SidebarFooterIconsCard(): ReactElement {
             onSetVisible={setVisible}
           />
         ))}
-      </View>
+      </SettingsCard>
     </SettingsSection>
   );
 }
@@ -335,15 +328,6 @@ export function SidebarNavSection(): ReactElement {
 const styles = StyleSheet.create((theme) => ({
   compactCard: {
     marginBottom: theme.spacing[3],
-  },
-  row: {
-    gap: theme.spacing[2],
-  },
-  rowMain: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: theme.spacing[2],
   },
   // As tall as the move buttons, so a pinned row without them matches the rows around it.
   rowActions: {

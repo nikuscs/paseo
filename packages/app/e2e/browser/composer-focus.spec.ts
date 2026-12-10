@@ -248,10 +248,10 @@ async function readSettledFrameBorder(page: Page): Promise<string> {
   });
 }
 
-// `borderAccent` in both themes: the frame keeps its rest border on focus and hover.
+// Soft translucent `border` in both themes: the frame keeps its rest border on focus and hover.
 const FRAME_REST_BORDERS = {
-  dark: "rgb(47, 53, 52)",
-  light: "rgb(236, 236, 241)",
+  dark: "rgba(250, 250, 250, 0.035)",
+  light: "rgba(26, 26, 30, 0.063)",
 } as const;
 
 for (const colorScheme of ["dark", "light"] as const) {
@@ -314,10 +314,15 @@ test.describe("touch screen wide enough for the desktop layout", () => {
     });
     try {
       await openAgentRoute(page, agent);
-      await composerLocator(page).fill("Keep this draft through resize");
+      await composerLocator(page).fill("Keep this draft through remount");
       await expectComposerFocused(page);
-      await resizeComposerViewport(page, "portrait");
-      await expectComposerDraft(page, "Keep this draft through resize");
+      // Crossing 600px keeps WorkspaceCenterColumn mounted in place; navigate away and back via
+      // keyboard shortcut so the inline composer unmounts while focused and then remounts.
+      await page.keyboard.press("ControlOrMeta+Comma");
+      await expect(page).toHaveURL(/\/settings/, { timeout: 15_000 });
+      await page.goBack();
+      await expectComposerVisible(page);
+      await expectComposerDraft(page, "Keep this draft through remount");
       await expectComposerNotFocused(page);
       await composerLocator(page).tap();
       await expectComposerFocused(page);

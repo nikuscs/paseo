@@ -7,7 +7,7 @@ import { CHAT_COLUMN_RAIL_DATASET } from "@/chat-rail";
 import { StatusIcon } from "@/components/status-icon";
 import { Button } from "@/components/ui/button";
 import { COMPOSER_CORNER_RADIUS } from "@/composer/input/toolbar-rails";
-import { FOOTER_HEIGHT } from "@/constants/layout";
+import { FOOTER_HEIGHT, useIsCompactFormFactor } from "@/constants/layout";
 import type { Theme } from "@/styles/theme";
 import { useParentAgent, type ParentAgent } from "./use-parent-agent";
 
@@ -36,11 +36,15 @@ export function ParentAgentCallout({
   parentAgentId: string;
 }): ReactElement {
   const { t } = useTranslation();
+  const isCompact = useIsCompactFormFactor();
   const parent = useParentAgent(serverId, parentAgentId);
 
   return (
     <View style={styles.rail} dataSet={CHAT_COLUMN_RAIL_DATASET}>
-      <View style={styles.callout} testID="parent-agent-callout">
+      <View
+        style={[styles.callout, isCompact ? styles.calloutCompact : styles.calloutWide]}
+        testID="parent-agent-callout"
+      >
         <StatusIcon statusBucket={parent.statusBucket} size={ICON_SIZE} backdrop="surface1">
           <ThemedParentIcon icon={parent.icon} size={ICON_SIZE} uniProps={foregroundColorMapping} />
         </StatusIcon>
@@ -80,7 +84,12 @@ const styles = StyleSheet.create((theme) => ({
     borderColor: theme.colors.borderAccent,
     borderRadius: COMPOSER_CORNER_RADIUS,
     padding: theme.spacing[3],
-    paddingRight: { xs: theme.spacing[3], md: theme.spacing[4] },
+  },
+  calloutCompact: {
+    paddingRight: theme.spacing[3],
+  },
+  calloutWide: {
+    paddingRight: theme.spacing[4],
   },
   // Shrinks before the button does, so Open parent never wraps or leaves the row.
   title: {

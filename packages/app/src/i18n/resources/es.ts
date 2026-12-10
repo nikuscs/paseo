@@ -99,6 +99,7 @@ export const es: TranslationResources = {
       workspacePlaceholder: "Buscar espacios de trabajo...",
       actionPlaceholder: "Buscar acciones...",
       searchingFiles: "Buscando archivos...",
+      clearSearch: "Borrar búsqueda",
       noMatches: "No hay coincidencias",
       actions: "Comportamiento",
       agent: "Agente",
@@ -1478,6 +1479,9 @@ export const es: TranslationResources = {
     pinned: {
       title: "Anclados",
     },
+    plugins: {
+      title: "Plugins",
+    },
     host: {
       noHost: "Sin anfitrión",
       switchTitle: "Cambiar de anfitrión",
@@ -1489,6 +1493,7 @@ export const es: TranslationResources = {
       hosts: "Hosts",
       settings: "Ajustes",
       closeSidebar: "Cerrar barra lateral",
+      more: "Más",
       moreActions: "Más acciones",
     },
     footer: {
@@ -3289,6 +3294,16 @@ export const es: TranslationResources = {
           title: "Iconos del pie",
           description:
             "Elige qué iconos aparecen en la fila inferior de la barra lateral y en qué orden. Ayuda y soporte se queda en el extremo derecho y Ajustes siempre se muestra",
+        },
+        listTop: {
+          title: "Arriba de la lista",
+          description: "Desactivado, Uso pasa al menú Más",
+        },
+        plugins: {
+          title: "Plugins",
+        },
+        more: {
+          title: "Menú Más",
         },
         moveUp: "Mover hacia arriba",
         moveDown: "Mover hacia abajo",

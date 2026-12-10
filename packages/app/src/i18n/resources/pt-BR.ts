@@ -99,6 +99,7 @@ export const ptBR: TranslationResources = {
       workspacePlaceholder: "Pesquisar espaços de trabalho...",
       actionPlaceholder: "Pesquisar ações...",
       searchingFiles: "Pesquisando arquivos...",
+      clearSearch: "Limpar pesquisa",
       noMatches: "Nenhuma correspondência",
       actions: "Ações",
       agent: "Agente",
@@ -1468,6 +1469,9 @@ export const ptBR: TranslationResources = {
     pinned: {
       title: "Fixados",
     },
+    plugins: {
+      title: "Plugins",
+    },
     host: {
       noHost: "Nenhum host",
       switchTitle: "Trocar host",
@@ -1479,6 +1483,7 @@ export const ptBR: TranslationResources = {
       hosts: "Hosts",
       settings: "Configurações",
       closeSidebar: "Fechar barra lateral",
+      more: "Mais",
       moreActions: "Mais ações",
     },
     footer: {
@@ -3269,6 +3274,16 @@ export const ptBR: TranslationResources = {
           title: "Ícones do rodapé",
           description:
             "Escolha quais ícones aparecem na linha inferior da barra lateral e em que ordem. Ajuda e suporte fica na ponta direita e Configurações sempre aparece",
+        },
+        listTop: {
+          title: "Topo da lista",
+          description: "Desativado, Uso vai para o menu Mais",
+        },
+        plugins: {
+          title: "Plugins",
+        },
+        more: {
+          title: "Menu Mais",
         },
         moveUp: "Mover para cima",
         moveDown: "Mover para baixo",

@@ -42,6 +42,7 @@ interface CompactHeaderProps {
   loading?: boolean;
   /** Icon actions inherit the island chrome through the shared button primitives. */
   actions?: ReactNode;
+  testID?: string;
 }
 
 /**
@@ -62,6 +63,7 @@ export function CompactHeader({
   subtitle,
   loading = false,
   actions,
+  testID,
 }: CompactHeaderProps) {
   const insets = useSafeAreaInsets();
   const inTopBand = useTopBand() !== null;
@@ -82,7 +84,7 @@ export function CompactHeader({
     <IconButtonChromeProvider value="header-island">
       <TitlebarDragSurface style={styles.chromeContainer}>
         <WindowChromeSafeArea placement="inline">
-          <View style={rootStyle}>
+          <View style={rootStyle} testID={testID}>
             <View
               style={[
                 usesTitlebarHeight ? styles.titlebarRow : styles.row,
@@ -154,11 +156,7 @@ function BackButton({ onBack }: { onBack?: () => void }) {
       accessibilityRole="button"
       accessibilityLabel={t("common.actions.back")}
     >
-      <ThemedArrowLeft
-        size={iconButtonChromeGlyphSize("large")}
-        strokeWidth={1.5}
-        uniProps={mutedIconColorMapping}
-      />
+      <ThemedArrowLeft size={iconButtonChromeGlyphSize("large")} uniProps={mutedIconColorMapping} />
     </HeaderToggleButton>
   );
 }

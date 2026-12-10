@@ -242,7 +242,11 @@ export function WorkspaceHeaderProjectRow({
   return (
     <View style={styles.row}>
       {showProject ? (
-        <Text testID="workspace-header-subtitle" style={styles.project} numberOfLines={1}>
+        <Text
+          testID="workspace-header-subtitle"
+          style={[styles.project, isCompact ? styles.projectCompact : styles.projectWide]}
+          numberOfLines={1}
+        >
           {subtitle}
         </Text>
       ) : null}
@@ -275,12 +279,14 @@ const styles = StyleSheet.create((theme) => ({
   },
   project: {
     color: theme.colors.foregroundMuted,
-    fontSize: {
-      xs: theme.fontSize.sm,
-      md: theme.fontSize.base,
-    },
     flexShrink: 1,
     minWidth: 0,
+  },
+  projectCompact: {
+    fontSize: theme.fontSize.sm,
+  },
+  projectWide: {
+    fontSize: theme.fontSize.base,
   },
   separator: {
     color: theme.colors.foregroundExtraMuted,

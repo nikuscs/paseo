@@ -99,6 +99,7 @@ export const fr: TranslationResources = {
       workspacePlaceholder: "Rechercher des espaces de travail…",
       actionPlaceholder: "Rechercher des actions…",
       searchingFiles: "Recherche de fichiers…",
+      clearSearch: "Effacer la recherche",
       noMatches: "Aucun résultat",
       actions: "Actions",
       agent: "Agent",
@@ -1472,6 +1473,9 @@ export const fr: TranslationResources = {
     pinned: {
       title: "Épinglés",
     },
+    plugins: {
+      title: "Plugins",
+    },
     host: {
       noHost: "Aucun hôte",
       switchTitle: "Changer d’hôte",
@@ -1483,6 +1487,7 @@ export const fr: TranslationResources = {
       hosts: "Hôtes",
       settings: "Paramètres",
       closeSidebar: "Fermer la barre latérale",
+      more: "Plus",
       moreActions: "Plus d’actions",
     },
     footer: {
@@ -3291,6 +3296,16 @@ export const fr: TranslationResources = {
           title: "Icônes du pied de page",
           description:
             "Choisissez les icônes affichées dans la rangée du bas de la barre latérale et leur ordre. « Aide et assistance » reste à l’extrémité droite et « Paramètres » reste toujours visible",
+        },
+        listTop: {
+          title: "Haut de la liste",
+          description: "Désactivé, Utilisation passe dans le menu Plus",
+        },
+        plugins: {
+          title: "Plugins",
+        },
+        more: {
+          title: "Menu Plus",
         },
         moveUp: "Monter",
         moveDown: "Descendre",

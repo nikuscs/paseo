@@ -20,6 +20,7 @@ interface ScreenHeaderProps {
   leftStyle?: StyleProp<ViewStyle>;
   rightStyle?: StyleProp<ViewStyle>;
   borderless?: boolean;
+  testID?: string;
   onRowLayout?: (event: LayoutChangeEvent) => void;
 }
 
@@ -33,6 +34,7 @@ export function ScreenHeader({
   leftStyle,
   rightStyle,
   borderless,
+  testID = "composer-dock-header",
   onRowLayout,
 }: ScreenHeaderProps) {
   const { theme } = useUnistyles();
@@ -50,16 +52,17 @@ export function ScreenHeader({
   const rowStyle = useMemo(
     () => [
       styles.row,
+      isMobile ? styles.rowCompact : styles.rowWide,
       borderless && styles.borderless,
       !separatorLines && hiddenSeparatorStyles.bottom,
     ],
-    [borderless, separatorLines],
+    [borderless, isMobile, separatorLines],
   );
   const leftCombinedStyle = useMemo(() => [styles.left, leftStyle], [leftStyle]);
   const rightCombinedStyle = useMemo(() => [styles.right, rightStyle], [rightStyle]);
 
   return (
-    <ComposerDockBackground style={styles.header} testID="composer-dock-header">
+    <ComposerDockBackground style={styles.header} testID={testID}>
       <View style={innerStyle}>
         <TitlebarDragSurface style={styles.dragSurface}>
           <WindowChromeSafeArea
@@ -87,16 +90,18 @@ const styles = StyleSheet.create((theme) => ({
   },
   row: {
     position: "relative",
-    height: {
-      xs: HEADER_INNER_HEIGHT_MOBILE,
-      md: HEADER_INNER_HEIGHT,
-    },
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
     borderBottomWidth: theme.borderWidth[1],
     borderBottomColor: theme.colors.border,
     userSelect: "none",
+  },
+  rowCompact: {
+    height: HEADER_INNER_HEIGHT_MOBILE,
+  },
+  rowWide: {
+    height: HEADER_INNER_HEIGHT,
   },
   left: {
     flex: 1,

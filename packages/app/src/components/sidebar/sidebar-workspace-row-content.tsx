@@ -36,6 +36,7 @@ import type { SidebarRowDensity } from "@/components/sidebar/display-preferences
 import { sidebarRowMetrics } from "@/components/sidebar/sidebar-row-metrics";
 import { WorkspaceHeartbeatCount } from "@/components/sidebar/workspace-heartbeat-count";
 import { WorkspaceWaitingCount } from "@/components/sidebar/workspace-waiting-count";
+import { SIDEBAR_ROW_TITLE_LINE } from "@/components/sidebar/sidebar-metrics";
 import { densityIconBox } from "@/styles/density";
 import type { Theme } from "@/styles/theme";
 import type { SidebarStateBucket } from "@/utils/sidebar-agent-state";
@@ -761,7 +762,7 @@ export function SidebarWorkspaceTrailingActionOverlay({
 }
 
 // The status dot centres on the title's first line, so both share its line height.
-const TITLE_LINE_HEIGHT = 20;
+const TITLE_LINE_HEIGHT = SIDEBAR_ROW_TITLE_LINE;
 
 const styles = StyleSheet.create((theme) => ({
   workspaceRowContent: {

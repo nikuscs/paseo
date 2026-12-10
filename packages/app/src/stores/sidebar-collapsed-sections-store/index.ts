@@ -14,6 +14,7 @@ import {
   setProjectCollapsed,
   toggleArchivedExpanded,
   togglePinnedCollapsed,
+  togglePluginsCollapsed,
   // Disabled locally: collapsing the Workspaces section is hidden in WorkspacesSectionHeader.
   // toggleWorkspacesCollapsed,
   toggleProjectCollapsed,
@@ -28,6 +29,7 @@ interface SidebarCollapsedSectionsState extends CollapsedProjectsState {
   collapseAllSections: (sections: SidebarSectionKeys) => void;
   expandAllSections: (collapsedByDefaultGroupKeys?: readonly string[]) => void;
   toggleWorkspacesCollapsed: () => void;
+  togglePluginsCollapsed: () => void;
   toggleArchivedExpanded: () => void;
 }
 
@@ -38,6 +40,7 @@ export const useSidebarCollapsedSectionsStore = create<SidebarCollapsedSectionsS
       collapsedWorkspaceGroupKeys: new Set(),
       collapsedPinned: false,
       collapsedWorkspaces: false,
+      collapsedPlugins: false,
       expandedArchived: false,
       toggleProjectCollapsed: (projectKey) =>
         set((state) => toggleProjectCollapsed(state, projectKey)),
@@ -52,6 +55,7 @@ export const useSidebarCollapsedSectionsStore = create<SidebarCollapsedSectionsS
       // Disabled locally: keep Workspaces permanently expanded (see WorkspacesSectionHeader).
       // toggleWorkspacesCollapsed: () => set((state) => toggleWorkspacesCollapsed(state)),
       toggleWorkspacesCollapsed: () => undefined,
+      togglePluginsCollapsed: () => set((state) => togglePluginsCollapsed(state)),
       toggleArchivedExpanded: () => set((state) => toggleArchivedExpanded(state)),
     }),
     {

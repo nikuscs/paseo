@@ -22,6 +22,7 @@ import {
 } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import { density } from "@/styles/density";
+import { resolveLayoutValue } from "@/components/ui/control-geometry";
 import { useIsCompactFormFactor, WORKSPACE_SECONDARY_HEADER_HEIGHT } from "@/constants/layout";
 import { SidebarHeaderRow } from "@/components/sidebar/sidebar-header-row";
 import { useAppSettings } from "@/hooks/use-settings";
@@ -156,12 +157,8 @@ function CompactSearchSlot() {
   );
 }
 
-const SidebarNewWorkspaceRow = memo(function SidebarNewWorkspaceRow({
-  onBeforeNavigate,
-  variant = "compact",
-}: SidebarNavRowProps) {
-  const { t } = useTranslation();
-  const shortcutKeys = useShortcutKeys(builtinSidebarNavShortcutAction("new-workspace"));
+/** Opens New workspace, in the active workspace's project when its host can make another one. */
+export function useOpenNewWorkspace(onBeforeNavigate?: () => void): () => void {
   const activeWorkspaceSelection = useActiveWorkspaceSelection();
   const activeWorkspaceServerId = activeWorkspaceSelection?.serverId ?? null;
   const activeWorkspaceId = activeWorkspaceSelection?.workspaceId ?? null;
@@ -191,6 +188,16 @@ const SidebarNewWorkspaceRow = memo(function SidebarNewWorkspaceRow({
         : buildNewWorkspaceRoute(),
     );
   }, [activeWorkspace, activeWorkspaceServerId, canUseActiveWorkspaceContext, onBeforeNavigate]);
+  return handlePress;
+}
+
+const SidebarNewWorkspaceRow = memo(function SidebarNewWorkspaceRow({
+  onBeforeNavigate,
+  variant = "compact",
+}: SidebarNavRowProps) {
+  const { t } = useTranslation();
+  const shortcutKeys = useShortcutKeys(builtinSidebarNavShortcutAction("new-workspace"));
+  const handlePress = useOpenNewWorkspace(onBeforeNavigate);
 
   return (
     <SidebarHeaderRow
@@ -283,7 +290,10 @@ const styles = StyleSheet.create((theme) => ({
   // A minimum, not a fixed height: icons that wrap onto a second line in a narrow sidebar, or
   // touch-sized buttons taller than the row, grow it instead of being clipped.
   compactFirstRowOnRail: (hairline: number) => ({
-    minHeight: WORKSPACE_SECONDARY_HEADER_HEIGHT.md - theme.spacing[1.5] - hairline,
+    minHeight:
+      resolveLayoutValue(WORKSPACE_SECONDARY_HEADER_HEIGHT, { compactLayout: false }) -
+      theme.spacing[1.5] -
+      hairline,
   }),
   firstRowItem: {
     flex: 1,
