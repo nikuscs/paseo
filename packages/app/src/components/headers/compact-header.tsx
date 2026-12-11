@@ -103,7 +103,7 @@ export function CompactHeader({
                   subtitle={subtitle}
                 />
               </View>
-              {actions ? <View style={styles.island}>{actions}</View> : null}
+              {actions ? <View style={styles.actionsIsland}>{actions}</View> : null}
             </View>
           </View>
         </WindowChromeSafeArea>
@@ -193,6 +193,12 @@ const styles = StyleSheet.create((theme) => ({
   island: {
     flexDirection: "row",
     alignItems: "center",
+  },
+  actionsIsland: {
+    flexDirection: "row",
+    alignItems: "center",
+    flexShrink: 1,
+    minWidth: 0,
   },
   title: {
     fontSize: theme.fontSize.base,

@@ -1,23 +1,19 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
-import { z } from "zod";
 import { useFetchQuery } from "@/data/query";
 import type { Theme } from "@/styles/theme";
 import { usePluginCatalogStatus, type PluginCatalogStatus } from "../registry";
-import { buildPluginTheme, pluginThemeContributionSchema, type PluginThemeOption } from "./index";
+import type { PluginThemeOption } from "./index";
+import { buildPluginTheme, pluginThemeSnapshotSchema, type PluginThemeSnapshot } from "./palette";
 
 /**
  * The last plugin theme the app painted, kept on the device. A plugin theme only exists once its
  * host's catalog has loaded, so without this the app boots in the default theme and repaints when
  * the host answers.
  */
-const savedPluginThemeSchema = z.object({
-  id: z.string(),
-  serverId: z.string(),
-  contribution: pluginThemeContributionSchema,
-});
-type SavedPluginTheme = z.infer<typeof savedPluginThemeSchema>;
+const savedPluginThemeSchema = pluginThemeSnapshotSchema;
+type SavedPluginTheme = PluginThemeSnapshot;
 
 const SAVED_PLUGIN_THEME_KEY = "@paseo:saved-plugin-theme";
 const SAVED_PLUGIN_THEME_QUERY_KEY = ["saved-plugin-theme"];

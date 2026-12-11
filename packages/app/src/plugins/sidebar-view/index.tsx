@@ -34,6 +34,23 @@ import { useSidebarViewSelection } from "./selection";
 const source = createPluginClientStateSource();
 const themeMapping = (theme: Theme) => ({ theme: toPluginTheme(theme) });
 
+function useSidebarViewResolution() {
+  const installed = useInstalledPlugins();
+  const hosts = useHosts();
+  const hostRegistryStatus = useHostRegistryStatus();
+  const serverIds = useMemo(() => hosts.map((host) => host.serverId), [hosts]);
+  const connections = useHostRuntimeConnectionStatuses(serverIds);
+  const catalogsPending = useHasPendingPluginCatalogs(hostRegistryStatus, connections);
+  const selection = useSidebarViewSelection();
+  const resolved = resolveSidebarView({ selection: selection.state, installed, catalogsPending });
+  return { selection, resolved };
+}
+
+/** Whether the sidebar is rendering the default Workspaces list rather than a plugin view or load state. */
+export function useIsDefaultSidebarViewShown(): boolean {
+  return useSidebarViewResolution().resolved.status === "default";
+}
+
 export function SidebarViewSlot({
   children,
   dismiss,
@@ -45,13 +62,8 @@ export function SidebarViewSlot({
   aboveReplacement?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const installed = useInstalledPlugins();
-  const hosts = useHosts();
-  const hostRegistryStatus = useHostRegistryStatus();
-  const serverIds = useMemo(() => hosts.map((host) => host.serverId), [hosts]);
-  const connections = useHostRuntimeConnectionStatuses(serverIds);
-  const catalogsPending = useHasPendingPluginCatalogs(hostRegistryStatus, connections);
-  const { state, reload, setSelection, pending, error } = useSidebarViewSelection();
+  const { selection, resolved } = useSidebarViewResolution();
+  const { reload, setSelection, pending, error } = selection;
   const restoreDefault = useCallback(() => setSelection("default"), [setSelection]);
   const renderError = useCallback(
     () => (
@@ -65,7 +77,6 @@ export function SidebarViewSlot({
     ),
     [restoreDefault, pending, error, t],
   );
-  const resolved = resolveSidebarView({ selection: state, installed, catalogsPending });
   const view =
     resolved.status === "plugin" ? (
       <View style={styles.content} testID="plugin-sidebar-view">

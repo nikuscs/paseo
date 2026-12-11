@@ -1146,6 +1146,34 @@ sidebar content region. It returns cleanup. The user selects one view in Setting
 registration does not activate it. See [Build a sidebar view](sidebar-views.md) for the props,
 ref-based queries and actions, device state and theme tokens.
 
+`client.sidebarView` (`PluginSidebarViewController`) lets a plugin inspect and switch among its
+own registered sidebar views and Paseo's default view:
+
+- `isActive(viewId)` returns `true` when that view is currently active; views not owned by this
+  plugin installation always return `false`.
+- `select(viewId)` switches to one of this plugin's registered `viewId`s. Calling it with an
+  unowned view ID rejects without changing the active view.
+- `selectDefault()` restores Paseo's default view.
+- `toggle(viewId)` activates `viewId` when inactive, or switches back to Paseo's default view when active.
+- `subscribe(listener)` notifies when the active sidebar view selection changes and returns a
+  cleanup function; Paseo also releases active subscriptions when the plugin stops.
+
+```ts
+const stop = client.addSidebarView({
+  id: "agents",
+  title: "Agents",
+  Component: AgentsView,
+});
+
+const unsub = client.sidebarView.subscribe(() => {
+  if (client.sidebarView.isActive("agents")) {
+    // React to activation.
+  }
+});
+
+await client.sidebarView.toggle("agents");
+```
+
 ## Screens and sidebar items
 
 A screen is a full page of plugin UI. A sidebar item is a component Paseo renders in the sidebar
@@ -2139,9 +2167,7 @@ try {
 `appearance` is `"light"` or `"dark"`. Paseo uses it to select the matching surface, status,
 diff, syntax, terminal, and shadow derivation.
 
-Only one contributed theme is active at a time. Selecting one persists the choice; if the plugin is
-later disabled or removed, Paseo falls back to the default theme rather than leaving the app
-unpainted.
+Only one contributed theme is active at a time. Selecting one persists the choice and its palette, so the app opens in that theme before the plugin has loaded and keeps it while the host reconnects. If the plugin is later disabled or removed, Paseo falls back to the default theme once that host has loaded its plugins without it, rather than leaving the app unpainted.
 
 Themes need a host that supports them. A client released before `addTheme` cannot evaluate that client entry and reports
 `client.addTheme is not a function`. Update the client.

@@ -18,12 +18,16 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { Pressable, ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
 import {
-  Gesture,
-  type GestureType,
-  ScrollView as GHScrollView,
-} from "react-native-gesture-handler";
+  BackHandler,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+  type LayoutChangeEvent,
+} from "react-native";
+import { Gesture, ScrollView as GHScrollView } from "react-native-gesture-handler";
 import { useSharedValue } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
@@ -76,7 +80,11 @@ import { useImportSession } from "@/hooks/use-import-session";
 import { useShortcutKeys } from "@/keyboard";
 import { density } from "@/styles/density";
 import { SPACING } from "@/styles/theme";
-import { useSidebarModel } from "@/components/sidebar/sidebar-model";
+import {
+  useSidebarEntriesMap,
+  useSidebarListModel,
+  type SidebarEntriesStore,
+} from "@/components/sidebar/sidebar-model";
 import { RetainedPanelActivity } from "@/components/retained-panel";
 import { useSidebarViewStore } from "@/stores/sidebar-view-store";
 import { PluginSidebarItem } from "@/plugins/sidebar-items";
@@ -95,6 +103,7 @@ import { useCloseAgentListGesture } from "@/mobile-panels/gestures";
 import { MobilePanelOverlay } from "@/mobile-panels/presentation";
 import { buildSettingsHostSectionRoute, buildSettingsSectionRoute } from "@/utils/host-routes";
 import { useActiveWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
+import { useSettingsSidebarWorkspace } from "@/navigation/settings-presentation";
 import { openSettingsFromSidebar } from "@/navigation/settings-navigation";
 import {
   UsageSidebarItem,
@@ -134,42 +143,13 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
   const isCompactLayout = useIsCompactFormFactor();
   const leading = useLeadingRegionLayout();
   const viewport = useViewportSnapshot();
+  const pathname = usePathname();
   const activeWorkspace = useActiveWorkspaceSelection();
+  const settingsSidebarWorkspace = useSettingsSidebarWorkspace();
+  const sidebarOriginWorkspace = activeWorkspace ?? settingsSidebarWorkspace;
   const closeSidebar = usePanelStore((state) => state.showMobileAgent);
   const setSidebarWidth = usePanelStore((state) => state.setSidebarWidth);
-  const hasActiveHostFilter = useSidebarViewStore((state) => state.hostFilters.length > 0);
   const hasNavRows = useVisibleSidebarNavItems().length > 0;
-
-  const {
-    projects,
-    hasProjectsBeforeFilter,
-    resolvedProjectFilters,
-    workspaceEntriesByKey,
-    isInitialLoad,
-    isRevalidating,
-    refreshAll,
-    workspaceGroups,
-    projectIconTargets,
-    pinnedGroups,
-    collapsedProjectKeys,
-    toggleProjectCollapsed,
-    groupMode,
-    shortcutModel,
-  } = useSidebarModel();
-  const { shortcutIndexByWorkspaceKey } = shortcutModel;
-
-  const [isManualRefresh, setIsManualRefresh] = useState(false);
-
-  const handleRefresh = useCallback(() => {
-    setIsManualRefresh(true);
-    refreshAll();
-  }, [refreshAll]);
-
-  useEffect(() => {
-    if (!isRevalidating && isManualRefresh) {
-      setIsManualRefresh(false);
-    }
-  }, [isRevalidating, isManualRefresh]);
 
   const openProjectPicker = useOpenAddProject();
   const { open: openImportSession, sheet: importSessionSheet } = useImportSession();
@@ -180,28 +160,34 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
   }, [openProjectPicker]);
 
   const handleSettings = useCallback(() => {
-    openSettingsFromSidebar({ workspace: activeWorkspace, isCompact: isCompactLayout });
-  }, [activeWorkspace, isCompactLayout]);
+    openSettingsFromSidebar({
+      workspace: sidebarOriginWorkspace,
+      isCompact: isCompactLayout,
+      currentPathname: pathname,
+    });
+  }, [isCompactLayout, pathname, sidebarOriginWorkspace]);
 
   const handleAddHost = useAddHost();
 
   const handleManageHosts = useCallback(() => {
     openSettingsFromSidebar({
-      workspace: activeWorkspace,
+      workspace: sidebarOriginWorkspace,
       isCompact: isCompactLayout,
+      currentPathname: pathname,
       route: buildSettingsSectionRoute("hosts"),
     });
-  }, [activeWorkspace, isCompactLayout]);
+  }, [isCompactLayout, pathname, sidebarOriginWorkspace]);
 
   const handleOpenHostSettings = useCallback(
     (serverId: string) => {
       openSettingsFromSidebar({
-        workspace: activeWorkspace,
+        workspace: sidebarOriginWorkspace,
         isCompact: isCompactLayout,
+        currentPathname: pathname,
         route: buildSettingsHostSectionRoute(serverId, "daemon"),
       });
     },
-    [activeWorkspace, isCompactLayout],
+    [isCompactLayout, pathname, sidebarOriginWorkspace],
   );
 
   const labels = useMemo(
@@ -217,7 +203,20 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
   );
 
   const isDocked = leading.placement === "dock";
-  const isOverlay = leading.placement === "overlay" || leading.suspended;
+  const isOverlay = leading.placement === "overlay";
+  const isCompactSidebarOpen = usePanelStore(
+    (state) => isCompactLayout && isOverlay && state.mobilePanel.target === "agent-list",
+  );
+  useEffect(() => {
+    if (Platform.OS !== "android" || !isCompactSidebarOpen) {
+      return;
+    }
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      closeSidebar();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [closeSidebar, isCompactSidebarOpen]);
   const hasDivision = isDocked && !leading.resizable;
   const viewportWidth = Math.max(
     0,
@@ -386,7 +385,7 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
     (phoneListTop: ReactNode) => (
       <>
         {isCompactLayout ? (
-          <SidebarNavScroll closeGestureRef={closeGestureRef}>
+          <SidebarNavScroll>
             <SidebarNavRows
               style={styles.mobileNavRowsGroup}
               onBeforeNavigate={closeSidebar}
@@ -395,7 +394,7 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
           </SidebarNavScroll>
         ) : null}
         {!isCompactLayout && hasNavRows ? (
-          <SidebarNavScroll closeGestureRef={closeGestureRef}>
+          <SidebarNavScroll>
             <SidebarNavRows style={styles.sidebarHeaderGroup} onBeforeNavigate={closeSidebar} />
           </SidebarNavScroll>
         ) : null}
@@ -404,20 +403,6 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
           active={active}
           closeSidebar={closeSidebar}
           leading={phoneListTop}
-          showSkeleton={isInitialLoad && !hasActiveHostFilter}
-          collapsedProjectKeys={collapsedProjectKeys}
-          onToggleProjectCollapsed={toggleProjectCollapsed}
-          shortcutIndexByWorkspaceKey={shortcutIndexByWorkspaceKey}
-          groupMode={groupMode}
-          workspaceGroups={workspaceGroups}
-          projectIconTargets={projectIconTargets}
-          pinnedGroups={pinnedGroups}
-          projects={projects}
-          hasProjectsBeforeFilter={hasProjectsBeforeFilter}
-          hasActiveProjectFilter={resolvedProjectFilters.length > 0}
-          workspaceEntriesByKey={workspaceEntriesByKey}
-          isRefreshing={isManualRefresh && isRevalidating}
-          onRefresh={handleRefresh}
           onAddProject={handleOpenProject}
           onImportSession={openImportSession}
           parentGestureRef={closeGestureRef}
@@ -441,31 +426,15 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
       closeButton,
       closeGestureRef,
       closeSidebar,
-      collapsedProjectKeys,
-      groupMode,
       handleAddHost,
       handleManageHosts,
       handleOpenHostSettings,
       handleOpenProject,
-      handleRefresh,
       handleSettings,
-      hasActiveHostFilter,
       hasNavRows,
-      hasProjectsBeforeFilter,
       isCompactLayout,
-      isInitialLoad,
-      isManualRefresh,
-      isRevalidating,
       labels,
       openImportSession,
-      pinnedGroups,
-      projectIconTargets,
-      projects,
-      resolvedProjectFilters.length,
-      shortcutIndexByWorkspaceKey,
-      toggleProjectCollapsed,
-      workspaceEntriesByKey,
-      workspaceGroups,
     ],
   );
 
@@ -493,11 +462,7 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
 
               {/* The fork keeps its own phone sidebar (nav rows, list and footer), so upstream's
                   phone chrome (floating controls, More sheet, Plugins pills) stays disabled. */}
-              <PhoneSidebarChrome
-                enabled={false}
-                closeButton={closeButton}
-                actions={phoneMoreActions}
-              >
+              <PhoneSidebarChrome enabled={false} actions={phoneMoreActions}>
                 {renderSidebarContent}
               </PhoneSidebarChrome>
 
@@ -520,18 +485,62 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
 
 type SidebarWorkspaceListProps = React.ComponentProps<typeof SidebarWorkspaceList>;
 
+function SidebarSelectionHostConnector({
+  active,
+  entriesStore,
+}: {
+  active: boolean;
+  entriesStore: SidebarEntriesStore;
+}) {
+  const workspaceEntriesByKey = useSidebarEntriesMap(entriesStore);
+  return <SidebarSelectionHost active={active} workspaceEntriesByKey={workspaceEntriesByKey} />;
+}
+
 function SidebarWorkspaceBody({
   active,
   closeSidebar,
   leading,
-  showSkeleton,
-  workspaceEntriesByKey,
-  ...listProps
-}: Omit<SidebarWorkspaceListProps, "onWorkspacePress" | "dragGestureHostActive"> & {
+  onAddProject,
+  onImportSession,
+  parentGestureRef,
+}: Pick<SidebarWorkspaceListProps, "onAddProject" | "onImportSession" | "parentGestureRef"> & {
   active: boolean;
   closeSidebar: () => void;
-  showSkeleton: boolean;
+  leading: ReactNode;
 }) {
+  const hasActiveHostFilter = useSidebarViewStore((state) => state.hostFilters.length > 0);
+  const {
+    projects,
+    hasProjectsBeforeFilter,
+    resolvedProjectFilters,
+    entriesStore,
+    workspaceEntriesByKey,
+    isInitialLoad,
+    isRevalidating,
+    refreshAll,
+    workspaceGroups,
+    projectIconTargets,
+    pinnedGroups,
+    collapsedProjectKeys,
+    toggleProjectCollapsed,
+    groupMode,
+    shortcutModel,
+  } = useSidebarListModel();
+  const [isManualRefresh, setIsManualRefresh] = useState(false);
+
+  const handleRefresh = useCallback(() => {
+    setIsManualRefresh(true);
+    refreshAll();
+  }, [refreshAll]);
+
+  useEffect(() => {
+    if (!isRevalidating && isManualRefresh) {
+      setIsManualRefresh(false);
+    }
+  }, [isRevalidating, isManualRefresh]);
+
+  const showSkeleton = isInitialLoad && !hasActiveHostFilter;
+
   return (
     <SidebarViewSlot dismiss={closeSidebar} aboveReplacement={leading}>
       <SidebarToastRegion active={active}>
@@ -544,14 +553,29 @@ function SidebarWorkspaceBody({
           </>
         ) : (
           <SidebarWorkspaceList
-            {...listProps}
             leading={leading}
+            collapsedProjectKeys={collapsedProjectKeys}
+            onToggleProjectCollapsed={toggleProjectCollapsed}
+            shortcutIndexByWorkspaceKey={shortcutModel.shortcutIndexByWorkspaceKey}
+            groupMode={groupMode}
+            workspaceGroups={workspaceGroups}
+            projectIconTargets={projectIconTargets}
+            pinnedGroups={pinnedGroups}
+            projects={projects}
+            hasProjectsBeforeFilter={hasProjectsBeforeFilter}
+            hasActiveProjectFilter={resolvedProjectFilters.length > 0}
+            entriesStore={entriesStore}
             workspaceEntriesByKey={workspaceEntriesByKey}
+            isRefreshing={isManualRefresh && isRevalidating}
+            onRefresh={handleRefresh}
+            onAddProject={onAddProject}
+            onImportSession={onImportSession}
+            parentGestureRef={parentGestureRef}
             onWorkspacePress={closeSidebar}
             dragGestureHostActive={active}
           />
         )}
-        <SidebarSelectionHost active={active} workspaceEntriesByKey={workspaceEntriesByKey} />
+        <SidebarSelectionHostConnector active={active} entriesStore={entriesStore} />
       </SidebarToastRegion>
     </SidebarViewSlot>
   );
@@ -898,21 +922,15 @@ function SidebarFooterRows({ onBeforeNavigate }: { onBeforeNavigate?: () => void
   );
 }
 
-interface SidebarNavScrollProps {
-  closeGestureRef: RefObject<GestureType | undefined>;
-  children: ReactNode;
-}
-
 // The capped, scrolling nav block above the wide list, with the divider below it. The divider is
 // a sibling because Unistyles does not patch the gesture-handler ScrollView.
-function SidebarNavScroll({ closeGestureRef, children }: SidebarNavScrollProps) {
+function SidebarNavScroll({ children }: { children: ReactNode }) {
   return (
     <>
       {platformIsNative ? (
         <GHScrollView
-          // Same contract as the workspace list: vertical drags scroll the nav
-          // block, a clear horizontal intent still activates the close pan.
-          simultaneousHandlers={closeGestureRef}
+          // Keep vertical scroll and the sidebar close pan mutually exclusive: whichever activates
+          // first cancels the other so slow vertical drift during a close drag never scrolls nav rows.
           style={styles.navScroll}
           showsVerticalScrollIndicator={false}
           alwaysBounceVertical={false}

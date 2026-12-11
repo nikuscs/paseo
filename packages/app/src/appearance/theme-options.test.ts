@@ -8,7 +8,6 @@ const PLUGIN_THEME: PluginThemeOption = {
   serverId: "host-a",
   name: "Catppuccin Mocha",
   swatch: "#1e1e2e",
-  theme: darkTheme,
   contribution: {
     id: "mocha",
     name: "Catppuccin Mocha",
@@ -19,10 +18,12 @@ const PLUGIN_THEME: PluginThemeOption = {
       raised: "#313244",
       control: "#45475a",
       border: "#45475a",
+      accent: "#cba6f7",
       mutedForeground: "#a6adc8",
       ring: "#6c7086",
     },
   },
+  theme: darkTheme,
 };
 
 describe("resolveThemeCatalog", () => {
@@ -46,6 +47,7 @@ describe("resolveThemeCatalog", () => {
       "midnight",
       "claude",
       "ghostty",
+      "nikus",
       "pureBlack",
       "catppuccin/theme/mocha",
     ]);

@@ -1115,7 +1115,6 @@ export class Session {
     this.ownsAgentQueue = !options.agentQueue;
     this.agentQueue = this.resolveAgentQueue(options);
     this.creationService = options.creationService;
-    this.projectIcons = new ProjectIconReader(paseoHome);
     this.worktreesRoot = worktreesRoot;
     this.daemonState = new DaemonStateGuard({
       paseoHome,
@@ -1124,6 +1123,7 @@ export class Session {
         this.authorization.allowsPermission("daemon.manage") &&
         this.authorization.allowsPermission("access.manage"),
     });
+    this.projectIcons = new ProjectIconReader(paseoHome, { daemonState: this.daemonState });
     this.pluginRuntime = pluginRuntime;
     this.orchestrationSkills = orchestrationSkills;
     this.sessionLogger = logger.child({
@@ -1290,6 +1290,8 @@ export class Session {
         supportsProviderSnapshotReferences: () =>
           this.supports(CLIENT_CAPS.providerSnapshotReferences),
         listProviderAvailability: () => this.agentManager.listProviderAvailability(),
+        invalidateProviderAvailability: (provider) =>
+          this.agentManager.invalidateProviderAvailability(provider),
         listDraftControls: (config) => this.agentManager.listDraftControls(config),
       },
       providerSnapshotManager,
@@ -1379,13 +1381,15 @@ export class Session {
         "Terminal directories": this.terminalController.getMetrics().directorySubscriptionCount,
         "Terminal output": this.terminalController.getMetrics().streamSubscriptionCount,
       }),
-      listProviderAvailability: () => this.agentManager.listProviderAvailability(),
+      listProviderAvailability: (availabilityOptions) =>
+        this.agentManager.listProviderAvailability(availabilityOptions),
       getTerminalsUnavailable: () => terminalManager?.getUnavailableError?.()?.message ?? null,
       listAgents: () => this.agentManager.listAgents(),
       listProjects: () => this.projectRegistry.list(),
       // Diagnostics report both the active count and total archived history.
       listWorkspaces: () => this.workspaceRegistry.listAll(),
       logger: this.sessionLogger,
+      getPermissions: () => this.getPermissions(),
       hubRelationships: options.hubRelationships,
       reloadConfig: () => daemonConfigStore.reload(),
     });
@@ -2806,6 +2810,7 @@ export class Session {
 
   public setPermissions(permissions: readonly DaemonPermission[]): void {
     this.authorization.replacePermissions(permissions);
+    this.projectIcons.clear();
     this.connectedHostSession?.revoke();
     if (!this.authorization.allowsPermission("workspace.write")) {
       void this.delivery

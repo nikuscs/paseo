@@ -870,6 +870,30 @@ export default function contribute(client: PluginClientContext) {
 
 `addSidebarView({ id, title, description?, Component })` 注册可替换侧边栏内容区域的视图，并返回清理函数。用户在设置的侧边栏页面中选择视图；注册不会激活它。视图属性、基于引用的查询与操作、设备状态和主题令牌见[构建侧边栏视图](sidebar-views.md)。
 
+`client.sidebarView`（`PluginSidebarViewController`）允许插件检查并切换自己已注册的侧边栏视图以及 Paseo 的默认视图：
+
+- `isActive(viewId)`：当该视图当前处于激活状态时返回 `true`；不属于当前插件安装的视图 ID 始终返回 `false`。
+- `select(viewId)`：切换到当前插件已注册的 `viewId`。传入未归属当前插件的视图 ID 会拒绝并保持当前视图不变。
+- `selectDefault()`：恢复为 Paseo 的默认视图。
+- `toggle(viewId)`：若 `viewId` 未激活则激活它，若已激活则切回 Paseo 的默认视图。
+- `subscribe(listener)`：在激活的侧边栏视图选择变化时通知回调并返回清理函数；插件停止时 Paseo 也会自动清理订阅。
+
+```ts
+const stop = client.addSidebarView({
+  id: "agents",
+  title: "Agents",
+  Component: AgentsView,
+});
+
+const unsub = client.sidebarView.subscribe(() => {
+  if (client.sidebarView.isActive("agents")) {
+    // 响应视图激活。
+  }
+});
+
+await client.sidebarView.toggle("agents");
+```
+
 ## 界面和侧边栏项 {#screens-and-sidebar-items}
 
 界面是一整页的插件 UI。侧边栏项是 Paseo 在侧边栏顶部或底部渲染的组件；按下它时做什么由它决定。先注册界面，再注册一个打开它的项：
@@ -931,7 +955,7 @@ export default function contribute(client: PluginClientContext) {
 
 | 字段         | 含义                                                                                                                                                                                                                                                                                   |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `theme`      | 当前 Paseo 主题的带类型 `PluginTheme` 颜色令牌。                                                                                                                                                                                                                                       |
+| `theme`      | 当前 Paseo 主题的带类型 `PluginTheme` 颜色和字体大小令牌。                                                                                                                                                                                                                             |
 | `host`       | 所选主机的 `id` 和显示用的 `label`。                                                                                                                                                                                                                                                   |
 | `layout`     | `compact` 以及 `ios`、`android` 或 `web` 平台。                                                                                                                                                                                                                                        |
 | `params`     | 打开界面时传入的参数，键和值都是字符串。没有参数时为 `{}`。                                                                                                                                                                                                                            |
@@ -1607,7 +1631,7 @@ daemon 会根据发起调用的插件会话写入 `pluginId`，并拒绝来自�
 
 插件 UI 运行在桌面、浏览器、iOS 和 Android 上，适用于每一个 Paseo 主题。`theme` 是由当前宿主主题映射而来的带类型 `PluginTheme`。颜色和间距必须来自这些属性。写死的颜色和没有样式的 `Text` 会在宿主主题变化时出问题。
 
-当 `theme` 或 `layout.compact` 变化时，请重新创建样式。
+当 `theme` 或 `layout.compact` 变化时，请重新创建样式。`theme.fontSize` 提供 `PluginFontSizes` 令牌（`sm`、`base`、`lg`、`xl`、`"2xl"`、`"3xl"`、`"4xl"`、`content` 与 `code`），会随 设置 > 外观 中的界面、内容与代码字号设置响应式缩放。由于在较旧的 Paseo 应用中 `theme.fontSize` 为可选字段，请提供数值回退（例如 `theme.fontSize?.base ?? 14`）。
 
 | 键                              | 必须用于           | 用于                            |
 | ------------------------------- | ------------------ | ------------------------------- |
@@ -1622,6 +1646,15 @@ daemon 会根据发起调用的插件会话写入 `pluginId`，并拒绝来自�
 | `theme.colors.statusSuccess`    | 成功反馈           | 成功消息和指示器                |
 | `theme.colors.statusWarning`    | 警告反馈           | 警告消息和指示器                |
 | `theme.colors.statusDanger`     | 失败文字           | 错误消息和破坏性操作的文字      |
+| `theme.fontSize?.sm`            | 小号标签           | 说明文字与紧凑元数据            |
+| `theme.fontSize?.base`          | 正文字号           | 默认标签、列表项与按钮          |
+| `theme.fontSize?.lg`            | 子标题             | 分区标题                        |
+| `theme.fontSize?.xl`            | 界面标题           | 面板与界面标题                  |
+| `theme.fontSize?.["2xl"]`       | 大号标题           | 大号分区标题                    |
+| `theme.fontSize?.["3xl"]`       | 醒目标题           | 超大号标题                      |
+| `theme.fontSize?.["4xl"]`       | 主视觉数值         | 大号指标或主视觉标题            |
+| `theme.fontSize?.content`       | 阅读正文           | 随“内容”字号设置缩放            |
+| `theme.fontSize?.code`          | 等宽代码块         | 随“代码”字号设置缩放            |
 | `layout.compact`                | 内边距和堆叠       | 在移动端和较窄的窗口中为 `true` |
 | `layout.platform`               | 特定于平台的行为   | `ios`、`android` 或 `web`       |
 

@@ -2965,7 +2965,7 @@ const styles = StyleSheet.create((theme: Theme) => ({
     backgroundColor: theme.colors.surface1,
     borderRadius: COMPOSER_CORNER_RADIUS,
     borderWidth: theme.borderWidth[1],
-    borderColor: theme.colors.borderAccent,
+    borderColor: theme.colors.border,
     gap: theme.spacing[2],
   },
   stagedSwitchLabelRow: {

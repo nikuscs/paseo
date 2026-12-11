@@ -5,7 +5,6 @@ import {
   useMemo,
   useRef,
   type ComponentProps,
-  type MutableRefObject,
   type ReactNode,
 } from "react";
 import {
@@ -16,8 +15,8 @@ import {
   type ViewStyle,
 } from "react-native";
 import { NestableScrollContainer } from "react-native-draggable-flatlist";
-import type { GestureType } from "react-native-gesture-handler";
 import { StyleSheet } from "react-native-unistyles";
+import { EdgeFade } from "@/components/ui/edge-fade";
 import { SidebarToastClearance } from "@/components/sidebar/sidebar-toast-region";
 import { isNative } from "@/constants/platform";
 
@@ -34,6 +33,11 @@ function FillingCell({ children, style, onLayout }: CellRendererProps<number>) {
 
 const FILL = { flexGrow: 1 } as const;
 const NATIVE_FILL_PROPS = { CellRendererComponent: FillingCell } as object;
+// Web vertical ScrollViews default to touch-action: auto, which makes Chromium
+// fire pointercancel on horizontal swipes instead of letting closeGesture run.
+const WEB_VIEWPORT_TOUCH_STYLE = isNative
+  ? undefined
+  : ({ touchAction: "pan-y" } as unknown as ViewStyle);
 
 function measure(view: View | null): Promise<{ y: number; height: number } | null> {
   if (!view) return Promise.resolve(null);
@@ -54,6 +58,7 @@ export interface SidebarListBottomInsets {
 
 const NO_BOTTOM_INSETS: SidebarListBottomInsets = { list: 0, toasts: 0 };
 const BottomInsetsContext = createContext<SidebarListBottomInsets>(NO_BOTTOM_INSETS);
+const TopScrimHeightContext = createContext<number>(0);
 
 /** Declares controls floating over the sidebar list's bottom edge. */
 export function SidebarListBottomInsetsProvider({
@@ -66,6 +71,17 @@ export function SidebarListBottomInsetsProvider({
   return <BottomInsetsContext.Provider value={insets}>{children}</BottomInsetsContext.Provider>;
 }
 
+/** Declares the height of the top dissolve scrim over the sidebar scroll viewport. */
+export function SidebarListTopScrimProvider({
+  height,
+  children,
+}: {
+  height: number;
+  children: ReactNode;
+}) {
+  return <TopScrimHeightContext.Provider value={height}>{children}</TopScrimHeightContext.Provider>;
+}
+
 export function useSidebarListBottomInsets(): SidebarListBottomInsets {
   return useContext(BottomInsetsContext);
 }
@@ -75,7 +91,6 @@ export function SidebarListScroll({
   leading,
   children,
   testID,
-  parentGestureRef,
   scrollStyle,
   fillRows = false,
 }: {
@@ -83,8 +98,6 @@ export function SidebarListScroll({
   leading?: ReactNode;
   children: ReactNode;
   testID: string;
-  /** The pan that closes the sidebar. */
-  parentGestureRef?: MutableRefObject<GestureType | undefined>;
   /** Laid over the web scroll box, for the edge fade that stands in for hidden separators. */
   scrollStyle?: StyleProp<ViewStyle>;
   /** The rows take the list's full height, so groups docked at their end sit at the sidebar's bottom. */
@@ -94,7 +107,12 @@ export function SidebarListScroll({
   const contentRef = useRef<View>(null);
   const scrollRef = useRef<ScrollView>(null);
   const bottomInsets = useSidebarListBottomInsets();
+  const topScrimHeight = useContext(TopScrimHeightContext);
   const endClearanceStyle = useMemo(() => ({ height: bottomInsets.list }), [bottomInsets.list]);
+  const topScrimStyle = useMemo(
+    () => (topScrimHeight > 0 ? [styles.topScrim, { height: topScrimHeight }] : null),
+    [topScrimHeight],
+  );
 
   const reveal = useCallback(async (block: View) => {
     const [viewport, content, group] = await Promise.all([
@@ -126,10 +144,8 @@ export function SidebarListScroll({
     <View ref={viewportRef} style={styles.viewport} collapsable={false}>
       {isNative ? (
         <NestableScrollContainer
-          // NestableScrollContainer forwards props to an RNGH FlatList. Keep vertical scroll and
-          // the close pan simultaneous: vertical intent scrolls immediately, clear horizontal
-          // intent can still activate close from inside the list.
-          {...({ simultaneousHandlers: parentGestureRef } as object)}
+          // Keep vertical scroll and the sidebar close pan mutually exclusive: whichever activates
+          // first cancels the other so slow vertical drift during a close drag never scrolls the list.
           {...NATIVE_FILL_PROPS}
           // The container hands out the host scroll view, typed as gesture-handler's.
           ref={scrollRef as unknown as ComponentProps<typeof NestableScrollContainer>["ref"]}
@@ -143,7 +159,7 @@ export function SidebarListScroll({
       ) : (
         <ScrollView
           ref={scrollRef}
-          style={[styles.viewport, scrollStyle]}
+          style={[styles.viewport, WEB_VIEWPORT_TOUCH_STYLE, scrollStyle]}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
           testID={testID}
@@ -151,6 +167,15 @@ export function SidebarListScroll({
           {content}
         </ScrollView>
       )}
+      {topScrimStyle ? (
+        <EdgeFade
+          edge="top"
+          solidFraction={0}
+          backdrop="surfaceSidebar"
+          style={topScrimStyle}
+          testID="sidebar-top-scrim"
+        />
+      ) : null}
     </View>
   );
 }
@@ -187,5 +212,11 @@ const styles = StyleSheet.create((theme) => ({
   },
   rows: {
     paddingHorizontal: theme.spacing[2],
+  },
+  topScrim: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
   },
 }));

@@ -203,7 +203,7 @@ function QuestionNavButton({
         {
           backgroundColor:
             isActive || Boolean(hovered) ? theme.colors.surface2 : theme.colors.surface1,
-          borderColor: isActive ? theme.colors.foregroundMuted : theme.colors.borderAccent,
+          borderColor: isActive ? theme.colors.borderFocus : theme.colors.borderAccent,
         },
         pressed && styles.optionItemPressed,
       ];
@@ -211,7 +211,7 @@ function QuestionNavButton({
     [
       isActive,
       theme.colors.borderAccent,
-      theme.colors.foregroundMuted,
+      theme.colors.borderFocus,
       theme.colors.surface1,
       theme.colors.surface2,
     ],
@@ -276,7 +276,7 @@ function QuestionNav({
     >
       {questions.map((question, qIndex) => (
         <QuestionNavButton
-          key={question.header}
+          key={question.question}
           index={qIndex}
           total={questions.length}
           header={question.header}

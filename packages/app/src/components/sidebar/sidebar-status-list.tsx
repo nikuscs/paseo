@@ -475,7 +475,10 @@ export function SidebarStatusWorkspaceList({
       {workspacesCollapsed ? (
         workspacesPeekBody
       ) : (
-        <SidebarSectionBody first={firstGroupItemKind(groups)} grow={hasDockedGroups}>
+        <SidebarSectionBody
+          first={sidebarFilterEmpty ? "row" : firstGroupItemKind(groups)}
+          grow={hasDockedGroups}
+        >
           {groupList}
         </SidebarSectionBody>
       )}
@@ -486,7 +489,6 @@ export function SidebarStatusWorkspaceList({
     <SeparatorFade edges="both" style={styles.container}>
       <SidebarListScroll
         leading={leading}
-        parentGestureRef={parentGestureRef}
         testID="sidebar-status-list-scroll"
         scrollStyle={!separatorLines && hiddenSeparatorStyles.fadeBoth}
         fillRows={hasDockedGroups}
@@ -1269,6 +1271,7 @@ function StatusWorkspaceRowWithMenu({
     useWorkspaceReadState({
       serverId: workspace.serverId,
       workspaceId: workspace.workspaceId,
+      statusBucket: workspace.statusBucket,
     });
   const handleMarkAsRead = useCallback(() => {
     void clearAttention().catch((error) => {

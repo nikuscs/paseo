@@ -406,11 +406,11 @@ export function useHasPendingPluginCatalogs(
   return useSyncExternalStore(pluginRegistry.subscribe, read, read);
 }
 
-export function usePluginCatalogStatus(serverId: string): PluginCatalogStatus {
+export function usePluginCatalogStatus(serverId: string | null | undefined): PluginCatalogStatus {
   return useSyncExternalStore(
     pluginRegistry.subscribe,
-    () => pluginRegistry.getCatalogStatus(serverId),
-    () => pluginRegistry.getCatalogStatus(serverId),
+    () => (serverId ? pluginRegistry.getCatalogStatus(serverId) : "loading"),
+    () => (serverId ? pluginRegistry.getCatalogStatus(serverId) : "loading"),
   );
 }
 
