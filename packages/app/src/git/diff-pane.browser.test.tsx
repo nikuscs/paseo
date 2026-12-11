@@ -874,6 +874,79 @@ describe("diff mode menu", () => {
   });
 });
 
+describe("Changes options menu Collapse all and Expand all", () => {
+  const NESTED_FILE: ParsedDiffFile = { ...SAMPLE_FILE, path: "src/lib/util.ts" };
+  const DOCS_FILE: ParsedDiffFile = { ...SAMPLE_FILE, path: "docs/readme.md" };
+
+  function byTestId(testID: string): HTMLElement | null {
+    return document.querySelector<HTMLElement>(`[data-testid="${testID}"]`);
+  }
+
+  function renderStateful(
+    queryClient: QueryClient,
+    presentation: "tree" | "combined",
+  ): { state: () => ChangesState } {
+    let latest: ChangesState = defaultChangesState;
+    function Host() {
+      const [state, setState] = useState<ChangesState>(defaultChangesState);
+      latest = state;
+      return (
+        <TestProviders queryClient={queryClient}>
+          <ChangesSurface
+            serverId="srv-1"
+            workspaceId="ws-1"
+            cwd="/repo"
+            presentation={presentation}
+            state={state}
+            onStateChange={setState}
+          />
+        </TestProviders>
+      );
+    }
+    act(() => root?.render(<Host />));
+    return { state: () => latest };
+  }
+
+  async function pick(testID: string) {
+    act(() => byTestId("changes-options-menu")?.click());
+    await expect.poll(() => byTestId(testID) !== null).toBe(true);
+    act(() => byTestId(testID)?.click());
+  }
+
+  it("folds and unfolds every tree folder from the tree menu", async () => {
+    await page.viewport(1280, 900);
+    const queryClient = seedWorkingDiffQueryClient([SAMPLE_FILE, NESTED_FILE, DOCS_FILE]);
+    const host = renderStateful(queryClient, "tree");
+    await expect.poll(() => byTestId("diff-folder-src") !== null).toBe(true);
+
+    await pick("changes-collapse-all-folders");
+    await expect
+      .poll(() => [...host.state().collapsedFolderPaths].sort())
+      .toEqual(["docs", "src", "src/lib"]);
+
+    await pick("changes-expand-all-folders");
+    await expect.poll(() => host.state().collapsedFolderPaths).toEqual([]);
+  });
+
+  it("offers Collapse all files and Expand all files as two rows in the combined menu", async () => {
+    await page.viewport(1280, 900);
+    const queryClient = seedWorkingDiffQueryClient([SAMPLE_FILE, SECOND_FILE]);
+    const host = renderStateful(queryClient, "combined");
+    await expect.poll(() => byTestId("diff-file-1") !== null).toBe(true);
+
+    await pick("changes-collapse-all-files");
+    await expect
+      .poll(() => [...host.state().collapsedFilePaths].sort())
+      .toEqual(["src/app.ts", "src/second.ts"]);
+
+    act(() => byTestId("changes-options-menu")?.click());
+    await expect.poll(() => byTestId("changes-expand-all-files") !== null).toBe(true);
+    expect(byTestId("changes-collapse-all-files")).not.toBeNull();
+    act(() => byTestId("changes-expand-all-files")?.click());
+    await expect.poll(() => host.state().collapsedFilePaths).toEqual([]);
+  });
+});
+
 describe("Changes tab Wrap lines", () => {
   const WIDE_FILE: ParsedDiffFile = {
     ...SAMPLE_FILE,

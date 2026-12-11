@@ -1,4 +1,5 @@
 import type { DiffFileHeader } from "@/git/diff-snapshot";
+import { buildDiffTree, collectDirPaths, compressSingleChildChains } from "@/git/diff-tree";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { floatingActionsClearance } from "@/components/ui/floating-action-button";
 import { useState, useCallback, useMemo, type ReactElement, type ReactNode } from "react";
@@ -350,10 +351,17 @@ interface ChangesToolbarDiffOptions {
   onToggleWrapLines: () => void;
 }
 
+/** Collapse all and Expand all, each its own menu row. */
+interface ChangesToolbarFoldAll {
+  onCollapseAll: () => void;
+  onExpandAll: () => void;
+}
+
 type ChangesToolbarMode =
   | {
       kind: "tree";
       onOpenDiff: () => void;
+      folders: ChangesToolbarFoldAll | null;
       inlineDiff: ChangesToolbarToggle | null;
       hideTestFiles: ChangesToolbarToggle;
       refresh: ChangesToolbarRefreshAction | null;
@@ -394,6 +402,7 @@ function buildChangesToolbarMode(input: {
   onCollapseAll: () => void;
   onExpandAll: () => void;
   allFilesCollapsed: boolean;
+  folders: ChangesToolbarFoldAll | null;
   onToggleLayout: () => void;
   onToggleHideWhitespace: () => void;
   onToggleWrapLines: () => void;
@@ -406,6 +415,7 @@ function buildChangesToolbarMode(input: {
     return {
       kind: "tree",
       onOpenDiff: input.onOpenDiff,
+      folders: input.folders,
       inlineDiff: input.inlineDiff,
       hideTestFiles: input.hideTestFiles,
       refresh,
@@ -964,7 +974,11 @@ function ChangesOptionsMenu({ mode, compact }: { mode: ChangesOptionsMenuMode; c
   const pluginMenu = usePluginChangesMenu(mode.pluginChanges);
   const content =
     mode.kind === "tree" ? (
-      <ChangesTreeOptions onOpenDiff={mode.onOpenDiff} inlineDiff={mode.inlineDiff} />
+      <ChangesTreeOptions
+        onOpenDiff={mode.onOpenDiff}
+        folders={mode.folders}
+        inlineDiff={mode.inlineDiff}
+      />
     ) : (
       <>
         <ChangesDiffOptions options={mode.options} />
@@ -1019,9 +1033,11 @@ function ChangesOptionsMenu({ mode, compact }: { mode: ChangesOptionsMenuMode; c
 
 function ChangesTreeOptions({
   onOpenDiff,
+  folders,
   inlineDiff,
 }: {
   onOpenDiff: () => void;
+  folders: ChangesToolbarFoldAll | null;
   inlineDiff: ChangesToolbarToggle | null;
 }) {
   const { t } = useTranslation();
@@ -1034,6 +1050,25 @@ function ChangesTreeOptions({
       >
         {t("workspace.git.diff.openDiffTab")}
       </DropdownMenuItem>
+      {folders ? (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            leading={DIFF_OPTIONS_COLLAPSE_ICON}
+            testID="changes-collapse-all-folders"
+            onSelect={folders.onCollapseAll}
+          >
+            {t("workspace.git.diff.collapseAllFolders")}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            leading={DIFF_OPTIONS_EXPAND_ICON}
+            testID="changes-expand-all-folders"
+            onSelect={folders.onExpandAll}
+          >
+            {t("workspace.git.diff.expandAllFolders")}
+          </DropdownMenuItem>
+        </>
+      ) : null}
       {inlineDiff ? (
         <>
           <DropdownMenuSeparator />
@@ -1060,11 +1095,6 @@ function ChangesInlineDiffOption({ toggle }: { toggle: ChangesToolbarToggle }) {
 
 function ChangesDiffOptions({ options }: { options: ChangesToolbarDiffOptions }) {
   const { t } = useTranslation();
-  const collapseLabel = t(
-    options.collapse?.allFilesCollapsed
-      ? "workspace.git.diff.expandAllFiles"
-      : "workspace.git.diff.collapseAllFiles",
-  );
   const whitespaceLabel = options.hideWhitespace
     ? t("workspace.git.diff.showWhitespace")
     : t("workspace.git.diff.hideWhitespace");
@@ -1077,19 +1107,18 @@ function ChangesDiffOptions({ options }: { options: ChangesToolbarDiffOptions })
       {options.collapse ? (
         <>
           <DropdownMenuItem
-            leading={
-              options.collapse.allFilesCollapsed
-                ? DIFF_OPTIONS_EXPAND_ICON
-                : DIFF_OPTIONS_COLLAPSE_ICON
-            }
-            testID="changes-toggle-collapse-all"
-            onSelect={
-              options.collapse.allFilesCollapsed
-                ? options.collapse.onExpandAll
-                : options.collapse.onCollapseAll
-            }
+            leading={DIFF_OPTIONS_COLLAPSE_ICON}
+            testID="changes-collapse-all-files"
+            onSelect={options.collapse.onCollapseAll}
           >
-            {collapseLabel}
+            {t("workspace.git.diff.collapseAllFiles")}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            leading={DIFF_OPTIONS_EXPAND_ICON}
+            testID="changes-expand-all-files"
+            onSelect={options.collapse.onExpandAll}
+          >
+            {t("workspace.git.diff.expandAllFiles")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
         </>
@@ -2029,6 +2058,21 @@ export function ChangesSurface({
     () => updateCollapsedFilePaths([]),
     [updateCollapsedFilePaths],
   );
+  // The folders the tree draws: single-child chains share one row, so they fold as one.
+  const allFolderPaths = useMemo(
+    () => collectDirPaths(compressSingleChildChains(buildDiffTree(files))),
+    [files],
+  );
+  const folderFoldAll = useMemo<ChangesToolbarFoldAll | null>(
+    () =>
+      allFolderPaths.length > 0
+        ? {
+            onCollapseAll: () => updateCollapsedFolderPaths(allFolderPaths),
+            onExpandAll: () => updateCollapsedFolderPaths([]),
+          }
+        : null,
+    [allFolderPaths, updateCollapsedFolderPaths],
+  );
   const diffErrorMessage = diffPayloadError?.message ?? null;
   const prErrorMessage = computePrErrorMessage(githubFeaturesEnabled, prPayloadError);
   const baseRefLabel = useMemo(
@@ -2159,6 +2203,7 @@ export function ChangesSurface({
         onCollapseAll: handleCollapseAllFiles,
         onExpandAll: handleExpandAllFiles,
         allFilesCollapsed,
+        folders: folderFoldAll,
         onToggleLayout: handleToggleLayout,
         onToggleHideWhitespace: handleToggleHideWhitespace,
         onToggleWrapLines: handleToggleWrapLines,
@@ -2168,6 +2213,7 @@ export function ChangesSurface({
       allFilesCollapsed,
       canUseSplitLayout,
       desktopTreeVisible,
+      folderFoldAll,
       handleCollapseAllFiles,
       handleExpandAllFiles,
       handleOpenDiff,
