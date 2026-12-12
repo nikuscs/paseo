@@ -100,6 +100,10 @@ function CodeRenderer({
     children: node.content ?? renderChildren(node)
   });
 }
+function containsNonTextInline(node) {
+  if (node.type === 'Image' || node.type === 'LatexMathInline') return true;
+  return node.children?.some(containsNonTextInline) ?? false;
+}
 function LinkRenderer({
   node,
   style,
@@ -143,10 +147,12 @@ function LinkRenderer({
   };
   const CustomLink = capabilities.renderers?.link;
   if (CustomLink) {
+    const plainText = containsNonTextInline(node) ? undefined : extractNodeText(node);
     return /*#__PURE__*/_jsx(CustomLink, {
       link,
       anchorProps,
       text: extractNodeText(node),
+      plainText,
       children: renderChildren(node)
     });
   }

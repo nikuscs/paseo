@@ -6,6 +6,8 @@ import { router } from "expo-router";
 import { useMemo, useCallback, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
+import { MarkdownOccurrenceContext } from "@/components/markdown/occurrence-context";
+import { useSidebarListBottomInsets } from "@/components/sidebar/sidebar-list-scroll";
 import { Button } from "@/components/ui/button";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useToast } from "@/contexts/toast-context";
@@ -19,6 +21,7 @@ import {
   useHostRuntimeConnectionStatuses,
   useHosts,
 } from "@/runtime/host-runtime";
+import { inlineUnistylesStyle } from "@/styles/unistyles-inline-style";
 import { buildNewWorkspaceRoute } from "@/utils/host-routes";
 import type { Theme } from "@/styles/theme";
 import { createPluginClientStateSource } from "../client-state/source";
@@ -65,6 +68,14 @@ export function SidebarViewSlot({
   const { selection, resolved } = useSidebarViewResolution();
   const { reload, setSelection, pending, error } = selection;
   const restoreDefault = useCallback(() => setSelection("default"), [setSelection]);
+  const bottomInsets = useSidebarListBottomInsets();
+  const contentStyle = useMemo(
+    () =>
+      bottomInsets.toasts > 0
+        ? [styles.content, inlineUnistylesStyle({ paddingBottom: bottomInsets.toasts })]
+        : styles.content,
+    [bottomInsets.toasts],
+  );
   const renderError = useCallback(
     () => (
       <View style={styles.placeholder}>
@@ -79,14 +90,16 @@ export function SidebarViewSlot({
   );
   const view =
     resolved.status === "plugin" ? (
-      <View style={styles.content} testID="plugin-sidebar-view">
-        <SurfaceErrorBoundary
-          installation={resolved.entry.plugin}
-          Surface={resolved.entry.view.Component}
-          renderError={renderError}
-        >
-          <ThemedSidebarView entry={resolved.entry} dismiss={dismiss} uniProps={themeMapping} />
-        </SurfaceErrorBoundary>
+      <View style={contentStyle} testID="plugin-sidebar-view">
+        <View style={styles.content}>
+          <SurfaceErrorBoundary
+            installation={resolved.entry.plugin}
+            Surface={resolved.entry.view.Component}
+            renderError={renderError}
+          >
+            <ThemedSidebarView entry={resolved.entry} dismiss={dismiss} uniProps={themeMapping} />
+          </SurfaceErrorBoundary>
+        </View>
       </View>
     ) : null;
   return (
@@ -182,23 +195,32 @@ function SidebarView({
     () => ({ workspace: activeWorkspace, agent: activeAgent }),
     [activeWorkspace, activeAgent],
   );
+  const occurrenceContext = useMemo(
+    () => ({
+      occurrenceKey: `plugin-sidebar-view:${entry.plugin.serverId}:${entry.plugin.id}:${entry.view.id}`,
+      ephemeral: true,
+    }),
+    [entry.plugin.id, entry.plugin.serverId, entry.view.id],
+  );
   const Component = entry.view.Component;
   return (
     <PluginEnvironmentProvider environment={environment}>
-      <Component
-        theme={theme}
-        layout={layout}
-        active={active}
-        navigation={navigation}
-        dismiss={dismiss}
-      />
+      <MarkdownOccurrenceContext.Provider value={occurrenceContext}>
+        <Component
+          theme={theme}
+          layout={layout}
+          active={active}
+          navigation={navigation}
+          dismiss={dismiss}
+        />
+      </MarkdownOccurrenceContext.Provider>
     </PluginEnvironmentProvider>
   );
 }
 const ThemedSidebarView = withUnistyles(SidebarView);
 
 const styles = StyleSheet.create((theme) => ({
-  content: { flex: 1 },
+  content: { flex: 1, minHeight: 0 },
   placeholder: { padding: theme.spacing[4], gap: theme.spacing[3] },
   text: { color: theme.colors.foreground },
 }));

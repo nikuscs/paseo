@@ -1,4 +1,3 @@
-import { COMMAND_CENTER_ARCHIVED_SUBLIST_ID } from "@/command-center/sublist";
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import {
   useCallback,
@@ -305,10 +304,7 @@ export function SidebarDisplayPreferencesMenu({
     [expandAllSections],
   );
   const openArchived = useCallback(
-    () =>
-      useKeyboardShortcutsStore
-        .getState()
-        .setCommandCenterOpen(true, { sublistId: COMMAND_CENTER_ARCHIVED_SUBLIST_ID }),
+    () => useKeyboardShortcutsStore.getState().setCommandCenterOpen(true, { tab: "archived" }),
     [],
   );
   const { labels } = useWorkspaceLabelProjection();
@@ -618,8 +614,8 @@ export function SidebarDisplayPreferencesMenu({
             {t("sidebar.display.expandAll")}
           </MenuItem>
           <MenuSeparator />
-          {/* Archived workspaces open in Command Center; this fork keeps upstream's Archived group
-              off the sidebar so docked groups keep its bottom edge. */}
+          {/* Archived workspaces and agents open in Command Center's Archived tab. This item is
+              the fork's way there, so upstream's Archived footer icon stays out of the row. */}
           <MenuItem onSelect={openArchived} testID="sidebar-display-view-archived">
             {t("sidebar.display.viewArchived")}
           </MenuItem>

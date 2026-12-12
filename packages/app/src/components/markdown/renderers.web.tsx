@@ -1,4 +1,4 @@
-import { Text } from "react-native";
+import { Text, View } from "react-native";
 import {
   forwardRef,
   useCallback,
@@ -17,9 +17,10 @@ import {
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { buildInternalLinkRoute } from "@getpaseo/protocol/internal-link";
 import { classifyLink } from "@getpaseo/protocol/link-classification";
-import { parseFileProtocolUrl } from "@/assistant-file-links/parse";
+import { isExternalHref, parseFileProtocolUrl } from "@/assistant-file-links/parse";
 import { useFileLink } from "@/assistant-file-links";
 import {
+  MARKDOWN_COPY_LINK_TITLE_ATTRIBUTE,
   MARKDOWN_COPY_RECOGNIZED_LINK_ATTRIBUTE,
   MARKDOWN_COPY_SOURCE_CODE_ATTRIBUTE,
   MARKDOWN_COPY_SOURCE_TEXT_ATTRIBUTE,
@@ -97,15 +98,98 @@ function resolveWebAnchorHref(rawHref: string | undefined): string | undefined {
   return rawHref;
 }
 
-function InteractiveWebLink({ link, anchorProps, text, children }: LinkRendererProps) {
+function matchesLinkDestination(
+  text: string | null,
+  rawDestination: string | undefined,
+  destination: string,
+  isWebUrl: boolean,
+): boolean {
+  const trimmed = text?.trim();
+  if (!trimmed) return false;
+  if (trimmed === rawDestination || trimmed === destination) return true;
+  if (!isWebUrl) return false;
+  const classified = classifyLink(trimmed);
+  return classified.kind === "web" && classified.url === destination;
+}
+
+interface WebLinkTooltipState {
+  skipTooltip: boolean;
+  title: string | null;
+  destination: string | null;
+}
+
+function resolveWebLinkTooltip(input: {
+  forgeUrl: string | null | undefined;
+  tooltipPath: string | null;
+  rawDestination: string | undefined;
+  rawTitle: string | undefined;
+  visibleText: string | null;
+}): WebLinkTooltipState {
+  const { forgeUrl, tooltipPath, rawDestination, rawTitle, visibleText } = input;
+  const knownDestination = forgeUrl ?? tooltipPath ?? null;
+  // File tokens like `README.md:10` or `C:\Users\Me\App.ts` parse as valid schemes in `new URL`;
+  // require `isExternalHref` so unresolved file links do not show a lowercased pseudo-URL.
+  const classified =
+    !knownDestination && rawDestination && isExternalHref(rawDestination)
+      ? classifyLink(rawDestination)
+      : null;
+  const destination =
+    knownDestination ?? (classified && classified.kind !== "block" ? classified.url : null);
+  const title = rawTitle?.trim() || null;
+  const isWebUrl = classified?.kind === "web";
+
+  if (
+    !knownDestination &&
+    !title &&
+    destination !== null &&
+    matchesLinkDestination(visibleText, rawDestination, destination, isWebUrl)
+  ) {
+    return { skipTooltip: true, title: null, destination: null };
+  }
+
+  const showDestination =
+    destination !== null && !matchesLinkDestination(title, rawDestination, destination, isWebUrl);
+
+  return {
+    skipTooltip: false,
+    title,
+    destination: showDestination ? destination : null,
+  };
+}
+
+function WebLinkTooltipBody({
+  title,
+  destination,
+}: {
+  title: string | null;
+  destination: string | null;
+}) {
+  if (title && destination) {
+    return (
+      <View style={styles.tooltipBody}>
+        <Text selectable={false} style={styles.tooltipTitle}>
+          {title}
+        </Text>
+        <Text selectable={false} style={styles.tooltipDestination}>
+          {destination}
+        </Text>
+      </View>
+    );
+  }
+  return (
+    <Text selectable={false} style={styles.tooltipPath}>
+      {title ?? destination}
+    </Text>
+  );
+}
+
+function InteractiveWebLink({ link, anchorProps, text, plainText, children }: LinkRendererProps) {
   const forgeShorthand = useForgeShorthand();
   // A forge reference like `#12` carries its web URL so hover, copy and new-tab opens work.
   const forgeUrl = link.sourceType === "text" ? forgeShorthand?.resolve(link.url) : null;
   const { tooltipPath, onHoverIn } = useFileLink(
     forgeUrl ? markdownLinkSource(forgeUrl) : markdownLinkSource(link.url, link.sourceType),
   );
-  const tooltip = forgeUrl ?? tooltipPath;
-  const resolvedHref = resolveWebAnchorHref(forgeUrl ?? anchorProps.href);
   const references = useMarkdownReferences();
   const linkText = text ?? link.url;
   const reference = useMemo(
@@ -120,6 +204,34 @@ function InteractiveWebLink({ link, anchorProps, text, children }: LinkRendererP
         : null,
     [references, forgeUrl, link.url, link.sourceType, linkText],
   );
+  const rawDestination = forgeUrl ?? anchorProps.href;
+  const resolvedHref = resolveWebAnchorHref(rawDestination);
+  const visibleText = plainText ?? null;
+  const tooltipState = useMemo(
+    () =>
+      resolveWebLinkTooltip(
+        // A reference chip names its target itself: its tooltip shows the link's title and the
+        // resolved file path, never a pseudo-URL such as an agent or workspace tag's.
+        reference
+          ? {
+              forgeUrl: null,
+              tooltipPath,
+              rawDestination: tooltipPath ? rawDestination : undefined,
+              rawTitle: anchorProps.title,
+              visibleText: null,
+            }
+          : {
+              forgeUrl,
+              tooltipPath,
+              rawDestination,
+              rawTitle: anchorProps.title,
+              visibleText,
+            },
+      ),
+    [anchorProps.title, forgeUrl, rawDestination, reference, tooltipPath, visibleText],
+  );
+  const hasTooltipContent =
+    !tooltipState.skipTooltip && (tooltipState.title !== null || tooltipState.destination !== null);
   const [hovered, setHovered] = useState(false);
   const handleMouseEnter = useCallback(() => setHovered(true), []);
   const handleMouseLeave = useCallback(() => setHovered(false), []);
@@ -134,8 +246,16 @@ function InteractiveWebLink({ link, anchorProps, text, children }: LinkRendererP
   // Selection copy pastes a link Paseo recognized as the text the reply showed.
   const recognized = isRecognizedLink(link);
   const copyAnchorProps = useMemo(() => {
-    if (!recognized) return anchorProps;
-    const marked = { ...anchorProps, [MARKDOWN_COPY_RECOGNIZED_LINK_ATTRIBUTE]: "true" };
+    const base =
+      hasTooltipContent && anchorProps.title !== undefined
+        ? {
+            ...anchorProps,
+            title: undefined,
+            [MARKDOWN_COPY_LINK_TITLE_ATTRIBUTE]: anchorProps.title,
+          }
+        : anchorProps;
+    if (!recognized) return base;
+    const marked = { ...base, [MARKDOWN_COPY_RECOGNIZED_LINK_ATTRIBUTE]: "true" };
     // A chip may show the words shorter; a selection still copies them as the reply wrote them.
     if (!reference) return marked;
     return {
@@ -143,7 +263,7 @@ function InteractiveWebLink({ link, anchorProps, text, children }: LinkRendererP
       [MARKDOWN_COPY_SOURCE_TEXT_ATTRIBUTE]: linkText,
       ...(link.sourceType === "inline-code" ? { [MARKDOWN_COPY_SOURCE_CODE_ATTRIBUTE]: "" } : {}),
     };
-  }, [anchorProps, recognized, reference, linkText, link.sourceType]);
+  }, [anchorProps, hasTooltipContent, recognized, reference, linkText, link.sourceType]);
   const openLinkMenu = useOpenLinkMenu();
   const handleContextMenu = useStableEvent((event: MouseEvent) => {
     const point = { x: event.pageX, y: event.pageY };
@@ -167,16 +287,17 @@ function InteractiveWebLink({ link, anchorProps, text, children }: LinkRendererP
       {content}
     </a>
   );
+  if (tooltipState.skipTooltip) {
+    return anchor;
+  }
   return (
     <Tooltip delayDuration={400}>
-      <TooltipTrigger asChild onHoverIn={onHoverIn}>
+      <TooltipTrigger asChild onHoverIn={onHoverIn} onFocus={onHoverIn}>
         <InlineLinkTrigger>{anchor}</InlineLinkTrigger>
       </TooltipTrigger>
-      {tooltip ? (
+      {hasTooltipContent ? (
         <TooltipContent side="top" align="start" maxWidth={520}>
-          <Text selectable={false} style={styles.tooltipPath}>
-            {tooltip}
-          </Text>
+          <WebLinkTooltipBody title={tooltipState.title} destination={tooltipState.destination} />
         </TooltipContent>
       ) : null}
     </Tooltip>
@@ -185,10 +306,15 @@ function InteractiveWebLink({ link, anchorProps, text, children }: LinkRendererP
 // TooltipTrigger also supplies native Pressable handlers; forward only DOM events.
 // A View renders a div, which is invalid inside the library's prose paragraphs.
 const InlineLinkTrigger = forwardRef<HTMLSpanElement, ComponentProps<"span">>(
-  function InlineLinkTrigger({ children, onMouseEnter, onMouseLeave, onFocus, onBlur }, ref) {
+  function InlineLinkTrigger(
+    { children, onPointerEnter, onPointerLeave, onMouseEnter, onMouseLeave, onFocus, onBlur },
+    ref,
+  ) {
     return (
       <span
         ref={ref}
+        onPointerEnter={onPointerEnter}
+        onPointerLeave={onPointerLeave}
         onMouseEnter={onMouseEnter}
         onMouseLeave={onMouseLeave}
         onFocus={onFocus}
@@ -200,8 +326,21 @@ const InlineLinkTrigger = forwardRef<HTMLSpanElement, ComponentProps<"span">>(
   },
 );
 const styles = StyleSheet.create((theme) => ({
+  tooltipBody: {
+    gap: theme.spacing[0.5],
+  },
   tooltipPath: {
     color: theme.colors.foreground,
+    fontSize: theme.fontSize.sm,
+    fontWeight: theme.fontWeight.normal,
+  },
+  tooltipTitle: {
+    color: theme.colors.foreground,
+    fontSize: theme.fontSize.sm,
+    fontWeight: theme.fontWeight.medium,
+  },
+  tooltipDestination: {
+    color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
     fontWeight: theme.fontWeight.normal,
   },

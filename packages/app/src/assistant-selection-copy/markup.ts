@@ -10,6 +10,8 @@ export const MARKDOWN_COPY_RECOGNIZED_LINK_ATTRIBUTE = "data-paseo-markdown-reco
  */
 export const MARKDOWN_COPY_SOURCE_TEXT_ATTRIBUTE = "data-paseo-markdown-source-text";
 export const MARKDOWN_COPY_SOURCE_CODE_ATTRIBUTE = "data-paseo-markdown-source-code";
+/** Preserves a link's Markdown title for selection copy while omitting native `title` tooltips. */
+export const MARKDOWN_COPY_LINK_TITLE_ATTRIBUTE = "data-paseo-markdown-link-title";
 export const MARKDOWN_COPY_LIST_START_ATTRIBUTE = "data-paseo-markdown-list-start";
 export const MARKDOWN_COPY_LANGUAGE_ATTRIBUTE = "data-paseo-markdown-language";
 export const MARKDOWN_COPY_FENCE_SOURCE_ATTRIBUTE = "data-paseo-markdown-fence-source";

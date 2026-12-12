@@ -13,6 +13,8 @@ export interface LinkRendererProps {
   anchorProps: ComponentProps<'a'>;
   /** The link's words as plain text, without the markup `children` renders. */
   text?: string;
+  /** Visible plain text of the link when it contains only text/inline formatting. */
+  plainText?: string;
   children: ReactNode;
 }
 

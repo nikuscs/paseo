@@ -565,6 +565,7 @@ const AgentCapabilityFlagsSchema: z.ZodType<AgentCapabilityFlags> = z
     supportsRewindFiles: z.boolean().optional().default(false),
     // COMPAT(rewind): added in v0.1.X, drop when floor >= v0.1.X.
     supportsRewindBoth: z.boolean().optional().default(false),
+    supportsActiveTurnSteering: z.boolean().optional(),
   })
   .catchall(z.boolean());
 
@@ -3549,6 +3550,7 @@ export const FileExplorerRequestSchema = z.object({
   requestId: z.string(),
   acceptBinary: z.boolean().optional(),
   maxBytes: z.number().int().positive().optional(),
+  ifRevision: z.string().optional(),
 });
 
 export const FileVersionSchema = z.discriminatedUnion("status", [
@@ -6597,6 +6599,11 @@ const CheckoutStatusCommonSchema = z.object({
   // not necessarily origin (remoteUrl). Null without a pushRemote. Absent from daemons that
   // predate it.
   pushRemoteUrl: z.string().nullable().optional(),
+  // Relative POSIX path from the repository worktree root (`repoRoot`) to `cwd`, resolved by the
+  // daemon with realpath awareness. "" at the worktree root (including through a directory symlink
+  // or Windows case variation), "packages/foo" in a subdirectory, and null when outside or not
+  // a git checkout. Absent from daemons that predate it.
+  worktreeRelativeCwd: z.string().nullable().optional(),
   forgeWeb: ForgeWebSchema.optional(),
 });
 
@@ -7440,6 +7447,12 @@ export const FileExplorerResponseSchema = z.object({
     file: FileExplorerFileSchema.nullable(),
     error: z.string().nullable(),
     requestId: z.string(),
+    notModified: z.boolean().optional(),
+    revision: z.string().optional(),
+    modifiedAt: z.string().optional(),
+    size: z.number().optional(),
+    mimeType: z.string().optional(),
+    kind: z.enum(["text", "image", "binary"]).optional(),
   }),
 });
 
