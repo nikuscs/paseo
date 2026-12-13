@@ -45,6 +45,9 @@ interface CloseBulkWorkspaceTabsInput {
   closeTab: (tabId: string, action: () => Promise<void>) => Promise<void>;
   closeWorkspaceTabWithCleanup: (input: CloseWorkspaceTabWithCleanupInput) => void;
   closeLayoutOnlyAgent: (agentId: string) => Promise<void>;
+  onBulkCloseItems?: (
+    promise: Promise<ReadonlyArray<{ agentId: string; archivedAt: string }>>,
+  ) => void;
   logLabel: string;
   warn?: (message: string, payload: object) => void;
 }
@@ -147,6 +150,7 @@ export async function closeBulkWorkspaceTabs(input: CloseBulkWorkspaceTabsInput)
     closeTab,
     closeWorkspaceTabWithCleanup,
     closeLayoutOnlyAgent,
+    onBulkCloseItems,
     logLabel,
     warn,
   } = input;
@@ -168,14 +172,16 @@ export async function closeBulkWorkspaceTabs(input: CloseBulkWorkspaceTabsInput)
   }
 
   if (hasDestructiveTabs && client) {
-    void client
+    const rpcPromise = client
       .closeItems({
         agentIds: groups.archiveAgentTabs.map((tab) => tab.agentId),
         terminalIds: groups.terminalTabs.map((tab) => tab.terminalId),
       })
-      .catch((error) => {
-        warn?.(`[workspaceTabClose] Failed to bulk close tabs ${logLabel}`, { error });
-      });
+      .then((response) => response?.agents ?? []);
+    rpcPromise.catch((error) => {
+      warn?.(`[workspaceTabClose] Failed to bulk close tabs ${logLabel}`, { error });
+    });
+    onBulkCloseItems?.(rpcPromise);
   } else if (hasDestructiveTabs) {
     warn?.(`[workspaceTabClose] Failed to bulk close tabs ${logLabel}`, {
       error: new Error(i18n.t("common.errors.daemonClientUnavailable")),
