@@ -1,6 +1,6 @@
 {
   "name": "paseo",
-  "version": "0.21.1",
+  "version": "0.21.2",
   "private": true,
   "description": "Paseo: voice-controlled development environment for local AI coding agents",
   "keywords": [
@@ -141,7 +141,7 @@
     "@vercel/nft": "1.5.0",
     "concurrently": "9.2.1",
     "cross-env": "10.1.0",
-    "electron": "44.2.0",
+    "electron": "44.12.2",
     "electron-builder": "26.18.0",
     "expo-module-scripts": "5.0.8",
     "get-port-cli": "3.0.0",
@@ -177,7 +177,9 @@
     "react-native-worklets": "0.10.4",
     "tiny-async-pool": {
       "semver@^5": "5.7.2"
-    }
+    },
+    "tinypool": "2.1.2",
+    "vite": "7.3.3"
   },
   "engines": {
     "node": ">=22.16.0"
