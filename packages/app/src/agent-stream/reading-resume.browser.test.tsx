@@ -1,5 +1,6 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { it, expect } from "vitest";
 import { RetainedPanelActivity } from "@/components/retained-panel";
 import { createWebStreamStrategy } from "./strategy-web";
@@ -15,6 +16,7 @@ it.each([false, true])(
     host.style.cssText = "display:flex;flex-direction:column;width:500px;height:600px";
     document.body.appendChild(host);
     const root = createRoot(host);
+    const queryClient = new QueryClient();
     const history = Array.from({ length: 400 }, (_, i) => ({
       kind: "user_message" as const,
       id: "message-" + i,
@@ -68,9 +70,11 @@ it.each([false, true])(
       };
       act(() =>
         root.render(
-          <RetainedPanelActivity active={active}>
-            {strategy.render({ ...input, segments })}
-          </RetainedPanelActivity>,
+          <QueryClientProvider client={queryClient}>
+            <RetainedPanelActivity active={active}>
+              {strategy.render({ ...input, segments })}
+            </RetainedPanelActivity>
+          </QueryClientProvider>,
         ),
       );
       await settle();
