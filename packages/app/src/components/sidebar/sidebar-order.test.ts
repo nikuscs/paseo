@@ -6,7 +6,7 @@ import type {
   SidebarWorkspacePlacement,
 } from "@/hooks/use-sidebar-workspaces-list";
 import { sortSidebarProjects } from "@/hooks/sidebar-workspaces-view-model";
-import { buildWorkspaceStructureProjects } from "@/projects/workspace-structure";
+import { buildWorkspaceStructure } from "@/projects/workspace-structure";
 import type { ProjectDescriptor, WorkspaceDescriptor } from "@/stores/session-store";
 import type { ProjectSort } from "./sidebar-sort";
 import {
@@ -127,9 +127,11 @@ function placementOf(entry: SidebarWorkspaceEntry): SidebarWorkspacePlacement {
 function makeProjects(entries: readonly SidebarWorkspaceEntry[]): SidebarProjectEntry[] {
   const byProject = new Map<string, SidebarWorkspacePlacement[]>();
   for (const entry of [...entries].sort((a, b) => a.workspaceKey.localeCompare(b.workspaceKey))) {
-    const list = byProject.get(entry.projectViewKey) ?? [];
+    const viewKey = entry.projectViewKey;
+    if (viewKey === null) continue;
+    const list = byProject.get(viewKey) ?? [];
     list.push(placementOf(entry));
-    byProject.set(entry.projectViewKey, list);
+    byProject.set(viewKey, list);
   }
   return [...byProject.keys()].sort().map((viewKey) => ({
     viewKey,
@@ -158,6 +160,7 @@ function inboxInput(input: {
   const labelByKey = new Map(input.entries.map((entry) => [entry.workspaceKey, entry.name]));
   return {
     projects: [...input.projects],
+    unownedWorkspaces: [],
     pinnedKeys: { pinnedWorkspaceKeys: [], pinnedAtByKey: {} },
     pinnedWorkspaceOrder: [],
     workspaceEntriesByKey: new Map(input.entries.map((entry) => [entry.workspaceKey, entry])),
@@ -442,7 +445,7 @@ function structureOrder(
   sort: "created" | "lastPrompt",
 ): string[][] {
   const order: string[][] = [];
-  const projects = buildWorkspaceStructureProjects({
+  const { projects } = buildWorkspaceStructure({
     sessions: [{ serverId: "srv", projects: STRUCTURE_PROJECTS, workspaces }],
     workspaceSort: sort,
   });

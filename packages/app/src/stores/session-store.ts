@@ -129,15 +129,16 @@ export interface WorkspaceDescriptor {
   /** The newest message the user sent here. Null on hosts without `workspaceOwnMessageTimes`. */
   lastUserAuthoredMessageAt?: Date | null;
   id: string;
-  projectId: string;
-  projectDisplayName: string;
+  /** Null when the workspace belongs to no project. */
+  projectId: string | null;
+  projectDisplayName: string | null;
   projectCustomName?: string | null;
   projectCustomIconRevision?: string | null;
-  projectRootPath: string;
+  projectRootPath: string | null;
   workspaceDirectory: string;
   worktreeSlug?: WorkspaceDescriptorPayload["worktreeSlug"];
   setupStatus?: WorkspaceDescriptorPayload["setupStatus"];
-  projectKind: WorkspaceDescriptorPayload["projectKind"];
+  projectKind: WorkspaceProjectDescriptorPayload["projectKind"] | null;
   workspaceKind: WorkspaceDescriptorPayload["workspaceKind"];
   background?: boolean;
   name: string;
@@ -230,7 +231,7 @@ export interface ProjectDescriptor {
   projectCustomIconRevision?: string | null;
   projectIconRevision?: string;
   projectRootPath: string;
-  projectKind: WorkspaceDescriptorPayload["projectKind"];
+  projectKind: WorkspaceProjectDescriptorPayload["projectKind"];
 }
 
 export function normalizeProjectDescriptor(

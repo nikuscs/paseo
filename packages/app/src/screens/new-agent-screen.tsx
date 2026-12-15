@@ -49,6 +49,17 @@ function usePickerState() {
   return { anchorRef, isOpen, setIsOpen, open };
 }
 
+function projectTriggerLabel(project: { projectName: string } | null): string {
+  return project?.projectName ?? "Choose project";
+}
+
+const NEW_AGENT_NO_PROJECT = {
+  supported: false,
+  requested: false,
+  projectsLoaded: false,
+  label: "",
+};
+
 /**
  * Picks a project's workspace and opens a new agent tab in it, as the workspace's New agent action
  * does. Host and project start on the last workspace's, and so does the workspace.
@@ -74,6 +85,8 @@ export function NewAgentScreen(): ReactElement {
     routeProjectContextViewKey: null,
     lastActiveProject,
     allowAllProjects: true,
+    // A new agent opens in an existing workspace, so the picker offers projects only.
+    noProject: NEW_AGENT_NO_PROJECT,
   });
   const { selectedProject } = projectPicker;
   const projectIconTargets = useMemo(
@@ -226,7 +239,7 @@ export function NewAgentScreen(): ReactElement {
       label={t("newWorkspace.fields.project")}
       tooltip={t("newWorkspace.tooltips.project")}
       icon={projectIcon}
-      value={projectPicker.projectTriggerLabel}
+      value={projectTriggerLabel(selectedProject)}
       onPress={project.open}
       testID="new-agent-project-picker-trigger"
     />

@@ -96,13 +96,15 @@ function WorkspaceHoverCardContent({
   projectIconDataUri: string | null;
 }): ReactElement {
   const { t } = useTranslation();
-  const projectName = workspace.projectName.trim();
+  // A workspace with no project has no project row.
+  const projectName = workspace.projectName?.trim() ?? "";
+  const projectViewKey = workspace.projectViewKey;
   const projectInitial =
     projectIconPlaceholderLabelFromDisplayName(projectName).charAt(0).toUpperCase() || "?";
   return (
     <>
       <View style={styles.cardHeader}>
-        {projectName ? (
+        {projectName && projectViewKey !== null ? (
           <View style={styles.cardProjectRow}>
             <View
               accessibilityElementsHidden
@@ -113,7 +115,7 @@ function WorkspaceHoverCardContent({
               <ProjectIconView
                 iconDataUri={projectIconDataUri}
                 initial={projectInitial}
-                projectViewKey={workspace.projectViewKey}
+                projectViewKey={projectViewKey}
                 size={PROJECT_ICON_SIZE}
                 textStyle={styles.projectIconFallbackText}
               />

@@ -356,6 +356,34 @@ describe("hitTestFloatingPill", () => {
 });
 
 describe("createRecentProjectWorkspacesSelector", () => {
+  it("leaves out workspaces that belong to no project", () => {
+    const selector = createRecentProjectWorkspacesSelector(["srv-dev"]);
+    const wsMap = new Map<string, WorkspaceDescriptor>([
+      [
+        "scratch",
+        {
+          id: "scratch",
+          projectId: null,
+          projectDisplayName: null,
+          projectRootPath: null,
+          workspaceDirectory: "/home/me/.paseo/workspaces/scratch",
+          projectKind: null,
+          workspaceKind: "directory",
+          name: "scratch",
+          status: "done",
+          statusEnteredAt: new Date(1000),
+          createdAt: new Date(1000),
+          lastUserMessageAt: new Date(2000),
+          archivingAt: null,
+          diffStat: null,
+          scripts: [],
+        },
+      ],
+    ]);
+
+    expect(selector({ sessions: { "srv-dev": { workspaces: wsMap } } })).toEqual([]);
+  });
+
   it("returns the cached array reference when workspace maps have not changed", () => {
     const selector = createRecentProjectWorkspacesSelector(["srv-dev"]);
     const wsMap = new Map<string, WorkspaceDescriptor>([

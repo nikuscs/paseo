@@ -470,7 +470,8 @@ export interface MentionableWorkspace {
   id: string;
   name: string;
   title?: string | null;
-  projectId: string;
+  /** Null when the workspace belongs to no project. */
+  projectId: string | null;
   workspaceDirectory: string;
   background?: boolean;
   archivingAt?: string | null;
@@ -678,7 +679,7 @@ function buildAgentEntries(
     if (agent.id === input.currentAgentId || agent.archivedAt || agent.background) continue;
     const label = agentLabel(agent, input.untitledAgentLabel);
     const workspace = agent.workspaceId ? input.workspaces.get(agent.workspaceId) : undefined;
-    const project = workspace ? input.projects.get(workspace.projectId) : undefined;
+    const project = workspace?.projectId ? input.projects.get(workspace.projectId) : undefined;
     entries.push({
       kind: "agent",
       id: `agent:${agent.id}`,
@@ -713,7 +714,7 @@ function buildWorkspaceEntries(
   const entries: AgentMentionEntry[] = [];
   for (const workspace of input.workspaces.values()) {
     if (!isListedWorkspace(workspace)) continue;
-    const project = input.projects.get(workspace.projectId);
+    const project = workspace.projectId ? input.projects.get(workspace.projectId) : undefined;
     const name = workspaceName(workspace);
     const branch = distinctBranch(workspace);
     const directory = shortenPath(workspace.workspaceDirectory);
@@ -725,7 +726,7 @@ function buildWorkspaceEntries(
       emitText: workspaceMentionBadge(workspace, project).text,
       detailsInProject: joinParts([branch, directory]),
       projectRootPath: project?.projectRootPath ?? workspace.workspaceDirectory,
-      projectId: workspace.projectId,
+      projectId: workspace.projectId ?? undefined,
       lastActivityAt: Math.max(
         workspace.activityAt?.getTime() ?? 0,
         workspace.lastUserMessageAt?.getTime() ?? 0,

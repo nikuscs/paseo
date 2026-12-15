@@ -241,7 +241,8 @@ function SidebarWorkspaceMenuItems({
     const session = useSessionStore.getState().sessions[serverId];
     const workspace = session?.workspaces.get(workspaceId);
     if (workspace) {
-      addToChat?.add(workspaceMentionBadge(workspace, session?.projects.get(workspace.projectId)));
+      const project = workspace.projectId ? session?.projects.get(workspace.projectId) : undefined;
+      addToChat?.add(workspaceMentionBadge(workspace, project));
     }
   }, [addToChat, serverId, workspaceId]);
 

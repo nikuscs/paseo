@@ -143,8 +143,10 @@ export function compareStatusRows(
     return 1;
   }
 
-  const aProject = projectNamesByViewKey.get(a.projectViewKey) ?? "";
-  const bProject = projectNamesByViewKey.get(b.projectViewKey) ?? "";
+  const aProject =
+    a.projectViewKey === null ? "" : (projectNamesByViewKey.get(a.projectViewKey) ?? "");
+  const bProject =
+    b.projectViewKey === null ? "" : (projectNamesByViewKey.get(b.projectViewKey) ?? "");
   const projectCmp = aProject.localeCompare(bProject);
   if (projectCmp !== 0) return projectCmp;
 
