@@ -25,6 +25,7 @@ import type { BuiltinFilePanelProps } from "../panels";
 import { FileHandle } from "../file/handle";
 import { InMemoryFileSession } from "../file/testing";
 import { TextFilePanel } from "./panel";
+import { workspaceRef } from "@/workspace/ref";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -37,8 +38,7 @@ const THEME = {} as BuiltinFilePanelProps["theme"];
 const LAYOUT = { compact: false, platform: "web" } as BuiltinFilePanelProps["layout"];
 
 const PANE_CONTEXT_VALUE: PaneContextValue = {
-  serverId: "srv-1",
-  workspaceId: "ws-1",
+  workspace: workspaceRef("srv-1", "ws-1"),
   host: "main",
   tabId: "file-tab-1",
   target: { kind: "file", path: "src/app.ts" },

@@ -51,8 +51,7 @@ $PASEO_HOME/
 ├── config.json                          # Daemon configuration
 ├── server-id                            # Stable daemon identifier (plain text, "srv_<base64url>")
 ├── daemon-keypair.json                  # E2EE keypair for relay (mode 0600)
-├── paseo.pid                            # Daemon PID lock file
-├── local-credential                     # Per-run local client credential (mode 0600)
+├── paseo.pid                            # Daemon PID lock file (publishes listen + ownerEndpoint)
 ├── paseo.db                             # Daemon database (SQLite, with -wal and -shm files)
 ├── daemon.log                           # Default log file (path configurable)
 ├── agents/
@@ -239,8 +238,11 @@ unique per `(subscriber_agent_id, target_agent_id, COALESCE(target_server_id, ''
 
 The `mcp_server` module stores Bearer tokens for outside MCP clients in `mcp_server_credentials`:
 the label, the SHA-256 hash of the secret, the permissions as a JSON array, and the created,
-last-used, and expiry times. The plaintext token is never stored. See
-[mcp-server.md](mcp-server.md#tokens).
+last-used, and expiry times. The plaintext token is never stored. Version 2 adds `auth_kind`
+(`token` for owner-created tokens, `oauth` for apps that signed in) and `redirect_host`, plus
+`mcp_server_oauth_keys`, whose single row holds the key that signs OAuth client IDs. Both changes
+are additive, so an older daemon still reads the file. See
+[mcp-server.md](mcp-server.md#tokens) and [signing key](mcp-server.md#signing-key).
 
 ### Checkout turns
 
@@ -321,7 +323,7 @@ snapshot so a mixed edit can apply its live subset and still name the paths that
     cors: { allowedOrigins: string[] },
     relay: { enabled: boolean, endpoint: string, publicEndpoint: string, useTls: boolean, publicUseTls: boolean }, // new homes materialize enabled: false
     auth: { password: string },    // bcrypt hash, optional
-    mcpServer: { enabled: boolean, tunnelProviderId: string | null, publicUrl: string | null, auth: { bearerTokens: boolean, defaultPermissions: string[] } } // tokens live in paseo.db
+    mcpServer: { enabled: boolean, tunnelProviderId: string | null, publicUrl: string | null, auth: { bearerTokens: boolean, oauth: boolean, defaultPermissions: string[] } } // tokens live in paseo.db
   },
   app: {
     baseUrl: string
@@ -596,7 +598,7 @@ Array of workspace records. A workspace is a specific working directory within a
 | `worktreeRoot`                 | `string \| null`                                             | Backing checkout/worktree root. May differ from `cwd` for exact subprojects and remains persisted after the worktree is deleted so restore can reproduce the placement.                       |
 | `baseBranch`                   | `string \| null`                                             | Current base retained across archive and restore. Explicit selections and branch-off creation store exact refs; older records may store branch names. Null means no recorded base.            |
 | `isPaseoOwnedWorktree`         | `boolean`                                                    | Whether Paseo owns and may remove/recreate the backing `worktreeRoot`                                                                                                                         |
-| `isPaseoOwnedDirectory`        | `boolean`                                                    | Whether Paseo allocated `$PASEO_HOME/workspaces/<workspaceId>` for a projectless workspace                                                                                                    |
+| `isPaseoOwnedDirectory`        | `boolean`                                                    | Whether Paseo allocated `$PASEO_HOME/workspaces/<workspaceId>` for a projectless workspace. Archiving deletes that folder and Restore recreates it empty                                      |
 | `mainRepoRoot`                 | `string \| null`                                             | Main repository root for worktree checkouts, independent of both exact `cwd` and backing `worktreeRoot`                                                                                       |
 | `createdAt`                    | `string` (ISO 8601)                                          |                                                                                                                                                                                               |
 | `updatedAt`                    | `string` (ISO 8601)                                          |                                                                                                                                                                                               |
@@ -685,7 +687,6 @@ These small files are not validated as full Zod schemas but are persisted under 
 | `server-id`           | Plain text, e.g. `srv_<base64url>`                             | Stable per-`$PASEO_HOME` daemon ID. Overridable via `PASEO_SERVER_ID` env.        |
 | `daemon-keypair.json` | `{ v: 2, publicKeyB64, secretKeyB64 }` (libsodium box keypair) | E2EE relay identity. Written with mode `0600`. Regenerated if file is unreadable. |
 | `paseo.pid`           | JSON `{ pid, startedAt, ... }`                                 | PID lock; prevents two daemons sharing one `$PASEO_HOME`.                         |
-| `local-credential`    | 32 random bytes encoded as base64url text                      | Rotated before each listen and deleted on shutdown; mode `0600`.                  |
 | `daemon.log`          | Pino log output                                                | Default location; path/rotation configurable via `log.file` in `config.json`.     |
 
 ---

@@ -18,6 +18,7 @@ import {
   type WorkspaceTabPresentation,
 } from "@/screens/workspace/workspace-tab-presentation";
 import { useFilePanelOpenWithMenu, type FilePanelOpenWithMenu } from "@/file-panels";
+import type { WorkspaceRef } from "@/workspace/ref";
 import { useFileTabMenu } from "@/screens/workspace/use-file-tab-menu";
 import { MobileTabTrailingAccessory } from "@/screens/workspace/workspace-tab-trailing-accessory";
 import { useAddAgentToChat } from "@/composer/use-add-to-chat";
@@ -137,8 +138,7 @@ interface MobileWorkspaceTabSwitcherProps {
   paneId?: string;
   tabs: WorkspaceTabDescriptor[];
   activeTabKey: string;
-  normalizedServerId: string;
-  normalizedWorkspaceId: string;
+  workspace: WorkspaceRef;
   onSelectSwitcherTab: (key: string) => void;
   createTerminalDisabled: boolean;
   onCreateDraftTab: (input?: { paneId?: string }) => void;
@@ -206,8 +206,7 @@ function MobileWorkspaceTabOption({
   tab,
   tabIndex,
   tabCount,
-  normalizedServerId,
-  normalizedWorkspaceId,
+  workspace,
   selected,
   active,
   onPress,
@@ -227,8 +226,7 @@ function MobileWorkspaceTabOption({
   tab: WorkspaceTabDescriptor;
   tabIndex: number;
   tabCount: number;
-  normalizedServerId: string;
-  normalizedWorkspaceId: string;
+  workspace: WorkspaceRef;
   selected: boolean;
   active: boolean;
   onPress: () => void;
@@ -269,7 +267,7 @@ function MobileWorkspaceTabOption({
   );
   const menuTestIDBase = `workspace-tab-menu-${tab.tabId}`;
   const addAgentToChat = useAddAgentToChat(
-    { serverId: normalizedServerId, workspaceId: normalizedWorkspaceId },
+    workspace,
     tab.target.kind === "agent" ? tab.target.agentId : null,
   );
   const menuEntries = buildWorkspaceTabMenuEntries({
@@ -298,8 +296,8 @@ function MobileWorkspaceTabOption({
     labels: tabMenuLabels,
     onTogglePin: (tabId) => {
       const workspaceKey = buildWorkspaceTabPersistenceKey({
-        serverId: normalizedServerId,
-        workspaceId: normalizedWorkspaceId,
+        serverId: workspace.serverId,
+        workspaceId: workspace.workspaceId,
       });
       if (workspaceKey) useWorkspaceLayoutStore.getState().toggleTabPinned(workspaceKey, tabId);
     },
@@ -320,13 +318,10 @@ function MobileWorkspaceTabOption({
     [t],
   );
   const fallbackLabel = getFallbackTabOptionLabel(tab, fallbackLabels);
-  const openWith = useFilePanelOpenWithMenu(
-    { serverId: normalizedServerId, workspaceId: normalizedWorkspaceId, tabId: tab.tabId },
-    menuTestIDBase,
-  );
+  const openWith = useFilePanelOpenWithMenu({ workspace, tabId: tab.tabId }, menuTestIDBase);
   const fileMenu = useFileTabMenu({
-    serverId: normalizedServerId,
-    workspaceId: normalizedWorkspaceId,
+    serverId: workspace.serverId,
+    workspaceId: workspace.workspaceId,
     tab,
     testIDBase: menuTestIDBase,
     onRevealInFiles: onDismissSwitcher,
@@ -349,11 +344,7 @@ function MobileWorkspaceTabOption({
   );
 
   return (
-    <WorkspaceTabPresentationResolver
-      tab={tab}
-      serverId={normalizedServerId}
-      workspaceId={normalizedWorkspaceId}
-    >
+    <WorkspaceTabPresentationResolver tab={tab} workspace={workspace}>
       {renderPresentation}
     </WorkspaceTabPresentationResolver>
   );
@@ -362,8 +353,7 @@ function MobileWorkspaceTabOption({
 export const MobileWorkspaceTabSwitcher = memo(function MobileWorkspaceTabSwitcher({
   tabs,
   activeTabKey,
-  normalizedServerId,
-  normalizedWorkspaceId,
+  workspace,
   onSelectSwitcherTab,
   createTerminalDisabled,
   onCreateDraftTab,
@@ -498,8 +488,7 @@ export const MobileWorkspaceTabSwitcher = memo(function MobileWorkspaceTabSwitch
           tab={tab}
           tabIndex={tabIndex}
           tabCount={tabs.length}
-          normalizedServerId={normalizedServerId}
-          normalizedWorkspaceId={normalizedWorkspaceId}
+          workspace={workspace}
           selected={selected}
           active={active}
           onPress={onPress}
@@ -522,8 +511,7 @@ export const MobileWorkspaceTabSwitcher = memo(function MobileWorkspaceTabSwitch
       tabByKey,
       tabIndexByKey,
       tabs.length,
-      normalizedServerId,
-      normalizedWorkspaceId,
+      workspace,
       onCopyResumeCommand,
       onCopyAgentId,
       onCopyTerminalId,

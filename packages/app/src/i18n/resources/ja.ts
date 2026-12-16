@@ -233,6 +233,9 @@ export const ja: TranslationResources = {
       removeBrowserElement: "ブラウザ要素の添付ファイルを削除",
       openReview: "レビュー添付ファイルを開く",
       removeReview: "レビュー添付ファイルを削除",
+      kindImage_one: "画像 {{count}} 件",
+      kindImage_other: "画像 {{count}} 件",
+      untitledImage: "画像",
     },
     errors: {
       removePluginCommandAttachments: "/{{command}} を実行するには添付ファイルを削除してください。",
@@ -1105,6 +1108,13 @@ export const ja: TranslationResources = {
             "実行中のエージェント{{count}}件が停止されます（取り消しても停止したターンは再開されません）",
           runningAgents:
             "実行中のエージェント{{count}}件が停止されます（取り消しても停止したターンは再開されません）",
+          uncommittedFileDeleted: "未コミットのファイル{{count}}件が完全に削除されます",
+          uncommittedFilesDeleted: "未コミットのファイル{{count}}件が完全に削除されます",
+          reasonWithDiffStat: "{{reason}}（{{diffStat}}）",
+          folderItemDeleted: "フォルダ内の{{count}}項目が完全に削除されます",
+          folderItemsDeleted: "フォルダ内の{{count}}項目が完全に削除されます",
+          checkFailed: "このワークスペースを確認できませんでした: {{message}}",
+          pluginWarning: "{{plugin}}: {{warning}}",
         },
       },
       diff: {
@@ -1535,6 +1545,11 @@ export const ja: TranslationResources = {
           '"{{projectName}}"を削除しますか？\n\n{{workspaces}}と{{agents}}をアーカイブし、ターミナルを閉じます。ディスク上のファイルは変更されません。',
         removeMessageWithRunningAgents:
           '"{{projectName}}"を削除しますか？\n\n{{workspaces}}をアーカイブし、{{runningAgents}}を停止します（{{agents}}をアーカイブし、ターミナルを閉じます）。ディスク上のファイルは変更されません。',
+        removeMessageDisposingWorktrees:
+          '"{{projectName}}"を削除しますか？\n\n{{workspaces}}をアーカイブし、ターミナルを閉じ、Paseo の worktree を削除します。プロジェクトフォルダは変更されません。',
+        removeMessageDisposingWorktreesWithAgents:
+          '"{{projectName}}"を削除しますか？\n\n{{workspaces}}と{{agents}}をアーカイブし、ターミナルを閉じ、Paseo の worktree を削除します。プロジェクトフォルダは変更されません。',
+        removeMessageWithWarnings: '"{{projectName}}"を削除しますか？\n\n{{warnings}}',
         workspaceCount_one: "{{count}}件のワークスペース",
         workspaceCount_other: "{{count}}件のワークスペース",
         agentCount_one: "{{count}}件のエージェント",
@@ -1628,6 +1643,8 @@ export const ja: TranslationResources = {
         agentsArchived_one: "エージェントをアーカイブしました",
         agentsArchived_other: "{{count}} 個のエージェントをアーカイブしました",
         archiveAgentsFailed: "一部のエージェントをアーカイブできませんでした",
+        archivedDirectoryLeftBehind:
+          "ワークスペースをアーカイブしました。フォルダーはディスクに残っています: {{path}}",
       },
     },
   },

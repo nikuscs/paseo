@@ -720,6 +720,7 @@ interface ComposerTextSurfaceProps {
   textReplacementKey: string;
   textInputRef: React.Ref<ComposerTextInputHandle>;
   textInputStyle: ComposerEditorProps["style"];
+  intrinsicHeight?: ComposerEditorProps["androidIntrinsicHeight"];
   readOnlyTextStyle: React.ComponentProps<typeof Text>["style"];
   isMonospace: boolean;
   minHeight: number;
@@ -743,6 +744,15 @@ interface ComposerTextSurfaceProps {
   focusHintVisible: boolean;
   focusInputKeys: ShortcutChord | null | undefined;
   focusHintLabel: string;
+}
+
+/** Android anchors growing text at its final bounds; fullscreen keeps the default layout. */
+function androidIntrinsicHeightProps(
+  fullscreen: boolean | undefined,
+  intrinsicHeight: ComposerEditorProps["androidIntrinsicHeight"],
+): Pick<ComposerEditorProps, "androidIntrinsicHeight" | "textAlignVertical"> | undefined {
+  if (Platform.OS !== "android" || fullscreen || !intrinsicHeight) return undefined;
+  return { androidIntrinsicHeight: intrinsicHeight, textAlignVertical: "top" };
 }
 
 /**
@@ -831,6 +841,7 @@ function ComposerTextSurface(props: ComposerTextSurfaceProps): React.ReactElemen
         maxHeight={props.maxHeight}
         paddingRight={focusHintWidth ?? compactPaddingRight}
         fullscreen={props.fullscreen}
+        {...androidIntrinsicHeightProps(props.fullscreen, props.intrinsicHeight)}
         submitBehavior={props.submitBehavior}
         scrollEnabled={props.scrollEnabled}
         editable={props.editable}
@@ -1519,6 +1530,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
       presentationKey: isFullscreen,
     });
     const { style: composerHeightStyle, scrollEnabled: isComposerScrollEnabled } = composerHeight;
+    const intrinsicHeight = composerHeight.mode === "intrinsic" ? composerHeight.style : undefined;
     const measuredComposerHeight = resolveMeasuredComposerHeight(composerHeight);
     const updateComposerHeightForText = measuredComposerHeight?.onTextChange;
     const resetComposerHeight = measuredComposerHeight?.reset;
@@ -2265,6 +2277,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
             textReplacementKey={textReplacement.key}
             textInputRef={assignTextInput}
             textInputStyle={textInputStyle}
+            intrinsicHeight={intrinsicHeight}
             readOnlyTextStyle={readOnlyTextStyle}
             isMonospace={mode.isMonospace}
             minHeight={MIN_INPUT_HEIGHT}
@@ -2303,6 +2316,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         textReplacement,
         assignTextInput,
         textInputStyle,
+        intrinsicHeight,
         readOnlyTextStyle,
         mode.isMonospace,
         maxInputHeight,

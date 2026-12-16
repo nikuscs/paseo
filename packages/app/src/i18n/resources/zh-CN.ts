@@ -232,6 +232,9 @@ export const zhCN: TranslationResources = {
       removeBrowserElement: "移除浏览器元素附件",
       openReview: "打开 review 附件",
       removeReview: "移除 review 附件",
+      kindImage_one: "{{count}} 张图片",
+      kindImage_other: "{{count}} 张图片",
+      untitledImage: "图片",
     },
     errors: {
       removePluginCommandAttachments: "请先移除附件，再运行 /{{command}}。",
@@ -1082,6 +1085,13 @@ export const zhCN: TranslationResources = {
           unpushedCommits: "{{count}} 个未 push 的 commit",
           runningAgent: "将停止 {{count}} 个正在运行的 Agent（撤销无法恢复已停止的轮次）",
           runningAgents: "将停止 {{count}} 个正在运行的 Agent（撤销无法恢复已停止的轮次）",
+          uncommittedFileDeleted: "{{count}} 个未提交的文件将被永久删除",
+          uncommittedFilesDeleted: "{{count}} 个未提交的文件将被永久删除",
+          reasonWithDiffStat: "{{reason}}（{{diffStat}}）",
+          folderItemDeleted: "文件夹中的 {{count}} 个项目将被永久删除",
+          folderItemsDeleted: "文件夹中的 {{count}} 个项目将被永久删除",
+          checkFailed: "无法检查此工作区：{{message}}",
+          pluginWarning: "{{plugin}}：{{warning}}",
         },
       },
       diff: {
@@ -1511,6 +1521,11 @@ export const zhCN: TranslationResources = {
           "移除「{{projectName}}」？\n\n这将归档 {{workspaces}}和 {{agents}}，并关闭终端。磁盘上的文件不会被更改。",
         removeMessageWithRunningAgents:
           "移除「{{projectName}}」？\n\n这将归档 {{workspaces}}并停止 {{runningAgents}}（同时归档 {{agents}}并关闭终端）。磁盘上的文件不会被更改。",
+        removeMessageDisposingWorktrees:
+          "移除「{{projectName}}」？\n\n这将归档 {{workspaces}}、关闭终端并删除 Paseo 的 worktree。你的项目文件夹不会被更改。",
+        removeMessageDisposingWorktreesWithAgents:
+          "移除「{{projectName}}」？\n\n这将归档 {{workspaces}}和 {{agents}}、关闭终端并删除 Paseo 的 worktree。你的项目文件夹不会被更改。",
+        removeMessageWithWarnings: "移除「{{projectName}}」？\n\n{{warnings}}",
         workspaceCount_one: "{{count}} 个工作区",
         workspaceCount_other: "{{count}} 个工作区",
         agentCount_one: "{{count}} 个 Agent",
@@ -1603,6 +1618,7 @@ export const zhCN: TranslationResources = {
         agentsArchived_one: "已归档智能体",
         agentsArchived_other: "已归档 {{count}} 个智能体",
         archiveAgentsFailed: "未能归档全部智能体",
+        archivedDirectoryLeftBehind: "工作区已归档。其文件夹仍在磁盘上：{{path}}",
       },
     },
   },

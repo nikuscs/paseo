@@ -27,6 +27,8 @@ export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorPro
       submitBehavior,
       autoFocus,
       style,
+      androidIntrinsicHeight,
+      textAlignVertical,
       dataSet,
       testID,
     },
@@ -95,6 +97,8 @@ export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorPro
         scrollEnabled={scrollEnabled}
         autoFocus={autoFocus}
         style={style}
+        androidIntrinsicHeight={androidIntrinsicHeight}
+        textAlignVertical={textAlignVertical}
         multiline
         submitBehavior={submitBehavior}
       />

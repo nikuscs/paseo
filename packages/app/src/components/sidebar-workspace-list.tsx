@@ -34,10 +34,10 @@ import {
 import { useTranslation } from "react-i18next";
 import { router, usePathname, type Href } from "expo-router";
 import {
-  navigateToWorkspace,
   useActiveWorkspaceSelection,
   type ActiveWorkspaceSelection,
 } from "@/stores/navigation-active-workspace-store";
+import { useWorkspaceSwitchCommand } from "@/mobile-panels/switch-cover";
 import {
   useSidebarSelectedWorkspace,
   useSidebarWorkspaceHighlightEnabled,
@@ -1528,12 +1528,14 @@ function WorkspaceRowItem({
   isDragging = false,
   dragHandleProps,
 }: WorkspaceRowItemProps) {
+  // On a compact native drawer this covers the outgoing pane and closes the drawer before routing.
+  const { openWorkspace } = useWorkspaceSwitchCommand();
   const handlePress = useCallback(() => {
     if (!workspace.serverId) {
       return;
     }
-    navigateToWorkspace({ serverId: workspace.serverId, workspaceId: workspace.workspaceId });
-  }, [workspace.serverId, workspace.workspaceId]);
+    openWorkspace({ serverId: workspace.serverId, workspaceId: workspace.workspaceId });
+  }, [openWorkspace, workspace.serverId, workspace.workspaceId]);
 
   return (
     <WorkspaceRow

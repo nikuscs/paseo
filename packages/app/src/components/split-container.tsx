@@ -46,6 +46,7 @@ import { SplitDropZone, type SplitDropZoneHover } from "@/components/split-drop-
 import { deriveWorkspacePaneState } from "@/screens/workspace/workspace-pane-state";
 import type { WorkspacePaneContentModel } from "@/screens/workspace/workspace-pane-content";
 import { WorkspacePanelHost } from "@/screens/workspace/workspace-panel-host";
+import type { WorkspaceRef } from "@/workspace/ref";
 import {
   WorkspaceDesktopTabsRow,
   useWorkspaceNewTabKeyboardAction,
@@ -77,9 +78,7 @@ interface SplitContainerProps {
    * place of its tab rail; above a split it carries workspace controls only.
    */
   renderCompactHeader: (paneTabs: WorkspaceCompactHeaderTabs | null) => ReactNode;
-  workspaceKey: string;
-  normalizedServerId: string;
-  normalizedWorkspaceId: string;
+  workspace: WorkspaceRef;
   isWorkspaceFocused: boolean;
   uiTabs: WorkspaceTab[];
   hoveredCloseTabKey: string | null;
@@ -149,7 +148,6 @@ interface SplitNodeViewProps extends Omit<
 interface SplitPaneViewProps extends Omit<
   SplitNodeViewProps,
   | "node"
-  | "workspaceKey"
   | "focusedPaneId"
   | "activeDragTabId"
   | "showDropZones"
@@ -171,9 +169,7 @@ const EMPTY_SPLIT_SIZES: number[] = [];
 
 export function SplitContainer({
   layout,
-  workspaceKey,
-  normalizedServerId,
-  normalizedWorkspaceId,
+  workspace,
   isWorkspaceFocused,
   uiTabs,
   hoveredCloseTabKey,
@@ -205,6 +201,7 @@ export function SplitContainer({
   renderMainHeader,
   renderCompactHeader,
 }: SplitContainerProps) {
+  const workspaceKey = workspace.key;
   const inheritedWindowChromeCorners = useWindowChromeCorners();
   const windowChromeCorners = inheritedWindowChromeCorners;
   const { activeDragTabId, dropPreview, tabDropPreview } = useWorkspaceTabDrag();
@@ -289,11 +286,9 @@ export function SplitContainer({
             {renderRoot ? (
               <SplitNodeView
                 node={renderRoot}
-                workspaceKey={workspaceKey}
+                workspace={workspace}
                 uiTabs={uiTabs}
                 focusedPaneId={layout.focusedPaneId}
-                normalizedServerId={normalizedServerId}
-                normalizedWorkspaceId={normalizedWorkspaceId}
                 isWorkspaceFocused={isWorkspaceFocused}
                 hoveredCloseTabKey={hoveredCloseTabKey}
                 setHoveredCloseTabKey={setHoveredCloseTabKey}
@@ -431,11 +426,9 @@ function isSplitNodeHidden(node: SplitNode): boolean {
 
 function SplitNodeView({
   node,
-  workspaceKey,
+  workspace,
   uiTabs,
   focusedPaneId,
-  normalizedServerId,
-  normalizedWorkspaceId,
   isWorkspaceFocused,
   hoveredCloseTabKey,
   setHoveredCloseTabKey,
@@ -477,6 +470,7 @@ function SplitNodeView({
   availableWidth,
 }: SplitNodeViewProps) {
   const [groupContainerSize, setGroupContainerSize] = useState(0);
+  const workspaceKey = workspace.key;
   const groupId = node.kind === "group" ? node.group.id : null;
   const groupDirection = node.kind === "group" ? node.group.direction : null;
 
@@ -532,8 +526,7 @@ function SplitNodeView({
             pane={node.pane}
             uiTabs={uiTabs}
             isFocused={node.pane.id === focusedPaneId}
-            normalizedServerId={normalizedServerId}
-            normalizedWorkspaceId={normalizedWorkspaceId}
+            workspace={workspace}
             isWorkspaceFocused={isWorkspaceFocused}
             hoveredCloseTabKey={hoveredCloseTabKey}
             setHoveredCloseTabKey={setHoveredCloseTabKey}
@@ -600,11 +593,9 @@ function SplitNodeView({
             >
               <SplitNodeView
                 node={child}
-                workspaceKey={workspaceKey}
+                workspace={workspace}
                 uiTabs={uiTabs}
                 focusedPaneId={focusedPaneId}
-                normalizedServerId={normalizedServerId}
-                normalizedWorkspaceId={normalizedWorkspaceId}
                 isWorkspaceFocused={isWorkspaceFocused}
                 hoveredCloseTabKey={hoveredCloseTabKey}
                 setHoveredCloseTabKey={setHoveredCloseTabKey}
@@ -682,8 +673,7 @@ const SplitPaneView = memo(function SplitPaneView({
   pane,
   uiTabs,
   isFocused,
-  normalizedServerId,
-  normalizedWorkspaceId,
+  workspace,
   isWorkspaceFocused,
   hoveredCloseTabKey,
   setHoveredCloseTabKey,
@@ -888,8 +878,7 @@ const SplitPaneView = memo(function SplitPaneView({
                     paneId={pane.id}
                     isFocused={isFocused && isWorkspaceFocused}
                     tabs={desktopTabRowItems}
-                    normalizedServerId={normalizedServerId}
-                    normalizedWorkspaceId={normalizedWorkspaceId}
+                    workspace={workspace}
                     setHoveredCloseTabKey={setHoveredCloseTabKey}
                     onNavigateTab={onNavigateTab}
                     onCloseTab={onCloseTab}
@@ -932,8 +921,7 @@ const SplitPaneView = memo(function SplitPaneView({
             paneId={pane.id}
             tabs={paneTabs}
             activeTabId={activeTabDescriptor?.tabId ?? null}
-            normalizedServerId={normalizedServerId}
-            normalizedWorkspaceId={normalizedWorkspaceId}
+            workspace={workspace}
             isWorkspaceFocused={isWorkspaceFocused}
             isPaneFocused={isFocused}
             onFocusPane={stableOnFocusPane}

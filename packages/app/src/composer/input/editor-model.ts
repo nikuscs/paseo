@@ -97,6 +97,9 @@ export interface ComposerEditorProps {
   paddingRight?: number;
   fullscreen?: boolean;
   style?: EditingTextInputProps["style"];
+  /** Android only: the plain editor anchors growing text at these bounds. */
+  androidIntrinsicHeight?: EditingTextInputProps["androidIntrinsicHeight"];
+  textAlignVertical?: EditingTextInputProps["textAlignVertical"];
   dataSet?: EditingTextInputProps["dataSet"];
   testID?: string;
 }

@@ -14,6 +14,7 @@ import { diffEntryHeaders } from "./diff-snapshot";
 import { useCheckoutDiffQuery } from "@/git/use-diff-query";
 import { useCheckoutStatusQuery } from "@/git/use-status-query";
 import { useWorkingDiffComparison } from "@/git/working-diff-comparison";
+import type { WorkspaceRef } from "@/workspace/ref";
 import {
   DIFF_COMMIT_CHOICES,
   DIFF_TURN_CHOICES,
@@ -36,8 +37,7 @@ const NO_FILES: ParsedDiffFile[] = [];
 const NO_TURN_COMPARE: CheckoutDiffCompare = { mode: "uncommitted" };
 
 interface UseWorkingDiffOptions {
-  serverId: string;
-  workspaceId?: string;
+  workspace: WorkspaceRef;
   cwd: string;
   ignoreWhitespace: boolean;
   enabled: boolean;
@@ -46,14 +46,14 @@ interface UseWorkingDiffOptions {
 }
 
 export function useWorkingDiff({
-  serverId,
-  workspaceId,
+  workspace,
   cwd,
   ignoreWhitespace,
   enabled,
   queryScope,
   presentation,
 }: UseWorkingDiffOptions) {
+  const { serverId, workspaceId } = workspace;
   const {
     status,
     isLoading: isStatusLoading,
@@ -145,8 +145,7 @@ export function useWorkingDiff({
   });
 
   const reviewFeedback = useReviewFeedback({
-    serverId,
-    workspaceId,
+    workspace,
     reviewDraftKey,
     attachment: reviewAttachment,
   });

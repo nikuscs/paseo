@@ -230,6 +230,9 @@ export const en = {
       removeBrowserElement: "Remove browser element attachment",
       openReview: "Open review attachment",
       removeReview: "Remove review attachment",
+      kindImage_one: "{{count}} image",
+      kindImage_other: "{{count}} images",
+      untitledImage: "Image",
     },
     errors: {
       removePluginCommandAttachments: "Remove attachments to run /{{command}}.",
@@ -1103,6 +1106,13 @@ export const en = {
             "{{count}} running agent will be stopped (Undo cannot resume a stopped turn)",
           runningAgents:
             "{{count}} running agents will be stopped (Undo cannot resume a stopped turn)",
+          uncommittedFileDeleted: "{{count}} uncommitted file will be permanently deleted",
+          uncommittedFilesDeleted: "{{count}} uncommitted files will be permanently deleted",
+          reasonWithDiffStat: "{{reason}} ({{diffStat}})",
+          folderItemDeleted: "{{count}} item in the folder will be permanently deleted",
+          folderItemsDeleted: "{{count}} items in the folder will be permanently deleted",
+          checkFailed: "Couldn't check this workspace: {{message}}",
+          pluginWarning: "{{plugin}}: {{warning}}",
         },
       },
       diff: {
@@ -1579,6 +1589,11 @@ export const en = {
           'Remove "{{projectName}}"?\n\nThis will archive {{workspaces}} and {{agents}}, and close terminals. Files on disk will not be changed.',
         removeMessageWithRunningAgents:
           'Remove "{{projectName}}"?\n\nThis will archive {{workspaces}} and stop {{runningAgents}} (archiving {{agents}} and closing terminals). Files on disk will not be changed.',
+        removeMessageDisposingWorktrees:
+          'Remove "{{projectName}}"?\n\nThis will archive {{workspaces}}, close terminals, and remove Paseo worktrees. Your project folder will not be changed.',
+        removeMessageDisposingWorktreesWithAgents:
+          'Remove "{{projectName}}"?\n\nThis will archive {{workspaces}} and {{agents}}, close terminals, and remove Paseo worktrees. Your project folder will not be changed.',
+        removeMessageWithWarnings: 'Remove "{{projectName}}"?\n\n{{warnings}}',
         workspaceCount_one: "{{count}} workspace",
         workspaceCount_other: "{{count}} workspaces",
         agentCount_one: "{{count}} agent",
@@ -1672,6 +1687,7 @@ export const en = {
         agentsArchived_one: "Agent archived",
         agentsArchived_other: "{{count}} agents archived",
         archiveAgentsFailed: "Couldn't archive every agent",
+        archivedDirectoryLeftBehind: "Workspace archived. Its folder is still on disk: {{path}}",
       },
     },
   },
@@ -4221,12 +4237,20 @@ type DurationPluralKey = `${"days" | "hours" | "minutes"}_${PluralCategory}`;
 type AgoPluralKey = `${"daysAgo" | "hoursAgo" | "minutesAgo"}_${PluralCategory}`;
 type TestFilesHiddenPluralKey = `testFilesHidden_${PluralCategory}`;
 type HeartbeatCountPluralKey = `heartbeatCount_${PluralCategory}`;
+type ComposerQueuePluralKey = `attachmentCount_${PluralCategory}`;
+type ComposerAttachmentsPluralKey = `kindImage_${PluralCategory}`;
 type ProjectConfirmationPluralKey =
   `${"workspaceCount" | "agentCount" | "runningAgentCount"}_${PluralCategory}`;
 
 // i18next plural categories differ by locale, so locale catalogs may add the
 // explicit v4 suffixes they need while retaining the canonical fallback keys.
 export type TranslationResources = TranslationResourcesBase & {
+  composer: TranslationResourcesBase["composer"] & {
+    queue: TranslationResourcesBase["composer"]["queue"] &
+      Partial<Record<ComposerQueuePluralKey, string>>;
+    attachments: TranslationResourcesBase["composer"]["attachments"] &
+      Partial<Record<ComposerAttachmentsPluralKey, string>>;
+  };
   providerUsage: TranslationResourcesBase["providerUsage"] & {
     duration: TranslationResourcesBase["providerUsage"]["duration"] &
       Partial<Record<DurationPluralKey, string>>;

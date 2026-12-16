@@ -35,6 +35,10 @@ import {
 } from "../support/helpers/new-workspace";
 import { gotoAppShell } from "../support/helpers/app";
 import { seedAgentProfiles } from "../support/helpers/agent-profiles";
+import {
+  ensureExplorerSidebar,
+  ensureWorkspaceAgentPaneVisible,
+} from "../support/helpers/workspace-tabs";
 import { seedWorkspace } from "../support/helpers/seed-client";
 
 const TEST_COMMANDS = [
@@ -1436,6 +1440,45 @@ test.describe("Composer autocomplete", () => {
 
       expect(Math.abs(popoverBox!.x - composerBox!.x)).toBeLessThanOrEqual(4);
       expect(Math.abs(popoverBox!.width - composerBox!.width)).toBeLessThanOrEqual(4);
+    } finally {
+      await agent.cleanup();
+    }
+  });
+
+  test("follows the composer when Explorer closes in a wide window", async ({ page }) => {
+    await page.setViewportSize({ width: 1928, height: 1044 });
+    await installListCommandsStub(page);
+    const agent = await openReadyMockAgent(page);
+
+    try {
+      await ensureExplorerSidebar(page);
+      const input = composerLocator(page);
+      await expect(input).toBeEditable({ timeout: 30_000 });
+      await input.fill("/");
+      const popover = page.getByTestId("composer-autocomplete-popover");
+      await expect(popover.getByText("/help", { exact: true }).first()).toBeVisible({
+        timeout: 30_000,
+      });
+
+      const composer = page.getByTestId("message-input-root");
+      const composerBefore = await composer.boundingBox();
+
+      await ensureWorkspaceAgentPaneVisible(page);
+
+      await expect
+        .poll(async () => (await composer.boundingBox())?.x, { timeout: 10_000 })
+        .not.toBe(composerBefore!.x);
+      // Give the Explorer animation time to settle before comparing positions.
+      await expect
+        .poll(
+          async () => {
+            const composerBox = await composer.boundingBox();
+            const popoverBox = await popover.boundingBox();
+            return Math.abs(popoverBox!.x - composerBox!.x);
+          },
+          { timeout: 5_000 },
+        )
+        .toBeLessThanOrEqual(4);
     } finally {
       await agent.cleanup();
     }

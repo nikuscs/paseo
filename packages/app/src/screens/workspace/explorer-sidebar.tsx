@@ -21,6 +21,7 @@ import { useIsCompactFormFactor } from "@/constants/layout";
 import { useTrailingRegionLayout } from "@/shell-layout/provider";
 import { SPACING } from "@/styles/theme";
 import { WindowChromeRegion, WindowChromeSafeArea } from "@/utils/desktop-window";
+import type { WorkspaceRef } from "@/workspace/ref";
 
 interface ExplorerSidebarDockProps extends Pick<
   WorkspaceDesktopTabsRowProps,
@@ -41,8 +42,7 @@ interface ExplorerSidebarDockProps extends Pick<
   onCloseOtherTabs: (tabId: string, tabs: WorkspaceTabDescriptor[]) => Promise<void> | void;
   pane: SplitPane;
   uiTabs: WorkspaceTab[];
-  normalizedServerId: string;
-  normalizedWorkspaceId: string;
+  workspace: WorkspaceRef;
   isWorkspaceFocused: boolean;
   paneFocusSuspended: boolean;
   closingTabIds: ReadonlySet<string>;
@@ -60,8 +60,7 @@ interface ExplorerSidebarDockProps extends Pick<
 export function ExplorerSidebarDock({
   pane,
   uiTabs,
-  normalizedServerId,
-  normalizedWorkspaceId,
+  workspace,
   isWorkspaceFocused,
   paneFocusSuspended,
   closingTabIds,
@@ -161,8 +160,7 @@ export function ExplorerSidebarDock({
                   externalDndContext={externalDndContext}
                   paneId={pane.id}
                   tabs={tabItems}
-                  normalizedServerId={normalizedServerId}
-                  normalizedWorkspaceId={normalizedWorkspaceId}
+                  workspace={workspace}
                   activeDragTabId={activeDragTabId}
                   tabDropPreviewIndex={
                     tabDropPreview?.paneId === pane.id ? tabDropPreview.indicatorIndex : null
@@ -183,8 +181,7 @@ export function ExplorerSidebarDock({
               paneId={pane.id}
               tabs={tabs}
               activeTabId={activeTabId}
-              normalizedServerId={normalizedServerId}
-              normalizedWorkspaceId={normalizedWorkspaceId}
+              workspace={workspace}
               isWorkspaceFocused={isWorkspaceFocused}
               isPaneFocused={!paneFocusSuspended}
               buildPaneContentModel={buildPaneContentModel}

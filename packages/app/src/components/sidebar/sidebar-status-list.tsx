@@ -20,7 +20,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { View, Text } from "react-native";
 import type { GestureType } from "react-native-gesture-handler";
-import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
+import { useWorkspaceSwitchCommand } from "@/mobile-panels/switch-cover";
 import { useSidebarSelectedWorkspace } from "@/components/sidebar/sidebar-selected-workspace";
 import { type SidebarWorkspaceEntry } from "@/hooks/use-sidebar-workspaces-list";
 import type { StatusGroupKey } from "@/hooks/sidebar-status-view-model";
@@ -1160,10 +1160,12 @@ const StatusWorkspaceRow = memo(function StatusWorkspaceRow({
     activeWorkspaceSelection?.workspaceId === workspace.workspaceId;
 
   const isSwipingRow = useIsSwipingRow();
+  // On a compact native drawer this covers the outgoing pane and closes the drawer before routing.
+  const { openWorkspace } = useWorkspaceSwitchCommand();
   const handlePress = useCallback(() => {
     if (!workspace.serverId || isSwipingRow()) return;
-    navigateToWorkspace({ serverId: workspace.serverId, workspaceId: workspace.workspaceId });
-  }, [isSwipingRow, workspace.serverId, workspace.workspaceId]);
+    openWorkspace({ serverId: workspace.serverId, workspaceId: workspace.workspaceId });
+  }, [isSwipingRow, openWorkspace, workspace.serverId, workspace.workspaceId]);
 
   return (
     <StatusWorkspaceRowWithMenu
