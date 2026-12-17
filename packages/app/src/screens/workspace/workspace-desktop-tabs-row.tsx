@@ -808,8 +808,7 @@ function TabChip({
   const { t } = useTranslation();
   const openWith = useFilePanelOpenWithMenu({ workspace, tabId: tab.tabId }, contextMenuTestId);
   const fileMenu = useFileTabMenu({
-    serverId: workspace.serverId,
-    workspaceId: workspace.workspaceId,
+    workspace,
     tab,
     testIDBase: contextMenuTestId,
   });

@@ -4,6 +4,7 @@ import type {
   AssistantFileLinkSource,
 } from "@/assistant-file-links";
 import type { ChipActionTarget } from "@/reference-chip";
+import type { WorkspaceFileScope } from "@/workspace/file-actions";
 
 export interface Point {
   x: number;
@@ -15,11 +16,7 @@ export interface LinkMenuLink {
   sourceType?: "markdown" | "text" | "inline-code";
 }
 
-export interface LinkMenuWorkspace {
-  serverId: string;
-  workspaceId?: string;
-  workspaceRoot: string;
-}
+export type LinkMenuWorkspace = WorkspaceFileScope;
 
 type PathInspection = Extract<AssistantFileLinkInspection, { kind: "path" }>;
 

@@ -1756,8 +1756,7 @@ function useDiffDocumentFocusState(input: {
 }
 
 function useChangesWorkingMode({
-  serverId,
-  workspaceId,
+  workspace,
   cwd,
   status,
   reviewActions,
@@ -1769,8 +1768,7 @@ function useChangesWorkingMode({
   changelistMenu,
   onRevertPath,
 }: {
-  serverId: string;
-  workspaceId?: string | null;
+  workspace: WorkspaceRef;
   cwd: string;
   status: CheckoutStatusPayload | null;
   reviewActions: ReturnType<typeof useWorkingDiff>["reviewActions"];
@@ -1783,6 +1781,7 @@ function useChangesWorkingMode({
   // The changelist-aware revert from ChangesSurface: it spares files a changelist hides.
   onRevertPath?: (path: string, oldPath?: string) => void;
 }) {
+  const { serverId, workspaceId } = workspace;
   const { t } = useTranslation();
   const toast = useToast();
   const client = useSessionStore((state) => state.sessions[serverId]?.client);
@@ -1795,8 +1794,7 @@ function useChangesWorkingMode({
     [cwd, status],
   );
   const changesFileActions = useWorkspaceFileActions({
-    serverId,
-    workspaceId,
+    workspace,
     workspaceRoot: worktreeScope.fileRoot,
   });
   const resolveFileTargetPath = useCallback(
@@ -1820,7 +1818,7 @@ function useChangesWorkingMode({
     [changesFileActions, worktreeScope],
   );
   const workspaceFileDragScope = useMemo(
-    () => (workspaceId ? { serverId, workspaceId, resolvePath: resolveFileTargetPath } : undefined),
+    () => ({ serverId, workspaceId, resolvePath: resolveFileTargetPath }),
     [resolveFileTargetPath, serverId, workspaceId],
   );
   const handleDuplicatePath = useCallback(
@@ -1942,7 +1940,7 @@ export function ChangesSurface({
 
   const toast = useToast();
   // Changelist rows keep the workspace-root file actions they had before the working-tree hook.
-  const fileActions = useWorkspaceFileActions({ serverId, workspaceId, workspaceRoot: cwd });
+  const fileActions = useWorkspaceFileActions({ workspace, workspaceRoot: cwd });
   const {
     openDiff: handleOpenDiff,
     openCommit: handleCommitPress,
@@ -2109,8 +2107,7 @@ export function ChangesSurface({
     `${serverId}:${cwd}:${diffMode}:${checkoutDiffCompareRefKey(compare)}:${preferences.hideWhitespace}`,
   );
   const workingMode = useChangesWorkingMode({
-    serverId,
-    workspaceId,
+    workspace,
     cwd,
     status,
     reviewActions,

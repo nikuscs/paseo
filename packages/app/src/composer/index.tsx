@@ -90,7 +90,6 @@ import {
 import { ContextWindowMeter } from "@/components/context-window-meter";
 import { useImageAttachmentPicker } from "@/hooks/use-image-attachment-picker";
 import {
-  selectAgentOptimisticSteerContext,
   selectAgentSentMessages,
   selectAgentTurnPresentation,
   useSessionStore,
@@ -1493,11 +1492,6 @@ function ComposerContentImpl({
             }
           },
           activeTurnBehavior,
-          ...selectAgentOptimisticSteerContext(
-            useSessionStore.getState().sessions[serverId],
-            targetAgentId,
-            activeTurnBehavior,
-          ),
         });
       } finally {
         if (stagedProviderSwitch) {

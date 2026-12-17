@@ -47,8 +47,7 @@ function FilesPanel() {
   }
   return (
     <FileExplorerPane
-      serverId={serverId}
-      workspaceId={workspaceId}
+      workspace={workspace}
       workspaceRoot={workspaceRoot}
       onOpenFile={onOpenFile}
       onOpenFileToSide={openTargetToSide ? onOpenFileToSide : undefined}

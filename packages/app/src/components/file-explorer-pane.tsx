@@ -86,7 +86,6 @@ import {
   DropdownMenuContent,
 } from "@/components/ui/dropdown-menu";
 import { useFileExplorerActions } from "@/hooks/use-file-explorer-actions";
-import { buildWorkspaceExplorerStateKey } from "@/hooks/use-file-explorer-actions";
 import {
   clearFileFilter,
   FileFilterField,
@@ -95,7 +94,12 @@ import {
   useRefreshFileFilterResults,
   type FileFilterMatch,
 } from "@/file-explorer/filter";
-import { usePanelStore, type ExpandedPathsUpdate, type SortOption } from "@/stores/panel-store";
+import {
+  selectExpandedPathsForWorkspace,
+  usePanelStore,
+  type ExpandedPathsUpdate,
+  type SortOption,
+} from "@/stores/panel-store";
 import {
   DIRECTORY_LISTING_INVALIDATED,
   type DirectoryListingResult,
@@ -119,6 +123,7 @@ import { useWorkspaceFields } from "@/stores/session-store-hooks";
 import { useOpenDirectoryInEditor } from "@/workspace/open-in-editor/directory";
 import { useWorkspaceFileActions } from "@/workspace/file-actions";
 import { useScrollToRevealedEntry } from "@/file-explorer/use-scroll-to-revealed-entry";
+import type { WorkspaceRef } from "@/workspace/ref";
 
 const SORT_OPTIONS: { value: SortOption }[] = [
   { value: "name" },
@@ -513,8 +518,7 @@ function TreeRowItem({
 }
 
 interface FileExplorerPaneProps {
-  serverId: string;
-  workspaceId?: string | null;
+  workspace: WorkspaceRef;
   workspaceRoot: string;
   onOpenFile?: (filePath: string, lineStart?: number, lineEnd?: number) => void;
   onOpenFileToSide?: (filePath: string) => void;
@@ -522,30 +526,20 @@ interface FileExplorerPaneProps {
 }
 
 export function FileExplorerPane({
-  serverId,
-  workspaceId,
+  workspace,
   workspaceRoot,
   onOpenFile,
   onOpenFileToSide,
   onAddToChat,
 }: FileExplorerPaneProps) {
+  const { serverId, workspaceId } = workspace;
   const { t } = useTranslation();
   const isCompact = useIsCompactFormFactor();
 
   const normalizedWorkspaceRoot = useMemo(() => workspaceRoot.trim(), [workspaceRoot]);
-  const workspaceStateKey = useMemo(
-    () =>
-      buildWorkspaceExplorerStateKey({
-        workspaceId,
-        workspaceRoot: normalizedWorkspaceRoot,
-      }),
-    [normalizedWorkspaceRoot, workspaceId],
-  );
-  const hasWorkspaceScope = Boolean(workspaceStateKey && normalizedWorkspaceRoot);
+  const hasWorkspaceScope = normalizedWorkspaceRoot.length > 0;
   const explorerState = useSessionStore((state) =>
-    workspaceStateKey && state.sessions[serverId]
-      ? state.sessions[serverId]?.fileExplorer.get(workspaceStateKey)
-      : undefined,
+    state.sessions[serverId]?.fileExplorer.get(workspace.key),
   );
 
   const {
@@ -558,21 +552,15 @@ export function FileExplorerPane({
     deleteEntry,
     selectExplorerEntry,
   } = useFileExplorerActions({
-    serverId,
-    workspaceId,
+    workspace,
     workspaceRoot: normalizedWorkspaceRoot,
   });
   const toast = useToast();
   const fileActions = useWorkspaceFileActions({
-    serverId,
-    workspaceId,
+    workspace,
     workspaceRoot: normalizedWorkspaceRoot,
   });
-  const projectId = useWorkspaceFields(
-    serverId,
-    workspaceId ?? null,
-    (workspace) => workspace.projectId,
-  );
+  const projectId = useWorkspaceFields(serverId, workspaceId, (record) => record.projectId);
   const openDirectoryInEditor = useOpenDirectoryInEditor({
     serverId,
     workspaceDirectory: normalizedWorkspaceRoot,
@@ -591,7 +579,7 @@ export function FileExplorerPane({
     (state) => state.sessions[serverId]?.serverInfo?.features?.fsEntryGitIgnored === true,
   );
   const [pendingEdit, setPendingEdit] = useState<ExplorerPendingEdit | null>(null);
-  const filterQuery = useFileFilterQuery(workspaceStateKey);
+  const filterQuery = useFileFilterQuery(workspace);
   const refreshFilterResults = useRefreshFileFilterResults(serverId);
   const sortOption = usePanelStore((state) => state.explorerSortOption);
   const storedVisibility = usePanelStore(useShallow(selectExplorerVisibility));
@@ -611,7 +599,7 @@ export function FileExplorerPane({
     (state) => state.toggleExplorerShowGitIgnoredFiles,
   );
   const expandedPathsArray = usePanelStore((state) =>
-    workspaceStateKey ? state.expandedPathsByWorkspace[workspaceStateKey] : undefined,
+    selectExpandedPathsForWorkspace(state, workspace),
   );
   const setExpandedPathsForWorkspace = usePanelStore((state) => state.setExpandedPathsForWorkspace);
   const expandedPaths = useMemo(
@@ -643,7 +631,7 @@ export function FileExplorerPane({
   useEffect(() => {
     hasInitializedRef.current = false;
     wasCanFetchRef.current = false;
-  }, [workspaceStateKey]);
+  }, [workspace]);
 
   useEffect(() => {
     const reconnected = !wasCanFetchRef.current && canFetch;
@@ -653,15 +641,14 @@ export function FileExplorerPane({
     }
     if (
       reconnected &&
-      workspaceStateKey &&
-      useSessionStore.getState().sessions[serverId]?.fileExplorer.get(workspaceStateKey)?.lastError
+      useSessionStore.getState().sessions[serverId]?.fileExplorer.get(workspace.key)?.lastError
     ) {
       hasInitializedRef.current = false;
     }
     void initializeExplorer({
       hasWorkspaceScope,
       hasInitializedRef,
-      workspaceStateKey,
+      workspace,
       persistedExpandedPaths: expandedPaths,
       visibility,
       requestDirectoryListing,
@@ -676,26 +663,20 @@ export function FileExplorerPane({
     serverId,
     setExpandedPathsForWorkspace,
     visibility,
-    workspaceStateKey,
+    workspace,
   ]);
 
   const handleToggleDirectory = useCallback(
     (entry: ExplorerEntryRef) =>
       toggleDirectory({
         entry,
-        workspaceStateKey,
+        workspace,
         expandedPaths,
         directories,
         requestDirectoryListing,
         setExpandedPathsForWorkspace,
       }),
-    [
-      workspaceStateKey,
-      expandedPaths,
-      directories,
-      requestDirectoryListing,
-      setExpandedPathsForWorkspace,
-    ],
+    [workspace, expandedPaths, directories, requestDirectoryListing, setExpandedPathsForWorkspace],
   );
 
   // Selection is intentionally separate from opening/expansion so future keyboard actions
@@ -735,14 +716,11 @@ export function FileExplorerPane({
 
   const handleCollapseDirectory = useCallback(
     (path: string) => {
-      if (!workspaceStateKey) {
-        return;
-      }
-      setExpandedPathsForWorkspace(workspaceStateKey, (currentPaths) =>
+      setExpandedPathsForWorkspace(workspace, (currentPaths) =>
         currentPaths.filter((expandedPath) => !isExplorerPathWithin(expandedPath, path)),
       );
     },
-    [setExpandedPathsForWorkspace, workspaceStateKey],
+    [setExpandedPathsForWorkspace, workspace],
   );
 
   const handleMatchPress = useCallback(
@@ -780,13 +758,10 @@ export function FileExplorerPane({
 
   const handleNewEntry = useCallback(
     (parentPath: string, kind: "file" | "directory") => {
-      if (!workspaceStateKey) {
-        return;
-      }
       // The name is typed into a draft row in the tree.
-      clearFileFilter(workspaceStateKey);
+      clearFileFilter(workspace);
       if (parentPath !== ".") {
-        setExpandedPathsForWorkspace(workspaceStateKey, (currentPaths) =>
+        setExpandedPathsForWorkspace(workspace, (currentPaths) =>
           setExpandedDirectoryPath({
             currentExpandedPaths: currentPaths,
             directoryPath: parentPath,
@@ -802,7 +777,7 @@ export function FileExplorerPane({
       }
       setPendingEdit({ type: "create", parentPath, kind });
     },
-    [directories, requestDirectoryListing, setExpandedPathsForWorkspace, workspaceStateKey],
+    [directories, requestDirectoryListing, setExpandedPathsForWorkspace, workspace],
   );
 
   const handleEditCancel = useCallback(() => {
@@ -867,13 +842,13 @@ export function FileExplorerPane({
 
         const renamedPath = payload.renamedPath;
         void refreshFilterResults();
-        if (workspaceStateKey && entry.kind === "directory") {
+        if (entry.kind === "directory") {
           const expandedRenamedPaths = Array.from(expandedPaths)
             .filter((expandedPath) => isExplorerPathWithin(expandedPath, entry.path))
             .map((expandedPath) =>
               replaceExplorerPathPrefix(expandedPath, entry.path, renamedPath),
             );
-          setExpandedPathsForWorkspace(workspaceStateKey, (currentPaths) =>
+          setExpandedPathsForWorkspace(workspace, (currentPaths) =>
             currentPaths.map((currentPath) =>
               isExplorerPathWithin(currentPath, entry.path)
                 ? replaceExplorerPathPrefix(currentPath, entry.path, renamedPath)
@@ -916,7 +891,7 @@ export function FileExplorerPane({
       setExpandedPathsForWorkspace,
       t,
       toast,
-      workspaceStateKey,
+      workspace,
     ],
   );
 
@@ -992,7 +967,7 @@ export function FileExplorerPane({
       nextVisibility[key] = !nextVisibility[key];
       const reveals = nextVisibility[key];
       const rootDirectory = directories.get(".");
-      if (!reveals || !rootDirectory || !workspaceStateKey) {
+      if (!reveals || !rootDirectory) {
         applyVisibility();
         return;
       }
@@ -1007,7 +982,7 @@ export function FileExplorerPane({
             setCurrentPath: false,
           }),
       }).then((restoredPaths) => {
-        setExpandedPathsForWorkspace(workspaceStateKey, (currentPaths) =>
+        setExpandedPathsForWorkspace(workspace, (currentPaths) =>
           reconcileRestoredExpandedPaths({
             persistedExpandedPaths: expandedPaths,
             currentExpandedPaths: new Set(currentPaths),
@@ -1017,13 +992,7 @@ export function FileExplorerPane({
         return null;
       });
     },
-    [
-      directories,
-      expandedPaths,
-      requestDirectoryListing,
-      setExpandedPathsForWorkspace,
-      workspaceStateKey,
-    ],
+    [directories, expandedPaths, requestDirectoryListing, setExpandedPathsForWorkspace, workspace],
   );
 
   const handleToggleHiddenFiles = useCallback(() => {
@@ -1053,7 +1022,7 @@ export function FileExplorerPane({
     ],
   );
   const { refetch: refetchExplorer, isFetching: isRefreshFetching } = useQuery({
-    queryKey: ["fileExplorerRefresh", serverId, workspaceStateKey],
+    queryKey: ["fileExplorerRefresh", workspace.key],
     queryFn: refreshExplorer,
     enabled: false,
   });
@@ -1106,7 +1075,7 @@ export function FileExplorerPane({
   }, [pendingEdit, treeRows]);
 
   const revealScroll = useScrollToRevealedEntry({
-    stateKey: workspaceStateKey,
+    workspace,
     listRef: treeListRef,
     rowPaths: useMemo(() => listRows.map(listRowPath), [listRows]),
     onLayout: scrollbar.onLayout,
@@ -1285,7 +1254,7 @@ export function FileExplorerPane({
     });
   }, [requestDirectoryListing]);
 
-  if (!workspaceStateKey || !hasWorkspaceScope) {
+  if (!hasWorkspaceScope) {
     return (
       <View style={styles.centerState}>
         <Text style={styles.errorText}>{t("workspace.fileExplorer.states.unavailable")}</Text>
@@ -1303,9 +1272,8 @@ export function FileExplorerPane({
       <FileExplorerPaneContent
         error={displayedError}
         isCompact={isCompact}
-        serverId={serverId}
+        workspace={workspace}
         workspaceRoot={normalizedWorkspaceRoot}
-        filterStateKey={workspaceStateKey}
         filterQuery={filterQuery}
         renderMatch={renderMatch}
         showInitialLoading={showInitialLoading}
@@ -1439,9 +1407,8 @@ function FileExplorerViewOptionsMenu({
 interface FileExplorerPaneContentProps {
   error: string | null;
   isCompact: boolean;
-  serverId: string;
+  workspace: WorkspaceRef;
   workspaceRoot: string;
-  filterStateKey: string;
   /** While this is not empty, matches show in place of the tree. */
   filterQuery: string;
   renderMatch: (match: FileFilterMatch, index: number) => ReactElement;
@@ -1477,9 +1444,8 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
   const {
     error,
     isCompact,
-    serverId,
+    workspace,
     workspaceRoot,
-    filterStateKey,
     filterQuery,
     renderMatch,
     showInitialLoading,
@@ -1561,8 +1527,8 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
   } else if (filterQuery) {
     stateContent = (
       <FileFilterResults
-        key={filterStateKey}
-        serverId={serverId}
+        key={workspace.key}
+        serverId={workspace.serverId}
         workspaceRoot={workspaceRoot}
         query={filterQuery}
         showHiddenFiles={visibility.showHiddenFiles}
@@ -1679,7 +1645,7 @@ function FileExplorerPaneContent(props: FileExplorerPaneContentProps) {
       </PaneContentToolbar>
       {showFilterField ? (
         <View {...{ onContextMenu: keepBrowserContextMenu }} style={styles.filterRow}>
-          <FileFilterField key={filterStateKey} stateKey={filterStateKey} />
+          <FileFilterField key={workspace.key} workspace={workspace} />
         </View>
       ) : null}
       {stateContent ?? (
@@ -1797,26 +1763,23 @@ function resolveCurrentSortLabel(
 
 function toggleDirectory({
   entry,
-  workspaceStateKey,
+  workspace,
   expandedPaths,
   requestDirectoryListing,
   setExpandedPathsForWorkspace,
 }: {
   entry: ExplorerEntryRef;
-  workspaceStateKey: string | null;
+  workspace: WorkspaceRef;
   expandedPaths: Set<string>;
   directories: Map<string, ExplorerDirectory>;
   requestDirectoryListing: (
     path: string,
     opts?: { recordHistory?: boolean; setCurrentPath?: boolean },
   ) => Promise<DirectoryListingResult>;
-  setExpandedPathsForWorkspace: (workspaceStateKey: string, paths: ExpandedPathsUpdate) => void;
+  setExpandedPathsForWorkspace: (workspace: WorkspaceRef, paths: ExpandedPathsUpdate) => void;
 }): void {
-  if (!workspaceStateKey) {
-    return;
-  }
   const isExpanded = expandedPaths.has(entry.path);
-  setExpandedPathsForWorkspace(workspaceStateKey, (currentPaths) =>
+  setExpandedPathsForWorkspace(workspace, (currentPaths) =>
     setExpandedDirectoryPath({
       currentExpandedPaths: currentPaths,
       directoryPath: entry.path,
@@ -1887,7 +1850,7 @@ function replaceExplorerPathPrefix(
 async function initializeExplorer({
   hasWorkspaceScope,
   hasInitializedRef,
-  workspaceStateKey,
+  workspace,
   persistedExpandedPaths,
   visibility,
   requestDirectoryListing,
@@ -1895,14 +1858,14 @@ async function initializeExplorer({
 }: {
   hasWorkspaceScope: boolean;
   hasInitializedRef: RefObject<boolean>;
-  workspaceStateKey: string | null;
+  workspace: WorkspaceRef;
   persistedExpandedPaths: ReadonlySet<string>;
   visibility: ExplorerVisibility;
   requestDirectoryListing: (
     path: string,
     opts?: { recordHistory?: boolean; setCurrentPath?: boolean },
   ) => Promise<DirectoryListingResult>;
-  setExpandedPathsForWorkspace: (workspaceStateKey: string, paths: ExpandedPathsUpdate) => void;
+  setExpandedPathsForWorkspace: (workspace: WorkspaceRef, paths: ExpandedPathsUpdate) => void;
 }): Promise<void> {
   if (!hasWorkspaceScope || hasInitializedRef.current) {
     return;
@@ -1917,9 +1880,6 @@ async function initializeExplorer({
     hasInitializedRef.current = false;
     return;
   }
-  if (!workspaceStateKey) {
-    return;
-  }
 
   const restoredPaths = await restoreExpandedDirectories({
     rootDirectory,
@@ -1931,7 +1891,7 @@ async function initializeExplorer({
         setCurrentPath: false,
       }),
   });
-  setExpandedPathsForWorkspace(workspaceStateKey, (currentPaths) =>
+  setExpandedPathsForWorkspace(workspace, (currentPaths) =>
     reconcileRestoredExpandedPaths({
       persistedExpandedPaths,
       currentExpandedPaths: new Set(currentPaths),
