@@ -4772,8 +4772,16 @@ async function preferAheadRemoteBase(cwd: string, ref: string): Promise<string> 
       ? `refs/remotes/origin/${branch}`
       : null);
   if (!remote) return ref;
-  const counts = await getAheadBehindForComparisonRef(cwd, ref, remote);
-  return counts && counts.behind === 0 && counts.ahead > 0 ? remote : ref;
+  // Both sides are full refs; getAheadBehindForComparisonRef takes a branch name and would
+  // prefix the remote ref with refs/heads/.
+  const { stdout } = await runGitCommand(
+    ["rev-list", "--left-right", "--count", `${ref}...${remote}`],
+    { cwd, envOverlay: READ_ONLY_GIT_ENV },
+  );
+  const [localOnlyRaw, remoteOnlyRaw] = stdout.trim().split(/\s+/);
+  const localOnly = Number.parseInt(localOnlyRaw ?? "", 10);
+  const remoteOnly = Number.parseInt(remoteOnlyRaw ?? "", 10);
+  return localOnly === 0 && remoteOnly > 0 ? remote : ref;
 }
 
 // Git's working-tree diff ignores files absent from the index, even when they
