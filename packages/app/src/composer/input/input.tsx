@@ -104,6 +104,7 @@ import {
   type InsertBadgesOptions,
 } from "./editor";
 import type { ComposerBadgeSpec, ComposerTextRange } from "@/composer/mentions";
+import type { ReplaceTextOptions } from "@/components/ui/text-input";
 import {
   resolveSendTooltipLabel,
   resolveSubmitAccessibilityHint,
@@ -237,7 +238,11 @@ export interface MessageInputRef {
   isFocused: () => boolean;
   getText: () => string;
   getInputSnapshot: () => ComposerInputSnapshot;
-  replaceText: (text: string, selection?: { start: number; end: number }) => void;
+  replaceText: (
+    text: string,
+    selection?: { start: number; end: number },
+    options?: ReplaceTextOptions,
+  ) => void;
   /** Clamped to the text the input holds. */
   setSelection: (selection: { start: number; end: number }) => void;
   /** Replaces a plain-text range with an inline badge when supported; returns false otherwise. */
@@ -1547,7 +1552,11 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
     );
 
     const replaceText = useCallback(
-      (nextText: string, selection?: { start: number; end: number }) => {
+      (
+        nextText: string,
+        selection?: { start: number; end: number },
+        options?: ReplaceTextOptions,
+      ) => {
         updateComposerHeightForText?.(valueRef.current, nextText);
         valueRef.current = nextText;
         updateLiveTextPresence(nextText);
@@ -1555,7 +1564,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
         if (nextText === "") {
           textInputRef.current?.reset();
         } else {
-          textInputRef.current?.replaceText(nextText, selectionRef.current);
+          textInputRef.current?.replaceText(nextText, selectionRef.current, options);
         }
         onChangeText(nextText);
         // iOS does not emit a selection event for a programmatic text replacement.

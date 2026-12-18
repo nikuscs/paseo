@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Text, View } from "react-native";
 import { StyleSheet } from "react-native-unistyles";
 import {
@@ -24,9 +25,10 @@ export function WorkspacesSectionHeader({ ruled }: { ruled: boolean; peek?: bool
   // merges stay straightforward if we ever decide to re-enable it.
   // const collapsed = useSidebarCollapsedSectionsStore((state) => state.collapsedWorkspaces);
   // const toggle = useSidebarCollapsedSectionsStore((state) => state.toggleWorkspacesCollapsed);
+  const { t } = useTranslation();
   return (
     <SidebarSectionHeader
-      title="Workspaces"
+      title={t("sidebar.workspaces.title")}
       // collapsed={collapsed}
       // onToggle={toggle}
       ruled={ruled}
@@ -38,6 +40,7 @@ export function WorkspacesSectionHeader({ ruled }: { ruled: boolean; peek?: bool
 }
 
 function DisplayMenuAction() {
+  const { t } = useTranslation();
   return (
     <Tooltip delayDuration={300}>
       <TooltipTrigger asChild>
@@ -46,7 +49,7 @@ function DisplayMenuAction() {
         </View>
       </TooltipTrigger>
       <TooltipContent side="bottom" align="center" offset={8}>
-        <Text style={styles.tooltipText}>Display preferences</Text>
+        <Text style={styles.tooltipText}>{t("sidebar.display.trigger")}</Text>
       </TooltipContent>
     </Tooltip>
   );

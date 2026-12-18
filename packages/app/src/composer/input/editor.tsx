@@ -45,9 +45,9 @@ export const ComposerEditor = forwardRef<ComposerEditorHandle, ComposerEditorPro
         isFocused: () => inputRef.current?.isFocused() ?? false,
         getText: () => inputRef.current?.getText() ?? "",
         getSelection: () => selectionRef.current,
-        replaceText: (nextText, selection) => {
+        replaceText: (nextText, selection, options) => {
           if (selection) selectionRef.current = selection;
-          inputRef.current?.replaceText(nextText, selection);
+          inputRef.current?.replaceText(nextText, selection, options);
         },
         setSelection: (selection) => {
           selectionRef.current = selection;
