@@ -26,6 +26,7 @@ import {
   resolveWorkingDiffComparison,
   selectWorkingDiffComparison,
 } from "@/git/working-diff-comparison";
+import { DIFF_COMMIT_CHOICES, DIFF_TURN_CHOICES } from "@/git/working-diff-comparison/compare";
 import { commitDiffPanelRegistration } from "@/panels/diff-panel";
 import { defaultChangesState, type ChangesState } from "@/panels/changes/state";
 import { PaneFocusProvider, PaneProvider, type PaneContextValue } from "@/panels/pane-context";
@@ -664,33 +665,36 @@ describe("diff mode menu", () => {
         } as unknown as (typeof state.sessions)[string],
       },
     }));
-    queryClient.setQueryData([...checkoutCommitsQueryKey("srv-1", "/repo"), "min", 20], {
-      baseRef: "origin/main",
-      commits: [
-        {
-          sha: "b".repeat(40),
-          shortSha: "bbbbbbb",
-          subject: "Tighten the parser",
-          authorName: "Test",
-          authorDate: "2026-01-02T00:00:00Z",
-          isOnRemote: false,
-          isOnBase: false,
-          parentShas: ["a".repeat(40)],
-          files: [],
-        },
-        {
-          sha: "a".repeat(40),
-          shortSha: "aaaaaaa",
-          subject: "Initial commit",
-          authorName: "Test",
-          authorDate: "2026-01-01T00:00:00Z",
-          isOnRemote: true,
-          isOnBase: true,
-          parentShas: [],
-          files: [],
-        },
-      ],
-    });
+    queryClient.setQueryData(
+      [...checkoutCommitsQueryKey("srv-1", "/repo"), "min", DIFF_COMMIT_CHOICES],
+      {
+        baseRef: "origin/main",
+        commits: [
+          {
+            sha: "b".repeat(40),
+            shortSha: "bbbbbbb",
+            subject: "Tighten the parser",
+            authorName: "Test",
+            authorDate: "2026-01-02T00:00:00Z",
+            isOnRemote: false,
+            isOnBase: false,
+            parentShas: ["a".repeat(40)],
+            files: [],
+          },
+          {
+            sha: "a".repeat(40),
+            shortSha: "aaaaaaa",
+            subject: "Initial commit",
+            authorName: "Test",
+            authorDate: "2026-01-01T00:00:00Z",
+            isOnRemote: true,
+            isOnBase: true,
+            parentShas: [],
+            files: [],
+          },
+        ],
+      },
+    );
   }
 
   function seedTurnChoices(queryClient: QueryClient) {
@@ -705,7 +709,7 @@ describe("diff mode menu", () => {
       },
     }));
     queryClient.setQueryData(
-      [...checkoutTurnsQueryKey("srv-1", "/repo"), "limit", 20],
+      [...checkoutTurnsQueryKey("srv-1", "/repo"), "limit", DIFF_TURN_CHOICES],
       [
         {
           agentId: "agent-1",
