@@ -13,9 +13,20 @@ import { parentExplorerPath } from "@/utils/explorer-paths";
 export const MAX_AUTO_EXPANDED_DIRECTORY_DEPTH = 5;
 
 export interface ExplorerTreeRow {
-  entry: ExplorerEntry;
-  depth: number;
+  readonly entry: ExplorerEntry;
+  readonly depth: number;
 }
+
+const directoryRows = new WeakMap<
+  readonly ExplorerEntry[],
+  {
+    depth: number;
+    sortOption: SortOption;
+    showHiddenFiles: boolean;
+    showGitIgnoredFiles: boolean;
+    rows: ExplorerTreeRow[];
+  }
+>();
 
 interface FlattenExplorerTreeInput {
   directories: ReadonlyMap<string, ExplorerDirectory>;
@@ -62,13 +73,15 @@ export function flattenExplorerTree({
   }
 
   const rows: ExplorerTreeRow[] = [];
-  const pending = rowsForDirectory(root, 0, sortOption, visibility).toReversed();
+  const pending = [{ rows: rowsForDirectory(root, 0, sortOption, visibility), index: 0 }];
 
   while (pending.length > 0) {
-    const row = pending.pop();
-    if (!row) {
-      break;
+    const current = pending[pending.length - 1]!;
+    if (current.index === current.rows.length) {
+      pending.pop();
+      continue;
     }
+    const row = current.rows[current.index++]!;
     rows.push(row);
 
     const entry = row.entry;
@@ -79,10 +92,10 @@ export function flattenExplorerTree({
     if (!childDirectory) {
       continue;
     }
-    const childRows = rowsForDirectory(childDirectory, row.depth + 1, sortOption, visibility);
-    for (let index = childRows.length - 1; index >= 0; index -= 1) {
-      pending.push(childRows[index]);
-    }
+    pending.push({
+      rows: rowsForDirectory(childDirectory, row.depth + 1, sortOption, visibility),
+      index: 0,
+    });
   }
 
   return rows;
@@ -205,22 +218,51 @@ function rowsForDirectory(
   sortOption: SortOption,
   visibility: ExplorerVisibility,
 ): ExplorerTreeRow[] {
+  const cached = directoryRows.get(directory.entries);
+  if (
+    cached?.depth === depth &&
+    cached.sortOption === sortOption &&
+    cached.showHiddenFiles === visibility.showHiddenFiles &&
+    cached.showGitIgnoredFiles === visibility.showGitIgnoredFiles
+  ) {
+    return cached.rows;
+  }
   const visibleEntries = filterVisibleExplorerEntries(directory.entries, visibility);
   const sortedEntries = sortExplorerEntries(visibleEntries, sortOption);
-  return sortedEntries.map((entry) => ({ entry, depth }));
+  const rows = sortedEntries.map((entry) => ({ entry, depth }));
+  directoryRows.set(directory.entries, {
+    depth,
+    sortOption,
+    showHiddenFiles: visibility.showHiddenFiles,
+    showGitIgnoredFiles: visibility.showGitIgnoredFiles,
+    rows,
+  });
+  return rows;
 }
 
-function sortExplorerEntries(entries: ExplorerEntry[], sortOption: SortOption): ExplorerEntry[] {
+function compareEntryKinds(a: ExplorerEntry, b: ExplorerEntry): number {
+  if (a.kind === b.kind) return 0;
+  return a.kind === "directory" ? -1 : 1;
+}
+
+function sortExplorerEntries(
+  entries: readonly ExplorerEntry[],
+  sortOption: SortOption,
+): ExplorerEntry[] {
+  if (sortOption === "modified") {
+    const dated = entries.map((entry) => ({ entry, modifiedAt: Date.parse(entry.modifiedAt) }));
+    dated.sort((left, right) => {
+      return compareEntryKinds(left.entry, right.entry) || right.modifiedAt - left.modifiedAt;
+    });
+    return dated.map(({ entry }) => entry);
+  }
   const sorted = [...entries];
   sorted.sort((a, b) => {
-    if (a.kind !== b.kind) {
-      return a.kind === "directory" ? -1 : 1;
-    }
+    const kindOrder = compareEntryKinds(a, b);
+    if (kindOrder) return kindOrder;
     switch (sortOption) {
       case "name":
         return a.name.localeCompare(b.name);
-      case "modified":
-        return new Date(b.modifiedAt).getTime() - new Date(a.modifiedAt).getTime();
       case "size":
         return b.size - a.size;
     }

@@ -19,13 +19,13 @@ import {
   createPaneFocusContextValue,
   PaneFocusProvider,
   PaneProvider,
-  type PaneContextValue,
 } from "@/panels/pane-context";
 import type { BuiltinFilePanelProps } from "../panels";
 import { FileHandle } from "../file/handle";
 import { InMemoryFileSession } from "../file/testing";
 import { TextFilePanel } from "./panel";
 import { workspaceRef } from "@/workspace/ref";
+import { testPane } from "@/test/pane";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -37,20 +37,12 @@ const HOST = { id: "srv-1", label: "local" } as unknown as BuiltinFilePanelProps
 const THEME = {} as BuiltinFilePanelProps["theme"];
 const LAYOUT = { compact: false, platform: "web" } as BuiltinFilePanelProps["layout"];
 
-const PANE_CONTEXT_VALUE: PaneContextValue = {
+const PANE = testPane({
   workspace: workspaceRef("srv-1", "ws-1"),
-  host: "main",
   tabId: "file-tab-1",
   target: { kind: "file", path: "src/app.ts" },
   state: null,
-  openTab: noop,
-  openPreferredTarget: noop,
-  closeCurrentTab: noop,
-  retargetCurrentTab: noop,
-  setCurrentTabState: noop,
-  openFileInWorkspace: noop,
-  openImportSheet: noop,
-};
+});
 const PANE_FOCUS = createPaneFocusContextValue({ isWorkspaceFocused: true, isPaneFocused: true });
 
 let root: Root | null = null;
@@ -103,7 +95,7 @@ async function renderPanel(input: {
       <SafeAreaInsetsContext.Provider value={ZERO_INSETS}>
         <QueryClientProvider client={queryClient}>
           <CoreRegistriesProvider>
-            <PaneProvider value={PANE_CONTEXT_VALUE}>
+            <PaneProvider {...PANE}>
               <PaneFocusProvider value={PANE_FOCUS}>
                 <GlobalWrapLinesHandle />
                 <TextFilePanel

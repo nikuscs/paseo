@@ -2,7 +2,7 @@ import { Platform, type ViewStyle } from "react-native";
 import { isWeb } from "@/constants/platform";
 import { mixHexColors } from "@/utils/color";
 import { buildChipColors } from "./chip-colors";
-import { darkHighlightColors, lightHighlightColors } from "@getpaseo/highlight";
+import { darkHighlightColors, lightHighlightColors } from "@getpaseo/highlight/themes";
 import {
   deriveBorderLadder,
   derivePageSurfaceStates,

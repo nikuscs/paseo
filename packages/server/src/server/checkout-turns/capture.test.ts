@@ -1,18 +1,16 @@
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
-  realpathSync,
   rmSync,
   statSync,
   truncateSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { createTempDirSync, removeTempDirSync } from "../../test-utils/temp-dir.js";
 import {
   MAX_CAPTURED_FILE_BYTES,
   captureCheckpoint,
@@ -25,11 +23,11 @@ import {
 const tempDirs: string[] = [];
 
 afterEach(() => {
-  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of tempDirs.splice(0)) removeTempDirSync(dir);
 });
 
 function makeRepo(): string {
-  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "turn-capture-")));
+  const dir = createTempDirSync("turn-capture-", { cleanup: "manual" });
   tempDirs.push(dir);
   git(dir, "init", "-b", "main");
   git(dir, "config", "user.email", "test@example.com");
@@ -281,7 +279,7 @@ describe("turn checkpoint capture", () => {
   });
 
   it("resolves no repository outside git", async () => {
-    const dir = realpathSync.native(mkdtempSync(join(tmpdir(), "turn-capture-plain-")));
+    const dir = createTempDirSync("turn-capture-plain-", { cleanup: "manual" });
     tempDirs.push(dir);
     expect(await resolveCheckpointRepository(dir)).toBeNull();
   });

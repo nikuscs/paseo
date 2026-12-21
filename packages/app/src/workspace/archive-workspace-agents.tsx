@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
@@ -75,7 +74,6 @@ export function useArchiveWorkspaceAgents(): (
 ) => Promise<boolean> {
   const { t } = useTranslation();
   const toast = useToast();
-  const queryClient = useQueryClient();
   return useCallback(
     async ({ serverId, workspaceId }) => {
       const session = useSessionStore.getState().sessions[serverId];
@@ -83,7 +81,7 @@ export function useArchiveWorkspaceAgents(): (
       const agentIds = selectWorkspaceAgentIdsToArchive(session.agents.values(), workspaceId);
       if (agentIds.length === 0) return false;
       const archivedIds = await archiveAgentsInOrder(agentIds, (agentId) =>
-        archiveAgent(queryClient, { serverId, agentId }),
+        archiveAgent({ serverId, agentId }),
       );
       if (archivedIds.length === 0) {
         toast.error(t("sidebar.workspace.toasts.archiveAgentsFailed"));
@@ -98,7 +96,7 @@ export function useArchiveWorkspaceAgents(): (
       });
       return true;
     },
-    [queryClient, t, toast],
+    [t, toast],
   );
 }
 

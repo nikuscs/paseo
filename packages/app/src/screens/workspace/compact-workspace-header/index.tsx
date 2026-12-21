@@ -1,85 +1,56 @@
-import { Fragment, useMemo, type ReactNode } from "react";
-import { selectPresentedMobilePanel, usePanelStore } from "@/stores/panel-store";
+import { Fragment, type ReactNode } from "react";
 import { CompactHeader } from "@/components/headers/compact-header";
-import {
-  WorkspaceHeaderProjectIcon,
-  WorkspaceHeaderProjectRow,
-} from "@/screens/workspace/workspace-header-project-row";
 import {
   useWindowLayout,
   resolveWorkspaceActionPlacement,
   resolveWorkspaceBarActions,
-  WindowLayoutActions,
 } from "@/window-layout";
 import { IconButtonChromeProvider } from "@/components/ui/icon-button-chrome";
-import { HostRefusalHeaderButton } from "@/hosts/host-refusal-sheet";
 
 export { MobileWorkspaceTabSwitcher } from "./tab-switcher";
+export { WorkspaceWindowActions } from "./window-actions";
 
 interface CompactWorkspaceHeaderProps {
-  serverId: string;
-  workspaceId?: string;
-  agentId?: string;
-  isLoading: boolean;
-  title: string;
-  subtitle: string | null;
-  isSubtitleDistinct: boolean;
-  explorerAction: ReactNode;
-  tabSwitcher: ReactNode;
-  inDesktopTitlebar: boolean;
-  /** Workspace overflow menu. */
-  children: ReactNode;
   headerVariant: "compact" | "full";
-  isRouteFocused: boolean;
-  isCompact: boolean;
+  isLoading: boolean;
+  /** Before the title: the workspace's project icon, when Settings shows it. */
+  titleLeading?: ReactNode;
+  title: string;
+  /** A line under the title. */
+  subtitle: ReactNode;
+  inDesktopTitlebar: boolean;
+  /** Leads the actions, for a problem with the host. */
+  hostNotice: ReactNode;
+  tabSwitcher: ReactNode;
+  /** Workspace overflow menu. */
+  menu: ReactNode;
+  explorerAction: ReactNode;
+  /** Places the actions in the window's vertical bar, where the window has one. */
+  renderWindowActions: (actions: ReactNode) => ReactNode;
 }
 
-/** The compact header with the workspace's project row and controls. */
+/** The compact header with the workspace's title and controls. */
 export function CompactWorkspaceHeader({
+  headerVariant,
   isLoading,
+  titleLeading,
   title,
   subtitle,
-  isSubtitleDistinct,
-  explorerAction,
-  children,
-  tabSwitcher,
   inDesktopTitlebar,
-  serverId,
-  workspaceId,
-  agentId,
-  headerVariant,
-  isRouteFocused,
-  isCompact,
+  hostNotice,
+  tabSwitcher,
+  menu,
+  explorerAction,
+  renderWindowActions,
 }: CompactWorkspaceHeaderProps) {
   const actionsInBar = resolveWorkspaceActionPlacement(useWindowLayout()) === "vertical-bar";
-  const projectRow = useMemo(
-    () => (
-      <WorkspaceHeaderProjectRow
-        subtitle={subtitle}
-        isSubtitleDistinct={isSubtitleDistinct}
-        serverId={serverId}
-      />
-    ),
-    [subtitle, isSubtitleDistinct, serverId],
-  );
-  const titleLeading = useMemo(
-    () => (
-      <WorkspaceHeaderProjectIcon
-        serverId={serverId}
-        workspaceId={workspaceId}
-        agentId={agentId}
-        fallbackLabel={subtitle || title}
-      />
-    ),
-    [serverId, workspaceId, agentId, subtitle, title],
-  );
   const symbols = {
     "tab-count": tabSwitcher,
-    overflow: children,
+    overflow: menu,
     explorer: explorerAction,
   };
   const actions = [
-    <HostRefusalHeaderButton key="refusal" serverId={serverId} />,
+    <Fragment key="host-notice">{hostNotice}</Fragment>,
     ...resolveWorkspaceBarActions(headerVariant).map((symbol) => (
       <Fragment key={symbol}>{symbols[symbol]}</Fragment>
     )),
@@ -94,31 +65,12 @@ export function CompactWorkspaceHeader({
           titleLeading={titleLeading}
           title={title}
           titleTestID="workspace-header-title"
-          subtitle={projectRow}
+          subtitle={subtitle}
           loading={isLoading}
           actions={actionsInBar ? undefined : actions}
         />
       ) : null}
-      <WorkspaceWindowActions isRouteFocused={isRouteFocused} isCompact={isCompact}>
-        {actions}
-      </WorkspaceWindowActions>
+      {renderWindowActions(actions)}
     </IconButtonChromeProvider>
   );
-}
-
-// Panel changes only affect the portaled controls. Keep their subscription below the
-// workspace and header so opening a sidebar does not render the chat or rebuild its actions.
-function WorkspaceWindowActions({
-  isRouteFocused,
-  isCompact,
-  children,
-}: {
-  isRouteFocused: boolean;
-  isCompact: boolean;
-  children: ReactNode;
-}) {
-  const active = usePanelStore(
-    (state) => isRouteFocused && (!isCompact || selectPresentedMobilePanel(state) === "agent"),
-  );
-  return <WindowLayoutActions active={active}>{children}</WindowLayoutActions>;
 }

@@ -3,14 +3,19 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { gotoAppShell } from "./app";
-import { attachComposerTestImage, expectComposerLocatorDraft, openImageLightbox } from "./composer";
+import {
+  attachComposerTestImage,
+  exposeComposerToPage,
+  expectComposerLocatorDraft,
+  openImageLightbox,
+} from "./composer";
 import {
   contextWindowDetails,
   pressContextWindowMeter,
   seedAgentWithContextWindow,
 } from "./context-window";
 import { gotoWorkspace } from "./launcher";
-import { openCommandCenter } from "./command-center";
+import { runCommand } from "./command-center";
 import { openAgentRoute, seedMockAgentWorkspace } from "./mock-agent";
 import { connectNewWorkspaceDaemonClient, openGlobalNewWorkspaceComposer } from "./new-workspace";
 import { approveClientPluginsInUi } from "./plugin-execution-approval";
@@ -51,13 +56,6 @@ async function createMockAgent(workspace: Workspace, title: string) {
     model: "ten-second-stream",
     modeId: "load-test",
   });
-}
-
-async function runCommand(page: Page, title: string) {
-  const panel = await openCommandCenter(page);
-  await panel.getByTestId("command-center-input").fill(title);
-  await panel.getByRole("button", { name: title, exact: true }).click();
-  await expect(panel).not.toBeVisible();
 }
 
 export async function withComposerToolsExample(
@@ -105,8 +103,11 @@ export async function withComposerToolsExample(
         test.step(`type "${text}" and put the cursor after ${cursorAfter} characters`, async () => {
           const input = prompt(page);
           await input.fill(text);
-          await input.press("Home");
-          for (let index = 0; index < cursorAfter; index += 1) await input.press("ArrowRight");
+          // Steps back from the end: an editor may keep its caret over a move to the start that
+          // comes right after focus, which it reads as the browser resetting the caret.
+          for (let index = text.length; index > cursorAfter; index -= 1) {
+            await input.press("ArrowLeft");
+          }
         }),
       insertChecklistFromPanel: () =>
         test.step("press the panel's button", () =>
@@ -533,16 +534,18 @@ export default function contribute(client) {
         }),
       expectOverlappingFocusesKeepTheLatestSelection: () =>
         test.step("two overlapping focus() calls leave the later selection", async () => {
+          await exposeComposerToPage(page);
+          // Read in the same task the promises settle in, so a selection applied a frame later
+          // fails the check.
           const selection = await page.evaluate(async () => {
             const composer = (globalThis as HeldComposerGlobal).heldComposer!;
             await Promise.all([
               composer.focus({ selection: { start: 0, end: 1 } }),
               composer.focus({ selection: { start: 2, end: 4 } }),
             ]);
-            const input = document.activeElement as HTMLTextAreaElement;
-            return [input.selectionStart, input.selectionEnd];
+            return window.__readComposerSelection?.(document.activeElement) ?? null;
           });
-          expect(selection).toEqual([2, 4]);
+          expect(selection).toEqual({ start: 2, end: 4 });
         }),
       expectHeldComposerReadyToType: () =>
         test.step("nothing covers the composer and the cursor is in it", async () => {

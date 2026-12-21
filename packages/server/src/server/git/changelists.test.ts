@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { commitChanges } from "../../utils/checkout-git.js";
+import { createTempDirSync, removeTempDirSync } from "../../test-utils/temp-dir.js";
 import {
   checkGitExcludeAvailable,
   filterChangelistsFromIndex,
@@ -19,7 +19,7 @@ describe("checkout changelists helper", () => {
   let prevBin: string | undefined;
 
   beforeEach(() => {
-    tempDir = mkdtempSync(join(tmpdir(), "paseo-changelists-"));
+    tempDir = createTempDirSync("paseo-changelists-", { cleanup: "manual" });
     repoDir = join(tempDir, "repo");
     prevConfig = process.env.GIT_EXCLUDE_CONFIG;
     prevBin = process.env.PASEO_GIT_EXCLUDE_BIN;
@@ -45,7 +45,7 @@ describe("checkout changelists helper", () => {
     } else {
       process.env.PASEO_GIT_EXCLUDE_BIN = prevBin;
     }
-    rmSync(tempDir, { recursive: true, force: true });
+    removeTempDirSync(tempDir);
   });
 
   it("works against a self-contained helper executable (always runs in CI)", async () => {

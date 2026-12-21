@@ -1,38 +1,27 @@
-import React, { act } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import React, { act, Profiler } from "react";
 import { createRoot } from "react-dom/client";
 import { Dimensions, View } from "react-native";
-import { beforeEach, expect, it } from "vitest";
-import { cdp, page } from "vitest/browser";
+import { beforeEach, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 import { MobilePanelsProvider } from "@/mobile-panels/provider";
 import { ShellLayoutProvider } from "@/shell-layout/provider";
-import type { ShellIntent } from "@/shell-layout/types";
 import { ViewportProvider } from "@/shell-layout/viewport-provider";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
+import { mouse } from "@/test/resize";
 import { ExplorerFrame } from "./frame";
+import { makeShellIntent } from "./testing";
+
+// The fork's separator-lines setting (Settings > Appearance) reads app settings through React Query.
+const settingsQueryClient = new QueryClient();
+function withSettings(node: React.ReactNode) {
+  return <QueryClientProvider client={settingsQueryClient}>{node}</QueryClientProvider>;
+}
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 const WORKSPACE_STYLE = { flexDirection: "row", height: 200 } as const;
 const FILL = { flex: 1 };
-
-function makeIntent(overrides: Partial<ShellIntent> = {}): ShellIntent {
-  return {
-    chromeEnabled: true,
-    focusMode: false,
-    leadingWantedDocked: false,
-    leadingPreferredWidth: 320,
-    trailingWantedOpen: true,
-    trailingPreferredWidth: 320,
-    trailingMinWidth: 240,
-    centerMinWidth: 0,
-    activeOverlay: "none",
-    floatingHeaderEligible: false,
-    hasTopLeftWindowControls: false,
-    leadingUsageItemShown: false,
-    consumesWideTopInset: true,
-    ...overrides,
-  };
-}
 
 beforeEach(() => {
   useWorkspaceLayoutStore.setState({ explorerSidebarWidthByWorkspace: {} });
@@ -63,18 +52,20 @@ it("sizes dock allocation synchronously on Frame 1 from ShellLayout without onLa
     return host.querySelector('[role="complementary"]')?.getBoundingClientRect().width;
   }
 
-  const intent = makeIntent();
+  const intent = makeShellIntent();
 
   try {
     await act(async () => {
       root.render(
-        <ViewportProvider>
-          <ShellLayoutProvider intent={intent} reconcileOverlayStore={false}>
-            <MobilePanelsProvider>
-              <Workspace />
-            </MobilePanelsProvider>
-          </ShellLayoutProvider>
-        </ViewportProvider>,
+        withSettings(
+          <ViewportProvider>
+            <ShellLayoutProvider intent={intent} reconcileOverlayStore={false}>
+              <MobilePanelsProvider>
+                <Workspace />
+              </MobilePanelsProvider>
+            </ShellLayoutProvider>
+          </ViewportProvider>,
+        ),
       );
     });
     // Settled immediately on Frame 1 without waiting for an onLayout pass
@@ -105,7 +96,7 @@ it("eliminates #9465 narrow-then-wide jump when opening Explorer on an 800px por
     return (
       <ViewportProvider>
         <ShellLayoutProvider
-          intent={makeIntent({
+          intent={makeShellIntent({
             leadingWantedDocked: true,
             trailingWantedOpen: open,
           })}
@@ -130,11 +121,11 @@ it("eliminates #9465 narrow-then-wide jump when opening Explorer on an 800px por
 
   try {
     await act(async () => {
-      root.render(renderWithOpen(false));
+      root.render(withSettings(renderWithOpen(false)));
     });
     // Open Explorer in one commit: leading yields, Explorer lands directly at 320px (never 240px)
     await act(async () => {
-      root.render(renderWithOpen(true));
+      root.render(withSettings(renderWithOpen(true)));
     });
     expect(dockWidth()).toBe(320);
   } finally {
@@ -150,6 +141,7 @@ it("applies minWidth non-destructively across tab switches and clamps live resiz
   host.style.cssText = "position: fixed; top: 0; left: 0; width: 1200px; height: 200px;";
   document.body.appendChild(host);
   const root = createRoot(host);
+  const onCommit = vi.fn();
 
   function ExplorerWithStoreIntent({ minWidth }: { minWidth?: number }) {
     const storedWidth = useWorkspaceLayoutStore(
@@ -157,7 +149,7 @@ it("applies minWidth non-destructively across tab switches and clamps live resiz
     );
     return (
       <ShellLayoutProvider
-        intent={makeIntent({
+        intent={makeShellIntent({
           trailingPreferredWidth: storedWidth ?? 320,
           trailingMinWidth: minWidth ?? 240,
         })}
@@ -166,9 +158,11 @@ it("applies minWidth non-destructively across tab switches and clamps live resiz
         <MobilePanelsProvider>
           <View style={WORKSPACE_STYLE}>
             <View role="main" style={FILL} />
-            <ExplorerFrame isWorkspaceActive persistenceKey="srv:ws">
-              <View role="complementary" style={FILL} />
-            </ExplorerFrame>
+            <Profiler id="explorer" onRender={onCommit}>
+              <ExplorerFrame isWorkspaceActive persistenceKey="srv:ws">
+                <View role="complementary" style={FILL} />
+              </ExplorerFrame>
+            </Profiler>
           </View>
         </MobilePanelsProvider>
       </ShellLayoutProvider>
@@ -187,30 +181,6 @@ it("applies minWidth non-destructively across tab switches and clamps live resiz
     return host.querySelector('[role="complementary"]')?.getBoundingClientRect().width;
   }
 
-  const session = cdp();
-  function toPage(x: number, y: number): { x: number; y: number } {
-    const frame = window.frameElement?.getBoundingClientRect();
-    const scaleX = frame ? frame.width / window.innerWidth : 1;
-    const scaleY = frame ? frame.height / window.innerHeight : 1;
-    return {
-      x: Math.round((frame?.left ?? 0) + x * scaleX),
-      y: Math.round((frame?.top ?? 0) + y * scaleY),
-    };
-  }
-  async function mouse(
-    type: "mousePressed" | "mouseMoved" | "mouseReleased",
-    x: number,
-    y: number,
-    buttons = type === "mouseReleased" ? 0 : 1,
-  ) {
-    await session.send("Input.dispatchMouseEvent", {
-      type,
-      ...toPage(x, y),
-      button: "left",
-      buttons,
-      clickCount: 1,
-    });
-  }
   async function dragHandle(fromX: number, toX: number, y: number) {
     await mouse("mouseMoved", fromX, y, 0);
     await mouse("mousePressed", fromX, y, 1);
@@ -224,7 +194,7 @@ it("applies minWidth non-destructively across tab switches and clamps live resiz
   try {
     // 1. Default without minWidth is 320px immediately on Frame 1
     await act(async () => {
-      root.render(renderFrame(undefined));
+      root.render(withSettings(renderFrame(undefined)));
     });
     expect(dockWidth()).toBe(320);
     expect(
@@ -233,7 +203,7 @@ it("applies minWidth non-destructively across tab switches and clamps live resiz
 
     // 2. Large minWidth caps at containerWidth - 360 (1200 - 360 = 840) synchronously
     await act(async () => {
-      root.render(renderFrame(1000));
+      root.render(withSettings(renderFrame(1000)));
     });
     expect(dockWidth()).toBe(840);
     expect(
@@ -242,7 +212,7 @@ it("applies minWidth non-destructively across tab switches and clamps live resiz
 
     // 3. Switching to a panel with minWidth: 480 widens Explorer without persisting 480
     await act(async () => {
-      root.render(renderFrame(480));
+      root.render(withSettings(renderFrame(480)));
     });
     expect(dockWidth()).toBe(480);
     expect(
@@ -251,18 +221,18 @@ it("applies minWidth non-destructively across tab switches and clamps live resiz
 
     // 4. Switching back to a panel without minWidth restores 320px
     await act(async () => {
-      root.render(renderFrame(undefined));
+      root.render(withSettings(renderFrame(undefined)));
     });
     expect(dockWidth()).toBe(320);
 
     // 5. Switch back to minWidth: 480 and drag narrower -> clamps at 480, does not clobber stored width
     await act(async () => {
-      root.render(renderFrame(480));
+      root.render(withSettings(renderFrame(480)));
     });
     expect(dockWidth()).toBe(480);
 
     const separator = host.querySelector(
-      '[data-testid="workspace-explorer-sidebar-resize-handle"] [role="separator"]',
+      '[role="separator"][data-testid="workspace-explorer-sidebar-resize-handle"]',
     );
     expect(separator).not.toBeNull();
     const firstRect = separator!.getBoundingClientRect();
@@ -285,13 +255,32 @@ it("applies minWidth non-destructively across tab switches and clamps live resiz
       .toBe(560);
 
     await act(async () => {
-      root.render(renderFrame(undefined));
+      root.render(withSettings(renderFrame(undefined)));
     });
     expect(dockWidth()).toBe(560);
 
+    // 6b. The dock follows the pointer without committing React for each move.
+    const movingRect = separator!.getBoundingClientRect();
+    const movingX = movingRect.left + movingRect.width / 2;
+    await mouse("mouseMoved", movingX, startY, 0);
+    await mouse("mousePressed", movingX, startY, 1);
+    // The first move past the threshold starts the pan; the dock follows from the next one.
+    await mouse("mouseMoved", movingX + 10, startY, 1);
+    await mouse("mouseMoved", movingX + 20, startY, 1);
+    await expect.poll(dockWidth).toBeLessThan(560);
+    onCommit.mockClear();
+    for (const offset of [28, 36, 44, 52, 60]) {
+      await mouse("mouseMoved", movingX + offset, startY, 1);
+      await expect.poll(dockWidth).toBeCloseTo(560 - offset, -1);
+    }
+    expect(onCommit).not.toHaveBeenCalled();
+    await mouse("mouseMoved", movingX, startY, 1);
+    await mouse("mouseReleased", movingX, startY, 0);
+    await expect.poll(dockWidth).toBe(560);
+
     // 7. Switch back to minWidth: 480 from 560px and drag narrower past floor -> clamps and persists 480px
     await act(async () => {
-      root.render(renderFrame(480));
+      root.render(withSettings(renderFrame(480)));
     });
     expect(dockWidth()).toBe(560);
     const thirdRect = separator!.getBoundingClientRect();

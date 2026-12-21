@@ -59,9 +59,9 @@ export function isExplorerPathVisible({
 }
 
 export function filterVisibleExplorerEntries(
-  entries: ExplorerEntry[],
+  entries: readonly ExplorerEntry[],
   visibility: ExplorerVisibility,
-): ExplorerEntry[] {
+): readonly ExplorerEntry[] {
   if (visibility.showHiddenFiles && visibility.showGitIgnoredFiles) {
     return entries;
   }

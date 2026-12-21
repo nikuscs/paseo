@@ -1,5 +1,5 @@
 import { usePathname } from "expo-router";
-import { SidebarViewSlot } from "@/plugins/sidebar-view";
+import { SidebarViewSlot, useIsDefaultSidebarViewShown } from "@/plugins/sidebar-view";
 import { useAddHost } from "@/hosts/add-host";
 import type { LucideIcon } from "lucide-react-native";
 import FolderPlus from "lucide-react-native/icons/folder-plus";
@@ -27,9 +27,7 @@ import {
   View,
   type LayoutChangeEvent,
 } from "react-native";
-import { Gesture, ScrollView as GHScrollView } from "react-native-gesture-handler";
-import { useSharedValue } from "react-native-reanimated";
-import { scheduleOnRN } from "react-native-worklets";
+import { ScrollView as GHScrollView } from "react-native-gesture-handler";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
 import { hiddenSeparatorStyles, useSeparatorLines } from "@/components/separator-lines";
 import { TitlebarDragSurface } from "@/components/desktop/titlebar-drag-surface";
@@ -38,10 +36,6 @@ import { resolveDesktopSidebarWidth } from "@/components/desktop-sidebar-layout"
 import { useLeadingRegionLayout, useSetLeadingResizeActive } from "@/shell-layout/provider";
 import { ResizableDockFrame } from "@/shell-layout/resizable-dock-frame";
 import { useViewportSnapshot } from "@/shell-layout/viewport-context";
-import {
-  SIDEBAR_RESIZE_ACTIVATION_OFFSET,
-  SIDEBAR_RESIZE_FAIL_OFFSET,
-} from "@/components/sidebar-resize-handle-layout";
 import { leadingLineGap, SIDEBAR_CONTENT_END_INSET } from "@/components/sidebar/sidebar-metrics";
 import { useSidebarRowDensity } from "@/components/sidebar/display-preferences/model";
 import { sidebarRowMetrics } from "@/components/sidebar/sidebar-row-metrics";
@@ -69,7 +63,7 @@ import {
   TOOLBAR_CONTROL_SIZES,
   TOUCH_TARGET,
 } from "@/components/ui/control-geometry";
-import { SidebarResizeHandle } from "@/components/sidebar-resize-handle";
+import { useEdgeResize } from "@/components/resize-handle";
 import { DensityIcon } from "@/components/ui/density-icon";
 import { Shortcut } from "@/components/ui/shortcut";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -130,11 +124,6 @@ interface SidebarLabels {
   searchHosts: string;
   usage: string;
   closeSidebar: string;
-}
-
-interface ResizeSession {
-  baseWidth: number;
-  active: boolean;
 }
 
 export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boolean }) {
@@ -219,6 +208,8 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
     return () => subscription.remove();
   }, [closeSidebar, isCompactSidebarOpen]);
   const hasDivision = isDocked && !leading.resizable;
+  // The built-in list draws no scrollbar. A plugin's view may, along the edge the handle sits on.
+  const showsDefaultView = useIsDefaultSidebarViewShown();
   const viewportWidth = Math.max(
     0,
     viewport.width - viewport.safeArea.left - viewport.safeArea.right,
@@ -228,17 +219,21 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
     leading.placement === "overlay",
   );
 
-  // Strict drag-only Reanimated state: idle width is owned synchronously by React (`leading.width`),
-  // while `dragWidth` drives an ephemeral spacer strictly during an active resize gesture.
-  const startWidth = useSharedValue(leading.width);
-  const dragWidth = useSharedValue(leading.width);
-  const [resizePressed, setResizePressed] = useState(false);
-  const [resizeSession, setResizeSession] = useState<ResizeSession | null>(null);
-  const isDragging =
-    resizeSession !== null &&
-    resizeSession.active &&
-    resizeSession.baseWidth === leading.width &&
-    leading.resizable;
+  const clampSidebarWidth = useCallback(
+    (requestedWidth: number) => {
+      "worklet";
+      return resolveDesktopSidebarWidth({ requestedWidth, viewportWidth });
+    },
+    [viewportWidth],
+  );
+  const resize = useEdgeResize({
+    edge: "right",
+    width: leading.width,
+    enabled: leading.resizable,
+    clampWidth: clampSidebarWidth,
+    onResize: setSidebarWidth,
+  });
+  const isDragging = resize.dragging;
 
   const setLeadingResizeActive = useSetLeadingResizeActive();
   useEffect(() => {
@@ -247,73 +242,6 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
       if (isDragging) setLeadingResizeActive({ active: false });
     };
   }, [isDragging, setLeadingResizeActive]);
-
-  const markResizePressed = useCallback(() => {
-    setResizePressed(true);
-  }, []);
-
-  const startResize = useCallback((baseWidth: number) => {
-    setResizeSession({ baseWidth, active: true });
-  }, []);
-
-  const commitResize = useCallback(
-    ({ nextWidth, success }: { nextWidth: number; success: boolean }) => {
-      if (success && nextWidth !== leading.width) {
-        setSidebarWidth(nextWidth);
-      }
-      setResizeSession(null);
-    },
-    [leading.width, setSidebarWidth],
-  );
-
-  const finalizeResize = useCallback(() => {
-    setResizePressed(false);
-    setResizeSession(null);
-  }, []);
-
-  const resizeGesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .enabled(leading.resizable)
-        .hitSlop({ left: 8, right: 8, top: 0, bottom: 0 })
-        .onBegin(() => {
-          scheduleOnRN(markResizePressed);
-        })
-        // Horizontal intent only, so a finger dragging down the touch grip scrolls
-        // the workspace list instead of resizing. Anchoring the start width to the
-        // activation translation keeps the extra threshold from jumping the edge.
-        .activeOffsetX([-SIDEBAR_RESIZE_ACTIVATION_OFFSET, SIDEBAR_RESIZE_ACTIVATION_OFFSET])
-        .failOffsetY([-SIDEBAR_RESIZE_FAIL_OFFSET, SIDEBAR_RESIZE_FAIL_OFFSET])
-        .onStart((event) => {
-          startWidth.value = leading.width - event.translationX;
-          dragWidth.value = leading.width;
-          scheduleOnRN(startResize, leading.width);
-        })
-        .onUpdate((event) => {
-          const newWidth = startWidth.value + event.translationX;
-          dragWidth.value = resolveDesktopSidebarWidth({
-            requestedWidth: newWidth,
-            viewportWidth,
-          });
-        })
-        .onEnd((_event, success) => {
-          scheduleOnRN(commitResize, { nextWidth: dragWidth.value, success });
-        })
-        .onFinalize(() => {
-          scheduleOnRN(finalizeResize);
-        }),
-    [
-      commitResize,
-      dragWidth,
-      finalizeResize,
-      leading.resizable,
-      leading.width,
-      markResizePressed,
-      startResize,
-      startWidth,
-      viewportWidth,
-    ],
-  );
 
   // The close button shares the first nav row on a phone, so it takes that row's height at the
   // tighter densities and keeps its full touch target through hit slop instead of growing the row.
@@ -337,14 +265,12 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
     ),
     [labels.closeSidebar, closeSidebar, viewport.safeArea.right, navRowHeight, closeHitSlop],
   );
-  const separatorLines = useSeparatorLines();
 
   // The phone keeps the fork's sidebar (nav rows, list, footer), so the footer clears the bottom
   // inset in both layouts; the close button on the first nav row clears the right inset.
   const sidebarSurfaceStyle = useMemo(
     () => [
-      styles.sidebarSurface(!isCompactLayout && !hasDivision),
-      !separatorLines && hiddenSeparatorStyles.right,
+      styles.sidebarSurface,
       {
         paddingTop: leading.insets.top,
         paddingBottom: leading.insets.bottom,
@@ -353,9 +279,7 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
       },
     ],
     [
-      hasDivision,
       isCompactLayout,
-      separatorLines,
       leading.insets.bottom,
       leading.insets.left,
       leading.insets.right,
@@ -449,10 +373,11 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
           closeGesture={closeGesture}
         >
           <ResizableDockFrame
-            width={leading.width}
             docked={isDocked}
-            dragging={isDragging}
-            dragWidth={dragWidth}
+            resize={resize}
+            resizeHandleTestID="left-sidebar-resize-handle"
+            divider={!isCompactLayout && !hasDivision}
+            scrollbarOnEdge={!showsDefaultView}
           >
             <View style={sidebarSurfaceStyle}>
               <SidebarTopChrome
@@ -466,15 +391,6 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
               <PhoneSidebarChrome enabled={false} actions={phoneMoreActions}>
                 {renderSidebarContent}
               </PhoneSidebarChrome>
-
-              {leading.resizable ? (
-                <SidebarResizeHandle
-                  edge="right"
-                  gesture={resizeGesture}
-                  pressed={resizePressed}
-                  testID="left-sidebar-resize-handle"
-                />
-              ) : null}
             </View>
           </ResizableDockFrame>
         </MobilePanelOverlay>
@@ -979,13 +895,11 @@ const styles = StyleSheet.create((theme) => ({
     marginRight: theme.spacing[2] + rightInset,
     ...(rowHeight === undefined ? null : { height: rowHeight }),
   }),
-  sidebarSurface: (hasRightBorder: boolean) => ({
+  sidebarSurface: {
     flex: 1,
     minHeight: 0,
-    borderRightWidth: hasRightBorder ? 1 : 0,
-    borderRightColor: theme.colors.border,
     backgroundColor: theme.colors.surfaceSidebar,
-  }),
+  },
   sidebarDragArea: {
     position: "relative",
   },

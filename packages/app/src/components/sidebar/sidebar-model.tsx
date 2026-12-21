@@ -26,6 +26,7 @@ import {
   isSidebarModelSort,
   useSidebarViewStore,
   type SidebarGroupMode,
+  type SidebarLabelFilter,
   type SidebarWorkspaceSort,
 } from "@/stores/sidebar-view-store";
 import type { InboxSortKeys } from "@/hooks/sidebar-inbox-view-model";
@@ -40,13 +41,14 @@ import {
 } from "./sidebar-projection";
 import { resolveProjectSort } from "./sidebar-sort";
 import type { SidebarProjectIconTarget } from "@/utils/sidebar-project-row-model";
-import { filterWorkspacesByLabels, type SidebarWorkspaceGroup } from "./sidebar-labels";
+import {
+  filterWorkspacesByLabels,
+  resolveActiveLabelFilter,
+  type SidebarWorkspaceGroup,
+} from "./sidebar-labels";
 import { filterWorkspacesByProjects, resolveActiveProjectFilters } from "./sidebar-project-filter";
 import { resolveSidebarWorkspacePrimaryLabel } from "./sidebar-workspace-title";
-import {
-  hasAuthoritativeWorkspaceLabelCatalog,
-  useWorkspaceLabelProjection,
-} from "@/workspace-labels";
+import { useWorkspaceLabelProjection } from "@/workspace-labels";
 
 const EMPTY_WORKSPACE_ENTRIES: ReadonlyMap<string, SidebarWorkspaceEntry> = new Map();
 const EMPTY_PLACEMENTS: SidebarWorkspacePlacement[] = [];
@@ -141,6 +143,8 @@ export interface SidebarDisplayModel {
   allProjects: SidebarProjectEntry[];
   /** The project filter as it is actually being applied — see `resolveActiveProjectFilters`. */
   resolvedProjectFilters: readonly string[];
+  /** The label filter as it is actually being applied — see `resolveActiveLabelFilter`. */
+  resolvedLabelFilter: SidebarLabelFilter;
   workspaceSortSupported: boolean;
   /** False when no host records the time of your last message. */
   ownMessageSortSupported: boolean;
@@ -214,8 +218,7 @@ export function SidebarModelProvider({
   const projectSort = resolveProjectSort(workspaceSort);
   const labelFilter = useSidebarViewStore((state) => state.labelFilter);
   const projectFilters = useSidebarViewStore((state) => state.projectFilters);
-  const reconcileLabelFilter = useSidebarViewStore((state) => state.reconcileLabelFilter);
-  const { hosts: labelHosts } = useWorkspaceLabelProjection();
+  const labelProjection = useWorkspaceLabelProjection();
   const collapsedProjectKeys = useSidebarCollapsedSectionsStore(
     (state) => state.collapsedProjectKeys,
   );
@@ -230,16 +233,6 @@ export function SidebarModelProvider({
   const toggleProjectCollapsed = useSidebarCollapsedSectionsStore(
     (state) => state.toggleProjectCollapsed,
   );
-  const availableLabelNames = useMemo(
-    () => labelHosts.flatMap((host) => host.labels.map((label) => label.name)),
-    [labelHosts],
-  );
-  const hasAuthoritativeLabelCatalog = hasAuthoritativeWorkspaceLabelCatalog(labelHosts);
-  useEffect(() => {
-    if (!hasAuthoritativeLabelCatalog) return;
-    reconcileLabelFilter(availableLabelNames);
-  }, [availableLabelNames, hasAuthoritativeLabelCatalog, reconcileLabelFilter]);
-  const hasActiveLabelFilter = hasActiveSidebarLabelFilter(labelFilter);
   const resolvedProjectFilters = useMemo(
     () =>
       resolveActiveProjectFilters(
@@ -257,13 +250,25 @@ export function SidebarModelProvider({
   // Hardware keyboard navigation needs the same filtered targets while the sidebar is hidden.
   const needsWorkspaceEntries =
     groupMode !== "project" ||
-    hasActiveLabelFilter ||
+    hasActiveSidebarLabelFilter(labelFilter) ||
     isSidebarModelSort(projectSort) ||
     sidebarSettleIdleProjects;
   const workspaceEntriesByKey = useSidebarWorkspaceEntries(
     list.workspacePlacements,
     modelActive || needsWorkspaceEntries,
   );
+  // Saved label keys stay saved while a host that defines them is still loading; a key no loaded
+  // catalog defines and no workspace carries is ignored here instead of deleted.
+  const resolvedLabelFilter = useMemo(
+    () =>
+      resolveActiveLabelFilter({
+        filter: labelFilter,
+        projection: labelProjection,
+        workspaces: workspaceEntriesByKey.values(),
+      }),
+    [labelFilter, labelProjection, workspaceEntriesByKey],
+  );
+  const hasActiveLabelFilter = hasActiveSidebarLabelFilter(resolvedLabelFilter);
   const filteredWorkspaceEntriesByKey = useMemo(() => {
     const byProject = filterWorkspacesByProjects({
       workspaces: [...workspaceEntriesByKey.values()],
@@ -271,10 +276,10 @@ export function SidebarModelProvider({
     });
     const filtered = filterWorkspacesByLabels({
       workspaces: byProject.filter((workspace) => showBackground || !workspace.background),
-      ...labelFilter,
+      ...resolvedLabelFilter,
     });
     return new Map(filtered.map((workspace) => [workspace.workspaceKey, workspace]));
-  }, [showBackground, labelFilter, resolvedProjectFilters, workspaceEntriesByKey]);
+  }, [showBackground, resolvedLabelFilter, resolvedProjectFilters, workspaceEntriesByKey]);
   const visibleWorkspaceKeysRef = useRef<Set<string>>(new Set());
   const visibleWorkspaceKeys = useMemo(() => {
     const next = new Set(filteredWorkspaceEntriesByKey.keys());
@@ -477,6 +482,7 @@ export function SidebarModelProvider({
     () => ({
       allProjects: list.projects,
       resolvedProjectFilters,
+      resolvedLabelFilter,
       workspaceSortSupported: list.workspaceSortSupported,
       ownMessageSortSupported: list.ownMessageSortSupported,
       collapsibleWorkspaceGroupKeys,
@@ -486,6 +492,7 @@ export function SidebarModelProvider({
       list.ownMessageSortSupported,
       list.projects,
       list.workspaceSortSupported,
+      resolvedLabelFilter,
       resolvedProjectFilters,
     ],
   );

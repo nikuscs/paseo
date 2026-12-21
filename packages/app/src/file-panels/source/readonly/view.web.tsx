@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { FileFind, FileFindModel } from "../find/index.web";
 import { Compartment, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { getLanguageForFile } from "@getpaseo/highlight";
 import type { WorkspaceFileLocation } from "@/workspace/file-open";
 import type { EditorVisualTheme } from "../editor/extensions.web";
 import { editorTheme } from "../editor/extensions.web";
+import { getLanguageForFile } from "../editor/language";
 import { FilePanelLoading } from "../../loading";
 import { sourceWrapsLines } from "../wrapping";
 import type { SourcePresentation } from "./presentation";
@@ -56,9 +56,7 @@ export function FileSourceView({
             "aria-label": `Source for ${values.filename}`,
           }),
           EditorView.editable.of(false),
-          languageCompartment.of(
-            languageFor({ filename: values.filename, presentation: values.presentation }),
-          ),
+          languageCompartment.of(languageFor(values.filename, values.presentation)),
           themeCompartment.of(editorTheme(values.theme)),
           wrappingCompartment.of(
             wrappingFor({ filename: values.filename, wrapLines: values.wrapLines }),
@@ -83,7 +81,7 @@ export function FileSourceView({
   useEffect(() => {
     viewRef.current?.dispatch({
       effects: [
-        languageCompartment.reconfigure(languageFor({ filename, presentation })),
+        languageCompartment.reconfigure(languageFor(filename, presentation)),
         themeCompartment.reconfigure(editorTheme(theme)),
       ],
     });
@@ -116,13 +114,9 @@ function wrappingFor(input: { filename: string; wrapLines: boolean }) {
   return sourceWrapsLines(input) ? EditorView.lineWrapping : [];
 }
 
-function languageFor(input: {
-  filename: string;
-  presentation: Exclude<SourcePresentation, "unsupported">;
-}) {
-  return input.presentation === "highlighted"
-    ? (getLanguageForFile(input.filename)?.extension ?? [])
-    : [];
+function languageFor(filename: string, presentation: Exclude<SourcePresentation, "unsupported">) {
+  if (presentation !== "highlighted") return [];
+  return getLanguageForFile(filename)?.extension ?? [];
 }
 
 const FRAME_STYLE = {

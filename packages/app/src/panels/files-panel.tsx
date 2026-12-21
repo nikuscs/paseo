@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import invariant from "tiny-invariant";
 import { FileExplorerPane } from "@/components/file-explorer-pane";
 import { createWorkspaceFileTabTarget } from "@/workspace/file-open";
-import { usePaneContext } from "@/panels/pane-context";
+import { usePaneContext, usePaneTarget } from "@/panels/pane-context";
 import { definePanel, type PanelPresentation } from "@/panels/panel-registry";
 import { useAddFileToChat } from "@/panels/use-add-file-to-chat";
 import { useWorkspaceDirectory } from "@/stores/session-store-hooks";
@@ -21,7 +21,9 @@ const filesPanelPresentation = {
 
 function FilesPanel() {
   const { t } = useTranslation();
-  const { workspace, target, openPreferredTarget, openTargetToSide } = usePaneContext();
+  const { workspace, commands } = usePaneContext();
+  const { openPreferredTarget, openTargetToSide } = commands;
+  const target = usePaneTarget();
   const { serverId, workspaceId } = workspace;
   const workspaceRoot = useWorkspaceDirectory(serverId, workspaceId);
   const { addFile, canAddToChat } = useAddFileToChat(workspace);

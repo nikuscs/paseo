@@ -1,18 +1,9 @@
 import { execFileSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { createTestLogger } from "../../test-utils/test-logger.js";
+import { createTempDirSync, removeTempDirSync } from "../../test-utils/temp-dir.js";
 import type { AgentManagerEvent, AgentSubscriber } from "../agent/agent-manager.js";
 import { openDaemonDatabase, type DaemonDatabase } from "../database/index.js";
 import { listComparison } from "../diff/git.js";
@@ -26,11 +17,11 @@ const cleanups: Array<() => void> = [];
 
 afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
-  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  for (const dir of tempDirs.splice(0)) removeTempDirSync(dir);
 });
 
 function tempDir(prefix: string): string {
-  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), prefix)));
+  const dir = createTempDirSync(prefix, { cleanup: "manual" });
   tempDirs.push(dir);
   return dir;
 }
@@ -477,7 +468,7 @@ describe("checkpoint lifecycle", () => {
     const harness = createHarness({ agents: { a1: repo } });
     await recordTurn(harness, "a1", "t1");
 
-    rmSync(repo, { recursive: true, force: true });
+    removeTempDirSync(repo);
     await harness.turns.sweep();
 
     expect(harness.store.all()).toEqual([]);

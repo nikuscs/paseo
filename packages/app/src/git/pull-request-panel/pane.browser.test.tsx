@@ -68,14 +68,19 @@ const HOME_INDICATOR_INSETS = { top: 0, right: 0, bottom: 34, left: 0 };
 
 const NO_INSETS = { top: 0, right: 0, bottom: 0, left: 0 };
 
+// The fork's separator-lines setting (Settings > Appearance) reads app settings through React Query.
+const settingsQueryClient = new QueryClient();
+
 function renderPane(data: PrPaneData, insets = NO_INSETS) {
   act(() =>
     root?.render(
-      <SafeAreaInsetsContext.Provider value={insets}>
-        <ToastApiProvider api={silentToasts}>
-          <PullRequestPane serverId="server-1" cwd="/repo" data={data} activityLoading={false} />
-        </ToastApiProvider>
-      </SafeAreaInsetsContext.Provider>,
+      <QueryClientProvider client={settingsQueryClient}>
+        <SafeAreaInsetsContext.Provider value={insets}>
+          <ToastApiProvider api={silentToasts}>
+            <PullRequestPane serverId="server-1" cwd="/repo" data={data} activityLoading={false} />
+          </ToastApiProvider>
+        </SafeAreaInsetsContext.Provider>
+      </QueryClientProvider>,
     ),
   );
 }

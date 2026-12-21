@@ -56,6 +56,7 @@ export interface WorkspaceFilesSessionHost {
   emitBinary(frame: Uint8Array, source?: object): Promise<void>;
   hasBinaryChannel(): boolean;
   retainWorkspaceDemand(key: string, cwd: string): () => void;
+  isFilePathAllowed?(cwd: string, relativePath?: string): boolean;
 }
 
 export interface WorkspaceFilesSessionOptions {
@@ -121,6 +122,9 @@ export class WorkspaceFilesSession {
         );
       },
       `file:${request.subscriptionId}`,
+      this.host.isFilePathAllowed
+        ? { allow: () => this.host.isFilePathAllowed!(request.cwd, request.path) }
+        : undefined,
     );
     if (!owner.signal.aborted) {
       releaseDemand = this.host.retainWorkspaceDemand(`file:${owner.id}`, request.cwd);
@@ -632,6 +636,9 @@ export class WorkspaceFilesSession {
         fileName: info.fileName,
         mimeType: info.mimeType,
         size: info.size,
+        ...(this.host.isFilePathAllowed
+          ? { isAllowed: () => this.host.isFilePathAllowed!(info.absolutePath) }
+          : {}),
       });
 
       this.host.emit({
