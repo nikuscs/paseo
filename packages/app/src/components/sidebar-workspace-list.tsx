@@ -32,7 +32,7 @@ import {
   type PropsWithChildren,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { router, usePathname, type Href } from "expo-router";
+import { router, type Href } from "expo-router";
 import {
   useActiveWorkspaceSelection,
   type ActiveWorkspaceSelection,
@@ -2311,7 +2311,6 @@ export function SidebarWorkspaceList({
   dragGestureHostActive,
   leading,
 }: SidebarWorkspaceListProps) {
-  const pathname = usePathname();
   const hosts = useHosts();
   const rowItems = useSidebarRowItems();
   // The Show menu's Host item is the global switch, even with a single host; each host's own
@@ -2398,7 +2397,6 @@ export function SidebarWorkspaceList({
         hasActiveProjectFilter={hasActiveProjectFilter}
         parentGestureRef={parentGestureRef}
         dragGestureHostActive={dragGestureHostActive}
-        pathname={pathname}
         hostBadgeByServerId={hostBadgeByServerId}
         supportsMultiplicityByServerId={supportsMultiplicityByServerId}
         supportsPinningByServerId={supportsPinningByServerId}
@@ -2529,7 +2527,6 @@ function ProjectModeList({
   hasActiveProjectFilter,
   parentGestureRef,
   dragGestureHostActive,
-  pathname,
   hostBadgeByServerId,
   supportsMultiplicityByServerId,
   supportsPinningByServerId,
@@ -2549,7 +2546,6 @@ function ProjectModeList({
   /** Swaps the list body for the label filter's empty state. Never the header above it. */
   sidebarFilterEmpty: boolean;
   projectIconByProjectViewKey: ReadonlyMap<string, string | null>;
-  pathname: string;
   hostBadgeByServerId: ReadonlyMap<string, HostBadgeModel>;
   supportsMultiplicityByServerId: ReadonlyMap<string, boolean>;
   supportsPinningByServerId: ReadonlyMap<string, boolean>;
@@ -2589,7 +2585,7 @@ function ProjectModeList({
   const getProjectOrder = useSidebarOrderStore((state) => state.getProjectOrder);
   const setProjectOrder = useSidebarOrderStore((state) => state.setProjectOrder);
 
-  const selectionEnabled = useSidebarWorkspaceHighlightEnabled(pathname);
+  const selectionEnabled = useSidebarWorkspaceHighlightEnabled();
   const activeWorkspaceSelection = useSidebarSelectedWorkspace();
   const {
     pinnedChats,

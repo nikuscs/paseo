@@ -5,7 +5,13 @@ import type {
 } from "expo-router/react-navigation";
 import { router, type Href } from "expo-router";
 import {
-  decodeWorkspaceIdFromPathSegment,
+  deriveRouteLocationFromRootState,
+  getFocusedRouteFromNavigationState,
+  isNavigationStateLike,
+  type RouteLocation,
+} from "@/navigation/route-location";
+import {
+  decodeHostRouteSegment,
   encodeWorkspaceIdForPathSegment,
   getHostWorkspaceOpenParamFromPathname,
   parseHostWorkspaceRouteFromPathname,
@@ -141,6 +147,70 @@ function matchesUnderlyingPathname(rootState: unknown, targetPathname: string): 
   return false;
 }
 
+function getStringParam(params: unknown, key: string): string | null {
+  if (!params || typeof params !== "object") return null;
+  const value = (params as Record<string, unknown>)[key];
+  return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+interface FocusedHostStack {
+  serverId: string;
+  hostStackKey: string;
+  hostState: unknown;
+}
+
+function findFocusedHostStack(rootState: unknown): FocusedHostStack | null {
+  let current: unknown = rootState;
+  while (current) {
+    const focusedRoute = getFocusedRouteFromNavigationState(current);
+    if (!focusedRoute) return null;
+    if (focusedRoute.name === ROOT_HOST_ROUTE_NAME) {
+      const rawServerId = getStringParam(focusedRoute.params, "serverId");
+      const serverId = rawServerId ? decodeHostRouteSegment(rawServerId).trim() : null;
+      const hostState = focusedRoute.state;
+      const hostStackKey =
+        isNavigationStateLike(hostState) && typeof hostState.key === "string"
+          ? hostState.key
+          : null;
+      if (!serverId || !hostStackKey) {
+        return null;
+      }
+      return { serverId, hostStackKey, hostState };
+    }
+    current = focusedRoute.state;
+  }
+  return null;
+}
+
+interface FocusedHostWorkspaceRoute {
+  hostServerId: string;
+  hostStackKey: string;
+  routeKey: string;
+  encodedWorkspaceId: string | null;
+  open: string | undefined;
+}
+
+function findFocusedHostWorkspaceRoute(rootState: unknown): FocusedHostWorkspaceRoute | null {
+  const focusedHost = findFocusedHostStack(rootState);
+  if (!focusedHost) return null;
+  const focusedLeaf = getFocusedRouteFromNavigationState(focusedHost.hostState);
+  if (!focusedLeaf || focusedLeaf.name !== HOST_WORKSPACE_ROUTE_NAME) {
+    return null;
+  }
+  if (typeof focusedLeaf.key !== "string") {
+    return null;
+  }
+  const rawWorkspaceId = getStringParam(focusedLeaf.params, "workspaceId");
+  const open = getStringParam(focusedLeaf.params, "open") ?? undefined;
+  return {
+    hostServerId: focusedHost.serverId,
+    hostStackKey: focusedHost.hostStackKey,
+    routeKey: focusedLeaf.key,
+    encodedWorkspaceId: rawWorkspaceId,
+    open,
+  };
+}
+
 function findStackWithMountedRouteName(
   state: unknown,
   routeName: string,
@@ -170,16 +240,28 @@ function findStackWithMountedRouteName(
   return null;
 }
 
-function dispatchHostWorkspacePopTo(
+function buildHostWorkspaceLeafParams(
+  selection: { serverId: string; workspaceId: string },
+  open: string | null | undefined,
+): Record<string, string> {
+  return {
+    serverId: selection.serverId,
+    workspaceId: encodeWorkspaceIdForPathSegment(selection.workspaceId),
+    ...(open ? { open } : {}),
+  };
+}
+
+// Cross-host switch OR returning from an app-wide route (/settings, /new, /schedules).
+// POP_TO on rootStack targeting h/[serverId] so HostRouteLayout's unknown-host guard,
+// HostRouteProvider, and usePreventRemove on Settings/New all run normally.
+function buildHostWorkspacePopToAction(
   route: string,
   hostStack: MountedRouteStack,
-  navigation: NavigationContainerRef<ReactNavigation.RootParamList>,
-): boolean {
+): NavigationAction | null {
   const selection = parseHostWorkspaceRouteFromPathname(route);
-  if (!selection) return false;
+  if (!selection) return null;
   const open = getHostWorkspaceOpenParamFromPathname(route);
-
-  const action: NavigationAction = {
+  return {
     type: "POP_TO",
     target: hostStack.key,
     payload: {
@@ -187,11 +269,7 @@ function dispatchHostWorkspacePopTo(
       params: {
         serverId: selection.serverId,
         screen: HOST_WORKSPACE_ROUTE_NAME,
-        params: {
-          serverId: selection.serverId,
-          workspaceId: encodeWorkspaceIdForPathSegment(selection.workspaceId),
-          ...(open ? { open } : {}),
-        },
+        params: buildHostWorkspaceLeafParams(selection, open),
         // React Navigation consumes this nested hint when resolving the host child screen.
         // The browser-route canonicalizer strips the resulting ?pop=true URL artifact.
         // Removing it lets repeated /new -> workspace hops append hidden deck entries.
@@ -199,8 +277,104 @@ function dispatchHostWorkspacePopTo(
       },
     },
   };
+}
+
+function dispatchHostWorkspacePopTo(
+  route: string,
+  hostStack: MountedRouteStack,
+  navigation: NavigationContainerRef<ReactNavigation.RootParamList>,
+): boolean {
+  const action = buildHostWorkspacePopToAction(route, hostStack);
+  if (!action) return false;
   navigation.dispatch(action);
   return true;
+}
+
+interface FocusedHostWorkspaceSwitch {
+  action: NavigationAction | null;
+  willShrinkStack: boolean;
+}
+
+/**
+ * Upstream's one-frame workspace switch, for the states where the focused route says exactly what
+ * to dispatch. A null action means the target is already on screen.
+ * - Same host, workspace focused: REPLACE_PARAMS on the focused workspace route.
+ * - Same host, another host leaf focused (a plugin screen): POP_TO inside the host stack.
+ * Anything else (another host, an app-wide route) returns null, and the caller picks the route.
+ * With requireMountedWorkspace (the web history path), a host leaf with no workspace under it
+ * returns null too, so the caller can push a real history entry instead.
+ */
+function planFocusedHostWorkspaceSwitch(
+  route: string,
+  rootState: unknown,
+  options: { requireMountedWorkspace?: boolean } = {},
+): FocusedHostWorkspaceSwitch | null {
+  const selection = parseHostWorkspaceRouteFromPathname(route);
+  if (!selection) return null;
+  const open = getHostWorkspaceOpenParamFromPathname(route);
+  const leafParams = buildHostWorkspaceLeafParams(selection, open);
+
+  // Case 1: Same-host and already focused on workspace/[workspaceId]/index -> direct REPLACE_PARAMS.
+  // Bypasses Expo Router's routingQueue root render, lets StaticContainer skip RootLayout and
+  // HostRouteLayout, and replaces params wholesale so stale query keys cannot linger.
+  const focusedWorkspace = findFocusedHostWorkspaceRoute(rootState);
+  if (focusedWorkspace && focusedWorkspace.hostServerId === selection.serverId) {
+    if (
+      focusedWorkspace.encodedWorkspaceId === leafParams.workspaceId &&
+      focusedWorkspace.open === (open ?? undefined)
+    ) {
+      return { action: null, willShrinkStack: false };
+    }
+    return {
+      action: {
+        type: "REPLACE_PARAMS",
+        target: focusedWorkspace.hostStackKey,
+        source: focusedWorkspace.routeKey,
+        payload: { params: leafParams },
+      } as NavigationAction,
+      willShrinkStack: false,
+    };
+  }
+
+  // Case 2: Same-host focused on another host leaf (e.g. plugin/agent/index) -> POP_TO inside hostStack.
+  if (focusedWorkspace === null) {
+    const focusedHost = findFocusedHostStack(rootState);
+    if (
+      focusedHost &&
+      focusedHost.serverId === selection.serverId &&
+      (!options.requireMountedWorkspace ||
+        findStackWithMountedRouteName(focusedHost.hostState, HOST_WORKSPACE_ROUTE_NAME) !== null)
+    ) {
+      return {
+        action: {
+          type: "POP_TO",
+          target: focusedHost.hostStackKey,
+          payload: { name: HOST_WORKSPACE_ROUTE_NAME, params: leafParams },
+        } as NavigationAction,
+        willShrinkStack: true,
+      };
+    }
+  }
+
+  return null;
+}
+
+// Native path (no browser history): upstream's one-frame switch, then the root POP_TO for a
+// cross-host switch or a return from an app-wide route.
+function dispatchHostWorkspaceNavigation(
+  route: string,
+  navigation: NavigationContainerRef<ReactNavigation.RootParamList>,
+): boolean {
+  const rootState = navigation.getRootState() ?? navigation.getState();
+  const plan = planFocusedHostWorkspaceSwitch(route, rootState);
+  if (plan) {
+    if (plan.action) navigation.dispatch(plan.action);
+    return true;
+  }
+  const hostStack = findStackWithMountedRouteName(rootState, ROOT_HOST_ROUTE_NAME);
+  if (!hostStack) return false;
+  // Case 3 & 4: cross-host switch or returning from an app-wide route (/settings, /new, /schedules).
+  return dispatchHostWorkspacePopTo(route, hostStack, navigation);
 }
 
 function syncBrowserHistory(input: {
@@ -269,8 +443,22 @@ function applyWorkspaceRouteWithBrowserHistory(
     return;
   }
 
-  const rootState = navigation.getRootState();
+  const rootState = navigation.getRootState() ?? navigation.getState();
   const isTransientCurrent = isTransientFocusedRoute(rootState);
+  // Same-host switches take upstream's one-frame dispatch; the recorder absorbs the replaceState
+  // or history.go(-k) it causes just as it does for dismissTo.
+  const plan = planFocusedHostWorkspaceSwitch(route, rootState, { requireMountedWorkspace: true });
+  if (plan?.action) {
+    syncBrowserHistory({
+      history,
+      recordHistory,
+      isTransientCurrent,
+      targetRoute: route,
+      willShrinkStack: plan.willShrinkStack,
+    });
+    navigation.dispatch(plan.action);
+    return;
+  }
   const hostStack = findStackWithMountedRouteName(rootState, ROOT_HOST_ROUTE_NAME);
   if (!hostStack) {
     pushNewWorkspaceOrDismiss({
@@ -323,20 +511,11 @@ function flushPendingIntent(): void {
   const intent = pendingIntent;
   pendingIntent = null;
 
-  // On native, keep main's POP_TO / dismissTo behavior unchanged.
+  // On native, use upstream's REPLACE_PARAMS / POP_TO dispatch, then dismissTo as the fallback.
   if (!isWorkspaceRouteHistorySupported && !intent.deps.history) {
-    const hostStack = findStackWithMountedRouteName(
-      navigation.getRootState(),
-      ROOT_HOST_ROUTE_NAME,
-    );
-    if (
-      hostStack &&
-      hostStack.focusedRouteName !== ROOT_HOST_ROUTE_NAME &&
-      dispatchHostWorkspacePopTo(intent.route, hostStack, navigation)
-    ) {
-      return;
+    if (!dispatchHostWorkspaceNavigation(intent.route, navigation)) {
+      intent.deps.dismissTo(intent.route);
     }
-    intent.deps.dismissTo(intent.route);
     return;
   }
 
@@ -372,20 +551,25 @@ export function registerWorkspaceRouteNavigationRef(
 }
 
 /**
+ * Synchronous imperative reader for the current route location from the root navigation container.
+ * Never subscribes React components.
+ */
+export function getCurrentRouteLocation(): RouteLocation {
+  const nav = rootNavigationRef?.current;
+  if (!nav) {
+    return deriveRouteLocationFromRootState(undefined);
+  }
+  const rootState = nav.getRootState?.() ?? nav.getState?.();
+  return deriveRouteLocationFromRootState(rootState);
+}
+
+/**
  * The workspace on screen right now, read from the focused route, or null on any other screen
  * (Settings, New workspace, ...). Unlike a component's last render, it stays correct for work that
  * finishes after the screen that started it is gone.
  */
 export function getFocusedWorkspaceSelection(): { serverId: string; workspaceId: string } | null {
-  // Typed routes narrow the container's route to `never`; this only reads name and params.
-  const route = rootNavigationRef?.current?.getCurrentRoute() as
-    | { name: string; params?: { serverId?: unknown; workspaceId?: unknown } }
-    | undefined;
-  if (route?.name !== HOST_WORKSPACE_ROUTE_NAME) return null;
-  const params = route.params;
-  if (typeof params?.serverId !== "string" || typeof params.workspaceId !== "string") return null;
-  const workspaceId = decodeWorkspaceIdFromPathSegment(params.workspaceId);
-  return workspaceId ? { serverId: params.serverId, workspaceId } : null;
+  return getCurrentRouteLocation().activeWorkspace;
 }
 
 export function navigateToHostWorkspaceRoute(

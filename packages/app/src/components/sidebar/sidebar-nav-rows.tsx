@@ -39,7 +39,7 @@ import {
 } from "@/sidebar-nav/model";
 import { useSidebarNavItems } from "@/sidebar-nav/use-sidebar-nav-items";
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
-import { useActiveWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
+import { useGetCurrentRouteLocation } from "@/navigation/route-location";
 import { useSessionStore } from "@/stores/session-store";
 import { selectWorkspace } from "@/stores/session-store-hooks/selectors";
 import {
@@ -199,20 +199,19 @@ export function resolveOpenNewWorkspaceRoute(
  * with no project when the active workspace has none.
  */
 export function useOpenNewWorkspace(onBeforeNavigate?: () => void): () => void {
-  const activeWorkspaceSelection = useActiveWorkspaceSelection();
-  const activeWorkspaceServerId = activeWorkspaceSelection?.serverId ?? null;
-  const activeWorkspaceId = activeWorkspaceSelection?.workspaceId ?? null;
+  const getRouteLocation = useGetCurrentRouteLocation();
 
   return useCallback(() => {
     onBeforeNavigate?.();
+    const activeWorkspaceSelection = getRouteLocation().activeWorkspace;
     router.navigate(
       resolveOpenNewWorkspaceRoute(
         useSessionStore.getState(),
-        activeWorkspaceServerId,
-        activeWorkspaceId,
+        activeWorkspaceSelection?.serverId ?? null,
+        activeWorkspaceSelection?.workspaceId ?? null,
       ),
     );
-  }, [activeWorkspaceId, activeWorkspaceServerId, onBeforeNavigate]);
+  }, [getRouteLocation, onBeforeNavigate]);
 }
 
 const SidebarNewWorkspaceRow = memo(function SidebarNewWorkspaceRow({

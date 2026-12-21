@@ -6,7 +6,6 @@ import type {
   PluginSidebarItemProps,
 } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
-import { useGlobalSearchParams, usePathname } from "expo-router";
 import { useCallback, useMemo, useState, type ComponentType, type RefObject } from "react";
 import { View } from "react-native";
 import { withUnistyles } from "react-native-unistyles";
@@ -18,6 +17,7 @@ import {
 import { MarkdownOccurrenceContext } from "@/components/markdown/occurrence-context";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useToast } from "@/contexts/toast-context";
+import { useRouteHostId, useRouteLocationSelector } from "@/navigation/route-location";
 import { useHosts } from "@/runtime/host-runtime";
 import type { Theme } from "@/styles/theme";
 import { createPluginClientStateSource } from "../client-state/source";
@@ -27,7 +27,6 @@ import {
   PluginPopoverContent,
   type PluginEnvironment,
 } from "../popover";
-import { hostIdFromPathname } from "../routes";
 import {
   selectPluginSidebarTarget,
   type PluginSidebarGroup,
@@ -91,6 +90,21 @@ export function PluginSidebarItem({ group, variant, ...props }: PluginSidebarIte
   return <ThemedPluginSidebarItem {...props} group={group} uniProps={pluginThemeMapping} />;
 }
 
+function arePluginScreenLocationsEqual(
+  a: PluginScreenLocation | null,
+  b: PluginScreenLocation | null,
+): boolean {
+  if (a === b) return true;
+  if (!a || !b || a.screenId !== b.screenId) return false;
+  const keysA = Object.keys(a.params);
+  const keysB = Object.keys(b.params);
+  if (keysA.length !== keysB.length) return false;
+  for (const key of keysA) {
+    if (a.params[key] !== b.params[key]) return false;
+  }
+  return true;
+}
+
 function PluginSidebarItemHost({
   group,
   section,
@@ -99,9 +113,12 @@ function PluginSidebarItemHost({
   presentation = section === "footer" ? "inline" : "row",
   theme,
 }: PluginSidebarItemHostProps & { theme: PluginTheme }) {
-  const pathname = usePathname();
-  const routeParams = useGlobalSearchParams();
-  const { plugin, item } = selectPluginSidebarTarget(group, hostIdFromPathname(pathname));
+  const routeHostId = useRouteHostId();
+  const { plugin, item } = selectPluginSidebarTarget(group, routeHostId);
+  const currentScreen = useRouteLocationSelector(
+    (location) => currentPluginScreen(plugin, location.pathname, location.focusedParams),
+    arePluginScreenLocationsEqual,
+  );
   const toast = useToast();
   // The content outlives `open` so the surface can play its exit and native sheet teardown.
   const [popover, setPopover] = useState<PopoverContent | null>(null);
@@ -136,7 +153,7 @@ function PluginSidebarItemHost({
             section={section}
             presentation={presentation}
             theme={theme}
-            currentScreen={currentPluginScreen(plugin, pathname, routeParams)}
+            currentScreen={currentScreen}
             environment={environment}
             popover={popover}
             showPopover={showPopover}
