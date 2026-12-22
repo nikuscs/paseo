@@ -440,6 +440,69 @@ describe("navigateToHostWorkspaceRoute", () => {
     });
   });
 
+  it("pops the root stack to the other host on a cross-host switch so HostRouteLayout gets its serverId", () => {
+    const { navigationRef, dispatch } = createNavigationRef(
+      {
+        key: "root-stack",
+        index: 0,
+        routes: [
+          {
+            key: "host-server-1",
+            name: "h/[serverId]",
+            params: { serverId: "server-1" },
+            state: {
+              key: "host-stack-1",
+              index: 0,
+              routes: [
+                {
+                  key: "ws-1",
+                  name: "workspace/[workspaceId]/index",
+                  params: { serverId: "server-1", workspaceId: "workspace-a" },
+                },
+              ],
+            },
+          },
+        ],
+      },
+      {
+        currentRoute: {
+          name: "workspace/[workspaceId]/index",
+          params: { serverId: "server-1", workspaceId: "workspace-a" },
+        },
+      },
+    );
+    registerWorkspaceRouteNavigationRef(navigationRef);
+    const dismissTo = vi.fn();
+    const push = vi.fn();
+    const history = createFakeHistory();
+
+    navigateToHostWorkspaceRoute("/h/server-2/workspace/workspace-b", {
+      dismissTo,
+      push,
+      history,
+    });
+
+    expect(push).not.toHaveBeenCalled();
+    expect(dismissTo).not.toHaveBeenCalled();
+    expect(history.recordWorkspaceNavigation).toHaveBeenCalledWith({
+      targetRoute: "/h/server-2/workspace/workspace-b",
+      willShrinkStack: false,
+    });
+    expect(dispatch).toHaveBeenCalledExactlyOnceWith({
+      type: "POP_TO",
+      target: "root-stack",
+      payload: {
+        name: "h/[serverId]",
+        params: {
+          serverId: "server-2",
+          screen: "workspace/[workspaceId]/index",
+          params: { serverId: "server-2", workspaceId: "workspace-b" },
+          pop: true,
+        },
+      },
+    });
+  });
+
   it("records a shrinking host-stack history step when leaving a plugin screen with a mounted workspace underneath", () => {
     const { navigationRef, dispatch } = createNavigationRef(
       {

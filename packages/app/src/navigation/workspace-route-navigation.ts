@@ -501,6 +501,12 @@ function applyWorkspaceRouteWithBrowserHistory(
     targetRoute: route,
     willShrinkStack: isLeavingHostSubscreen,
   });
+  // dismissTo keeps the mounted h/[serverId] route and its params, so on another host the
+  // workspace would render under the old host. Pop to the host route with the new serverId.
+  if (getStringParam(hostRoute?.params, "serverId") !== targetSelection.serverId) {
+    dispatchHostWorkspacePopTo(route, hostStack, navigation);
+    return;
+  }
   deps.dismissTo(route);
 }
 
