@@ -12951,11 +12951,11 @@ test("clearAgentAttention on an unloaded agent clears attention without bumping 
   const emitted: Array<{ id: string; requiresAttention: boolean; updatedAt: string }> = [];
   const unsubscribe = manager.subscribe(
     (event) => {
-      if (event.type === "agent_state" && event.agent.id === "stored-attention-agent") {
+      if (event.type === "stored_agent_updated" && event.record.id === "stored-attention-agent") {
         emitted.push({
-          id: event.agent.id,
-          requiresAttention: event.agent.attention.requiresAttention,
-          updatedAt: event.agent.updatedAt.toISOString(),
+          id: event.record.id,
+          requiresAttention: event.record.requiresAttention === true,
+          updatedAt: event.record.updatedAt,
         });
       }
     },
