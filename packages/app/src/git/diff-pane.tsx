@@ -38,7 +38,12 @@ import { type ParsedDiffFile } from "@/git/use-diff-query";
 import type { ChangesState } from "@/panels/changes/state";
 import { defaultChangesState } from "@/panels/changes/state";
 import { ReviewCommentSheet, ReviewFeedbackAction } from "@/review";
-import { DiffDocument, useDiffScrollStateRef, type WorkingDiffMode } from "@/git/diff-document";
+import {
+  DiffDocument,
+  diffFocusRequestKey,
+  useDiffScrollStateRef,
+  type WorkingDiffMode,
+} from "@/git/diff-document";
 import { DiffModeMenu } from "@/git/diff-mode-menu";
 import type { WorkingDiffComparison } from "@/git/working-diff-comparison/state";
 import { checkoutDiffCompareRefKey } from "@/git/diff-compare";
@@ -1732,7 +1737,8 @@ function useDiffDocumentFocusState(input: {
       : externalFocusRequest;
   const pendingFocusRequest =
     documentFocusRequest &&
-    `${documentFocusRequest.revision}:${documentFocusRequest.path}` !== consumedFocusKey
+    diffFocusRequestKey(documentFocusRequest.path, documentFocusRequest.revision) !==
+      consumedFocusKey
       ? documentFocusRequest
       : null;
   const handleSelectTreeFile = useCallback(

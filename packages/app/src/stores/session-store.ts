@@ -54,6 +54,11 @@ import {
   type AgentLastActivityCommitter,
 } from "@/runtime/activity";
 import {
+  createSessionAgentIndex,
+  updateSessionAgentIndex,
+  type SessionAgentIndex,
+} from "@/stores/session-agent-index";
+import {
   buildWorkspaceAgentActivityIndex,
   type WorkspaceAgentActivity,
 } from "@/utils/workspace-agent-activity";
@@ -755,6 +760,8 @@ export interface SessionState {
 
   // Agents
   agents: Map<string, Agent>;
+  // Derived from `agents`; every write to `agents` updates both of these.
+  agentIndex: SessionAgentIndex;
   workspaceAgentActivity: Map<string, WorkspaceAgentActivity>;
   agentDetails: Map<string, Agent>;
   // Pending optimistic projections layered onto `agents` / `agentDetails`.
@@ -1011,6 +1018,7 @@ function createInitialSessionState(
     agentCachedTimelineRestored: new Map(),
     initializingAgents: new Map(),
     agents: new Map(),
+    agentIndex: createSessionAgentIndex(),
     workspaceAgentActivity: new Map(),
     agentDetails: new Map(),
     agentOverlays: new Map(),
@@ -1020,6 +1028,30 @@ function createInitialSessionState(
     restoringWorkspaces: new Map(),
     pendingPermissions: new Map(),
     fileExplorer: new Map(),
+  };
+}
+
+/** The only way to write `agents`, so what is derived from it cannot fall behind. */
+function replaceSessionAgents(
+  session: SessionState,
+  agents: Map<string, Agent>,
+): Pick<SessionState, "agents" | "agentIndex" | "workspaceAgentActivity"> {
+  if (agents === session.agents) {
+    const { agentIndex, workspaceAgentActivity } = session;
+    return { agents, agentIndex, workspaceAgentActivity };
+  }
+  return {
+    agents,
+    agentIndex: updateSessionAgentIndex({
+      index: session.agentIndex,
+      serverId: session.serverId,
+      previous: session.agents,
+      next: agents,
+    }),
+    workspaceAgentActivity: buildWorkspaceAgentActivityIndex(
+      agents,
+      session.workspaceAgentActivity,
+    ),
   };
 }
 
@@ -2004,13 +2036,9 @@ export const useSessionStore = create<SessionStore>()(
               ...prev.sessions,
               [serverId]: {
                 ...session,
-                agents: projected.agents,
+                ...replaceSessionAgents(session, projected.agents),
                 agentOverlays: projected.overlays,
                 agentOverlayBases: projected.bases,
-                workspaceAgentActivity: buildWorkspaceAgentActivityIndex(
-                  projected.agents,
-                  session.workspaceAgentActivity,
-                ),
               },
             },
           };
@@ -2096,18 +2124,7 @@ export const useSessionStore = create<SessionStore>()(
                 ...session,
                 agentOverlays,
                 agentOverlayBases,
-                ...(inAgents
-                  ? {
-                      agents: nextMap,
-                      workspaceAgentActivity:
-                        nextMap === session.agents
-                          ? session.workspaceAgentActivity
-                          : buildWorkspaceAgentActivityIndex(
-                              nextMap,
-                              session.workspaceAgentActivity,
-                            ),
-                    }
-                  : { agentDetails: nextMap }),
+                ...(inAgents ? replaceSessionAgents(session, nextMap) : { agentDetails: nextMap }),
               },
             },
           };
